@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Correcciones
+
+- Lutris y Heroic: el `curl` suelto no se ejecutaba como script previo; ahora la interfaz muestra un script ejecutable y la ruta a pegar.
+
 ## 2.6.0-rc.1 (2026-11-25)
 
 ### Novedades

@@ -214,13 +214,19 @@ El cliente debe esperar (hasta 60 s) y arrancar el juego **aunque falle el aviso
   curl -fsS -m 60 --retry 3 -X POST -H "Authorization: Bearer <API_KEY>" "http://<HUB>:8088/api/hook/<JUEGO>/opened?device=<DISPOSITIVO>"; %command%
   ```
 
-- **Lutris** (Configurar > Opciones del sistema > *Pre-launch script*, con «Wait for pre-launch completion» activado para que Lutris espere al aviso):
+- **Lutris** y **Heroic** ejecutan un fichero, no una línea de shell (Lutris parte el comando con `shlex.split` y Heroic hace `spawn` de la ruta, sin shell ni argumentos), así que un `curl` suelto no funciona como script previo. La interfaz muestra un script por juego:
 
   ```
-  curl -fsS -m 60 --retry 3 -X POST -H "Authorization: Bearer <API_KEY>" "http://<HUB>:8088/api/hook/<JUEGO>/opened?device=<DISPOSITIVO>"
+  #!/bin/sh
+  /usr/bin/curl -fsS -m 60 --retry 3 -X POST -H "Authorization: Bearer <API_KEY>" "http://<HUB>:8088/api/hook/<JUEGO>/opened?device=<DISPOSITIVO>" || true
   ```
 
-- **Heroic** (ajustes del juego > Avanzado > script antes de lanzar): el mismo `curl` que Lutris.
+  1. Guárdalo como `~/checkpoint-hook-<juego>.sh` y ejecuta `chmod 700` sobre él (contiene tu clave de API).
+  2. Pega la ruta (no el comando) en el campo del lanzador.
+
+- **Lutris** (Configurar > Opciones del sistema > *Pre-launch script*, con «Wait for pre-launch completion» activado para que Lutris espere al aviso): pega la ruta del script.
+
+- **Heroic** (ajustes del juego > Avanzado > script antes de lanzar): pega la ruta del script. En Flatpak, guárdalo bajo `~/.var/app/com.heroicgameslauncher.hgl/` y comprueba que el sandbox tiene `curl`.
 
 - **Windows / Playnite** (script previo del juego, PowerShell 5.1):
 
@@ -228,7 +234,7 @@ El cliente debe esperar (hasta 60 s) y arrancar el juego **aunque falle el aviso
   Invoke-WebRequest -Method Post -Uri "http://<HUB>:8088/api/hook/<JUEGO>/opened?device=<DISPOSITIVO>" -Headers @{Authorization='Bearer <API_KEY>'} -TimeoutSec 60 -UseBasicParsing
   ```
 
-  Alternativa con `curl.exe` (incluido en Windows 10/11): el mismo comando que en Lutris.
+  Alternativa con `curl.exe` (incluido en Windows 10/11): el mismo `curl` de las líneas anteriores con `curl.exe` (sin el script).
 
 El `process` de cada juego (para el cierre automático) debe coincidir con el proceso real; en Proton/Wine, el `.exe` bajo Wine. Con `pgrep -f` basta un fragmento del nombre. Las claves, los hooks y el resto de la API están en [`docs/api.md`](docs/api.md).
 

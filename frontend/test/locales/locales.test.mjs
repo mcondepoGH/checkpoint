@@ -38,6 +38,14 @@ test('es y en tienen exactamente las mismas claves', () => {
   assert.ok(a.length > 400);
 });
 
+test('lanzadores Lutris/Heroic: claves del script y los dos pasos en es y en', () => {
+  for (const l of ['es', 'en']) {
+    for (const k of ['launcher.where.lutris', 'launcher.where.heroic', 'launcher.copyWhatScript', 'launcher.scriptKeyNote'])
+      assert.equal(typeof F[l][k], 'string', `${l}: ${k}`);
+    for (const k of ['launcher.where.lutris', 'launcher.where.heroic']) assert.ok(/^1\. .*2\. /.test(F[l][k]), `${l}: ${k}`);
+  }
+});
+
 test('mismos {params} en cada clave y misma forma (cadena / plural)', () => {
   for (const k of Object.keys(F.es)) {
     assert.deepEqual(params(F.en[k]), params(F.es[k]), `params de ${k}`);

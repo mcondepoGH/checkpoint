@@ -19,6 +19,18 @@ test('Heroic está entre los lanzadores y su pestaña se llama «Heroic» a seca
   }
 });
 
+test('Heroic y Lutris (es y en): dos pasos con script, chmod 700 y ruta; Heroic con Flatpak', () => {
+  for (const l of ['es', 'en']) {
+    const L = locale(l);
+    for (const k of ['lutris', 'heroic']) {
+      const v = L[`launcher.where.${k}`];
+      assert.ok(/^1\. /.test(v) && /2\. /.test(v) && v.includes('~/checkpoint-hook-') && v.includes('chmod 700'), `${l}/${k}: ${v}`);
+    }
+    assert.ok(L['launcher.where.heroic'].includes('~/.var/app/com.heroicgameslauncher.hgl/'), l);
+    assert.ok(L['launcher.scriptKeyNote'].includes('chmod 700') && L['launcher.copyWhatScript'], l);
+  }
+});
+
 test('ningún texto de Heroic en los locales (pestaña, dónde pegarlo, cualquier clave heroic) dice «sin verificar»', () => {
   for (const l of ['es', 'en']) {
     const L = locale(l);

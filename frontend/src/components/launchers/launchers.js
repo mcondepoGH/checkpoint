@@ -28,6 +28,10 @@ export const hookUrl = ({ url, game, device }) => `${url}/api/hook/${enc(game)}/
 
 const curl = (o) => `curl -fsS -m 60 --retry 3 -X POST -H "Authorization: Bearer ${o.key}" "${hookUrl(o)}"`;
 
+// Lutris (shlex.split, sin shell) y Heroic (spawn sin shell ni argumentos) ejecutan un fichero, no una línea de shell: un `curl` suelto
+// no se ejecuta como script previo. Se da el contenido del script (uno por juego) para guardarlo y pegar su ruta en el campo.
+const script = (o) => `#!/bin/sh\n/usr/bin/${curl(o)} || true`;
+
 // Comandos de un lanzador: [{ id, text }]; el primero es el principal. null si la URL del hub no es válida.
 export function commandsFor(launcher, opts) {
   const url = normalizeHubUrl(opts.url);
@@ -38,7 +42,7 @@ export function commandsFor(launcher, opts) {
       return [{ id: 'main', text: `${curl(o)}; %command%` }];
     case 'lutris':
     case 'heroic':
-      return [{ id: 'main', text: curl(o) }];
+      return [{ id: 'main', text: script(o), script: true }];
     case 'windows':
       return [
         {

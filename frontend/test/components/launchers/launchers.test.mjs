@@ -25,14 +25,33 @@ test('Steam: curl + "; %command%" en una sola línea', () => {
   assert.ok(!main('steam').includes('\n'));
 });
 
-test('Lutris y Heroic: mismo curl sin %command%', () => {
-  assert.equal(main('lutris'), CURL);
-  assert.equal(main('heroic'), CURL);
+const SCRIPT = `#!/bin/sh\n/usr/bin/${CURL} || true`;
+
+test('Lutris y Heroic: script ejecutable (shebang, /usr/bin/curl, || true), no un curl suelto', () => {
+  for (const l of ['lutris', 'heroic']) {
+    assert.equal(main(l), SCRIPT, l);
+    const lines = main(l).split('\n');
+    assert.equal(lines.length, 2, l);
+    assert.equal(lines[0], '#!/bin/sh');
+    assert.ok(lines[1].startsWith('/usr/bin/curl -fsS -m 60 --retry 3 -X POST') && lines[1].endsWith(' || true'), l);
+    assert.equal(commandsFor(l, base).length, 1);
+  }
 });
 
 test('%command% solo en Steam', () => {
   for (const l of LAUNCHERS)
     for (const c of commandsFor(l, base)) assert.equal(c.text.includes('%command%'), l === 'steam', `${l}/${c.id}`);
+});
+
+test('Lutris y Heroic: el script lleva la URL codificada y la key una sola vez', () => {
+  const o = { game: 'a$b`c!d\'e(f)*g\\h "x"', device: 'PC & más' };
+  for (const l of ['lutris', 'heroic']) {
+    const t = main(l, o);
+    assert.ok(t.includes(hookUrl({ ...base, ...o })), l);
+    assert.ok(!/[$`!'()*\\]/.test(t.split('/api/hook/')[1]), l);
+    assert.equal(t.split(KEY).length - 1, 1, l);
+    assert.equal(commandsFor(l, { ...base, url: 'http://h" ; x' }), null);
+  }
 });
 
 test('Windows: PowerShell 5.1 y alternativa curl.exe', () => {

@@ -25,8 +25,8 @@ const defaultUrl = () => (typeof window !== 'undefined' ? window.location.origin
 // `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http? }] }] (`id` vacío = sin guardar: su fila no da comandos).
 // `active`: panel abierto (solo entonces pide la key y consulta el estado de cada juego, cada 15 s).
 // `defaultHub`: URL por defecto (si no, el origen de la página). `initial` ({ key, loaded, status: { [idJuego]: estado }, error }) y `api`
-// permiten pintar cada estado en pruebas sin red; `now` fija la hora.
-export default function LauncherBlock({ games, active, initial = null, api = realApi, now, defaultHub }) {
+// permiten pintar cada estado en pruebas sin red; `now` fija la hora; `initialTab` abre otra pestaña de plataforma (pruebas).
+export default function LauncherBlock({ games, active, initial = null, api = realApi, now, defaultHub, initialTab = LAUNCHERS[0] }) {
   const { t } = useI18n();
   const uid = useId();
   const [keyState, setKeyState] = useState(
@@ -35,7 +35,7 @@ export default function LauncherBlock({ games, active, initial = null, api = rea
       : { loaded: false, key: null, error: null },
   );
   const [hubUrl, setHubUrl] = useState(() => loadHubUrl(storage(), defaultHub ?? defaultUrl()));
-  const [tab, setTab] = useState(LAUNCHERS[0]);
+  const [tab, setTab] = useState(initialTab);
 
   useEffect(() => {
     if (!active || initial) return undefined;
@@ -208,7 +208,7 @@ function GameRow({ game, tab, url, apiKey, hintId, active, initial, api, now }) 
                 value={c.text}
                 label={t('launcher.cmdAria', { launcher: platform, game: name })}
                 describedBy={hintId}
-                what={t(cmds.length > 1 ? 'launcher.copyWhatCmd' : 'launcher.copyWhat', {
+                what={t(c.script ? 'launcher.copyWhatScript' : cmds.length > 1 ? 'launcher.copyWhatCmd' : 'launcher.copyWhat', {
                   launcher: platform,
                   cmd: t(`launcher.cmd.${c.id}`),
                   game: name,
@@ -216,6 +216,7 @@ function GameRow({ game, tab, url, apiKey, hintId, active, initial, api, now }) 
               />
             </div>
           ))}
+        {cmds?.some((c) => c.script) && <small className="muted">{t('launcher.scriptKeyNote')}</small>}
         {!game.process?.trim() && (
           <Alert variant="warn" compact>
             <Icon name="alert" />

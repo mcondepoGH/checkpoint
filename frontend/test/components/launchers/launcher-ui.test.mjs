@@ -210,6 +210,25 @@ test('Las pestañas de plataforma cambian los comandos de todas las filas (un co
   assert.ok(has(h, 'role="tabpanel"') && has(h, '>Lutris</button>'));
 });
 
+test('Lutris y Heroic: la fila muestra el script (shebang, /usr/bin/curl, || true), los dos pasos y el aviso de la clave', { skip }, () => {
+  for (const tab of ['lutris', 'heroic']) {
+    for (const lang of ['es', 'en']) {
+      const h = block(WITH, { initialTab: tab }, lang);
+      assert.ok(has(h, '#!/bin/sh') && has(h, '/usr/bin/curl -fsS -m 60 --retry 3 -X POST') && has(h, '|| true'), `${tab}/${lang}`);
+      assert.ok(!has(h, '%command%'), tab);
+      assert.equal(h.split(KEY).length - 1, 2, `${tab}/${lang}: key una vez por script`);
+      assert.ok(has(h, '~/checkpoint-hook-') && has(h, 'chmod 700'), `${tab}/${lang}`);
+      assert.ok(has(h, lang === 'es' ? '1. Guarda este script' : '1. Save this script') && has(h, '2. '), `${tab}/${lang}`);
+      assert.ok(has(h, lang === 'es' ? 'clave de API; por eso el chmod 700' : 'API key; that is why chmod 700'), `${tab}/${lang}`);
+      assert.ok(has(h, lang === 'es' ? 'script de' : 'script for'), `${tab}/${lang}`);
+    }
+  }
+  assert.ok(has(block(WITH, { initialTab: 'heroic' }), '.var/app/com.heroicgameslauncher.hgl/'));
+  const w = block(WITH, { initialTab: 'windows' });
+  assert.ok(!has(w, '#!/bin/sh') && has(w, 'curl.exe') && !has(w, 'chmod 700'));
+  assert.ok(!has(block(WITH), '#!/bin/sh'), 'Steam sin script');
+});
+
 test('Fila de un juego sin guardar o desactivado: sin comandos / con etiqueta y nota', { skip }, () => {
   const h = block(WITH, { game: { id: '', sel: 'tmp' } });
   const [first] = h.split('class="launcher-row"').slice(1);
