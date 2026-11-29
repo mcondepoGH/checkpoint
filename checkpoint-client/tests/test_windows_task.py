@@ -91,6 +91,19 @@ def test_exec_command_falls_back_to_the_interpreter_without_pythonw(tmp_path):
     assert windows_task.exec_command(python=py) == [py, "-m", "checkpoint_client", "watch"]
 
 
+def test_exec_command_frozen_runs_the_bundled_exe_without_dash_m(monkeypatch, tmp_path):
+    exe = str(tmp_path / "checkpoint-client.exe")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", exe)
+    assert windows_task.exec_command() == [exe, "watch"]
+
+
+def test_exec_command_explicit_python_ignores_frozen(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    py = str(tmp_path / "python.exe")
+    assert windows_task.exec_command(python=py) == [py, "-m", "checkpoint_client", "watch"]
+
+
 # ---------------------------------------------------------------- install / uninstall
 def test_install_runs_one_create_and_is_idempotent():
     run = Schtasks()

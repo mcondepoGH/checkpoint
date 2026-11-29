@@ -44,7 +44,10 @@ def run_command(argv: List[str]) -> "subprocess.CompletedProcess[str]":
 
 def exec_command(python: Optional[str] = None) -> List[str]:
     """Comando del vigilante con la ruta absoluta del intérprete donde está instalado el cliente. Se prefiere
-    `pythonw.exe` (sin ventana de consola) si está junto al intérprete."""
+    `pythonw.exe` (sin ventana de consola) si está junto al intérprete. Congelado con PyInstaller (sin `python`
+    explícito) el intérprete es el propio `checkpoint-client.exe`: se lanza directo, sin `-m`."""
+    if python is None and getattr(sys, "frozen", False):
+        return [os.path.abspath(sys.executable), "watch"]
     py = os.path.abspath(python or sys.executable)
     pythonw = os.path.join(os.path.dirname(py), "pythonw.exe")
     return [pythonw if os.path.isfile(pythonw) else py, "-m", "checkpoint_client", "watch"]
