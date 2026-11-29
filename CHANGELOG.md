@@ -8,6 +8,10 @@
 
 - Instalador de Windows: modo «Solo cliente». El asistente pregunta «Hub completo» o «Solo cliente»; el segundo instala solo `checkpoint-client.exe`, pide la URL del hub, puede vincular el equipo al terminar y lo arranca al iniciar sesión. La instalación silenciosa (actualización con un clic) sigue siendo el hub completo. La clave del equipo solo se guarda en el Credential Manager de Windows, y el desinstalador desvincula el equipo, borra la Tarea Programada y pregunta si borrar la configuración del cliente. Aún sin probar en un Windows real; la guía está en `checkpoint-client/README.md`.
 
+### Correcciones
+
+- Lutris y Heroic: el `curl` suelto no se ejecutaba como script previo; ahora la interfaz muestra un script ejecutable y la ruta a pegar.
+
 ## 2.6.0-rc.2 (2026-11-27)
 
 ### Correcciones
