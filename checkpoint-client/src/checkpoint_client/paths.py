@@ -1,11 +1,12 @@
-"""Validación de rutas Linux. La ruta de la carpeta del juego y el manifiesto que da el hub son DATOS NO CONFIABLES.
+"""Validación de rutas. La ruta de la carpeta del juego y el manifiesto que da el hub son DATOS NO CONFIABLES.
 
-- `validate_game_path`: absoluta, sin `..`, sin NUL; nunca el directorio personal ni un padre suyo, carpetas del sistema,
-  carpetas de usuario como `~/.config` (sí sus subcarpetas) ni las carpetas protegidas (p. ej. la config del cliente); la
-  carpeta del juego no puede ser un enlace simbólico ni apuntar a una carpeta prohibida.
+- `validate_game_path` (Linux): absoluta, sin `..`, sin NUL; nunca el directorio personal ni un padre suyo, carpetas del
+  sistema, carpetas de usuario como `~/.config` (sí sus subcarpetas) ni las carpetas protegidas (p. ej. la config del
+  cliente); la carpeta del juego no puede ser un enlace simbólico ni apuntar a una carpeta prohibida.
 - `validate_rel` y `parse_hub_manifest`: cada ruta relativa del manifiesto del hub se valida ANTES de escribir nada.
-
-Solo rutas Linux. Las de Windows no entran aquí.
+- `validate_windows_game_path`: lo mismo para rutas de Windows (`C:/...` o con barras invertidas). Es puro texto (sin
+  tocar el disco ni `pathlib`): funciona y se prueba en cualquier sistema. Solo letra de unidad; UNC y los prefijos
+  de dispositivo (`//?/`, `//./`) se rechazan.
 """
 
 import os
@@ -77,6 +78,64 @@ def validate_game_path(raw: Any, home: Path, protected: Sequence[Path] = ()) -> 
     if real != p and _forbidden(real, homes, keep_inside, keep_around):
         raise PathNotAllowed("la ruta real es una carpeta protegida")
     return Path(real)
+
+
+WIN_DRIVE_RE = re.compile(r"^([A-Za-z]):/")
+WIN_BAD_CHARS = set('<>:"|?*')
+WIN_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+WIN_SYSTEM_EXACT = {"", "windows", "program files", "program files (x86)", "programdata", "users", "$recycle.bin",
+                    "system volume information", "recovery", "boot", "documents and settings"}  # fmt: skip
+WIN_SYSTEM_TREES = {"windows", "program files", "program files (x86)", "programdata", "$recycle.bin",
+                    "system volume information", "recovery", "boot"}  # fmt: skip
+WIN_HOME_KEEP = ("appdata", "appdata/local", "appdata/roaming", "appdata/locallow")  # el perfil y estas, nunca
+
+
+def _win_clean(raw: Any) -> str:
+    """Ruta absoluta normalizada (`X:/a/b`, unidad en mayúscula, sin `.` ni `//`) o PathNotAllowed."""
+    if not isinstance(raw, str) or not raw or len(raw) > MAX_REL or any(ord(c) < 32 for c in raw):
+        raise PathNotAllowed("no absoluta")
+    r = raw.replace("\\", "/")
+    if r.startswith("//"):  # UNC, `\\?\` y `\\.\`
+        raise PathNotAllowed("UNC o prefijo de dispositivo")
+    m = WIN_DRIVE_RE.match(r)
+    if not m:
+        raise PathNotAllowed("no absoluta")
+    parts = [p for p in r[3:].split("/") if p not in ("", ".")]
+    for p in parts:
+        if p == "..":
+            raise PathNotAllowed("con `..`")
+        if WIN_BAD_CHARS & set(p) or p[-1] in ". " or p.split(".")[0].rstrip(" ").lower() in WIN_RESERVED:
+            raise PathNotAllowed("nombre no válido en Windows")
+    return m.group(1).upper() + ":/" + "/".join(parts)
+
+
+def _win_under(p: str, base: str) -> bool:
+    return p == base or p.startswith(base + "/")
+
+
+def validate_windows_game_path(raw: Any, home: Any = None, protected: Sequence[Any] = ()) -> str:
+    """Ruta normalizada (`C:/…`) de la carpeta de un juego en Windows, o PathNotAllowed.
+
+    `home`: perfil del usuario (`C:\\Users\\Ana`); ni él, ni sus padres, ni `AppData`, `AppData/Local`, `AppData/Roaming`
+    o `AppData/LocalLow`. `protected`: ni ellas, ni sus padres, ni lo de dentro. Sin distinguir mayúsculas. No toca el disco.
+    """
+    p = _win_clean(raw)
+    low = p.lower()
+    rest = low[3:]  # sin `x:/`
+    if rest in WIN_SYSTEM_EXACT or rest.split("/")[0] in WIN_SYSTEM_TREES:
+        raise PathNotAllowed("carpeta protegida")
+    keep_around = []
+    if home:
+        h = _win_clean(home).lower()
+        keep_around = [h] + [f"{h}/{k}" for k in WIN_HOME_KEEP]
+    for item in keep_around:
+        if _win_under(item, low):
+            raise PathNotAllowed("carpeta protegida")
+    for x in protected:
+        item = _win_clean(x).lower()
+        if _win_under(item, low) or _win_under(low, item):
+            raise PathNotAllowed("carpeta protegida")
+    return p
 
 
 def validate_rel(rel: Any) -> str:

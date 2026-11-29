@@ -113,3 +113,80 @@ def test_parse_hub_manifest_rejects(raw):
 def test_parse_hub_manifest_limits_file_count():
     with pytest.raises(paths.BadManifest):
         paths.parse_hub_manifest([_e(f"f{i}") for i in range(3)], 2, 100)
+
+
+# --- Rutas Windows (puro texto: corren en cualquier SO) ---
+
+WHOME = "C:\\Users\\Ana"
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("D:/Juegos/Hades", "D:/Juegos/Hades"),
+        ("d:\\Juegos\\Hades", "D:/Juegos/Hades"),
+        ("C:/Users/Ana/Saved Games/Hades", "C:/Users/Ana/Saved Games/Hades"),
+        ("C:\\Users\\Ana\\Documents\\My Games\\X", "C:/Users/Ana/Documents/My Games/X"),
+        ("C:/Users/Ana/AppData/Local/Juego", "C:/Users/Ana/AppData/Local/Juego"),
+        ("C:/Users/Ana/AppData/Roaming/Juego/", "C:/Users/Ana/AppData/Roaming/Juego"),
+        ("E://Juegos//./Hades/", "E:/Juegos/Hades"),
+        ("C:/Users/Otro/Juego", "C:/Users/Otro/Juego"),
+        ("D:/SteamLibrary/steamapps/common/X", "D:/SteamLibrary/steamapps/common/X"),
+        ("C:/Windows.old2/x", "C:/Windows.old2/x"),
+    ],
+)
+def test_windows_valid_paths_are_normalized(raw, expected):
+    assert paths.validate_windows_game_path(raw, WHOME) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        None, "", 5, b"C:/x", "C:", "C:/", "C:\\", "C:juego", "C:x/y", "relativa/ruta", "\\juego", "/juego",
+        "~/saves", "1:/x", "CC:/x", "C:/a\0b", "C:/a\nb", "C:/" + "a/" * 600,  # no absolutas o malformadas
+        "//servidor/recurso/x", "\\\\servidor\\recurso\\x", "\\\\?\\C:\\x", "\\\\.\\C:\\x", "//?/C:/x",  # UNC y prefijos
+        "C:/x/../y", "C:\\x\\..\\y", "C:/..", "C:/x/..", "C:/x/%2e%2e/y" + "/..",  # traversal
+        "C:/a<b", "C:/a>b", 'C:/a"b', "C:/a|b", "C:/a?b", "C:/a*b", "C:/x/a:b", "C:/x/f.txt:ads",  # caracteres y ADS
+        "C:/x/con", "C:/x/NUL.txt", "C:/x/com1", "C:/x/LPT9", "C:/x/aux", "C:/x/prn",  # nombres reservados
+        "C:/x/fin.", "C:/x/fin ", "C:/x /y",  # punto o espacio final
+    ],
+)  # fmt: skip
+def test_windows_malformed_paths_are_rejected(raw):
+    with pytest.raises(paths.PathNotAllowed):
+        paths.validate_windows_game_path(raw, WHOME)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "C:/Windows", "c:\\windows\\system32", "D:/Windows/x", "C:/Program Files", "C:/Program Files/Juego",
+        "C:/Program Files (x86)", "C:/ProgramData", "C:/ProgramData/x", "C:/Users", "C:/Users/Ana", "C:/Users/Ana/",
+        "C:/$Recycle.Bin/x", "C:/System Volume Information", "C:/Recovery", "C:/Boot",
+        "C:/Users/Ana/AppData", "C:/Users/Ana/AppData/Local", "C:/Users/Ana/AppData/Roaming",
+        "C:/Users/Ana/AppData/LocalLow", "C:/USERS/ANA/APPDATA/LOCAL",  # sin distinguir mayúsculas
+    ],
+)  # fmt: skip
+def test_windows_protected_paths_are_forbidden(raw):
+    with pytest.raises(paths.PathNotAllowed):
+        paths.validate_windows_game_path(raw, WHOME)
+
+
+def test_windows_protected_param_and_its_parents_and_children():
+    prot = ["C:\\Users\\Ana\\AppData\\Roaming\\Checkpoint"]
+    for bad in ("C:/Users/Ana/AppData/Roaming/Checkpoint", "C:/Users/Ana/AppData/Roaming/checkpoint/cfg"):
+        with pytest.raises(paths.PathNotAllowed):
+            paths.validate_windows_game_path(bad, WHOME, prot)
+    ok = "C:/Users/Ana/AppData/Roaming/OtroJuego"
+    assert paths.validate_windows_game_path(ok, WHOME, prot) == ok
+
+
+def test_windows_home_unknown_still_protects_system():
+    assert paths.validate_windows_game_path("D:/Juegos/X", None) == "D:/Juegos/X"
+    with pytest.raises(paths.PathNotAllowed):
+        paths.validate_windows_game_path("C:/Windows/x", None)
+
+
+def test_windows_validation_does_not_change_posix_behavior(h):
+    with pytest.raises(paths.PathNotAllowed):
+        paths.validate_game_path("C:/Juegos/X", h)  # sigue sin ser una ruta POSIX
+    assert paths.validate_rel("a\\b/c") == "a/b/c"
