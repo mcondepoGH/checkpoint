@@ -16,7 +16,7 @@ from checkpoint_core.names import DeviceNameError, normalize_device_name
 from checkpoint_core.redaction import redact
 from checkpoint_core.urls import HubUrlError, normalize_hub_url
 
-from . import PROTOCOL, __version__, hub, locks, keystore, settings, texts, update, watcher
+from . import PROTOCOL, __version__, hub, locks, keystore, settings, texts, update, watcher, windows_task
 from .hubclient import HubApiError
 from .hub import HubNetworkError
 from .install import systemd
@@ -484,13 +484,11 @@ def cmd_watch(a: argparse.Namespace) -> int:
     return OK
 
 
-def _linux_only() -> None:
-    if not sys.platform.startswith("linux"):
-        raise _fail(texts.INSTALL_ONLY_LINUX)
-
-
 def cmd_install(a: argparse.Namespace) -> int:
-    _linux_only()
+    if sys.platform == "win32":
+        return _install_windows()
+    if not sys.platform.startswith("linux"):
+        raise _fail(texts.INSTALL_UNSUPPORTED_OS)
     _linked()  # sin vinculación el vigilante no tendría a qué conectarse: no se escribe ni se activa nada
     try:
         systemd.install()
@@ -502,8 +500,23 @@ def cmd_install(a: argparse.Namespace) -> int:
     return OK
 
 
+def _install_windows() -> int:
+    _linked()
+    try:
+        windows_task.install()
+    except windows_task.Unavailable:
+        raise _fail(texts.INSTALL_NO_SCHTASKS) from None
+    except windows_task.InstallError as e:
+        raise _fail(texts.INSTALL_FAILED_WINDOWS.format(reason=e.reason)) from None
+    _out(texts.INSTALL_DONE_WINDOWS)
+    return OK
+
+
 def cmd_uninstall(a: argparse.Namespace) -> int:
-    _linux_only()
+    if sys.platform == "win32":
+        return _uninstall_windows()
+    if not sys.platform.startswith("linux"):
+        raise _fail(texts.INSTALL_UNSUPPORTED_OS)
     try:
         systemd.uninstall()
     except systemd.Unavailable:
@@ -511,6 +524,17 @@ def cmd_uninstall(a: argparse.Namespace) -> int:
     except systemd.InstallError as e:
         raise _fail(texts.UNINSTALL_FAILED.format(reason=e.reason)) from None
     _out(texts.UNINSTALL_DONE_LINUX)
+    return OK
+
+
+def _uninstall_windows() -> int:
+    try:
+        windows_task.uninstall()
+    except windows_task.Unavailable:
+        raise _fail(texts.INSTALL_NO_SCHTASKS) from None
+    except windows_task.InstallError as e:
+        raise _fail(texts.UNINSTALL_FAILED_WINDOWS.format(reason=e.reason)) from None
+    _out(texts.UNINSTALL_DONE_WINDOWS)
     return OK
 
 

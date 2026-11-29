@@ -17,7 +17,9 @@ HELP_SYNC_DRY_RUN = "solo comprueba: no cambia nada"
 HELP_SYNC_RESOLVE = "resuelve un conflicto: hub o este equipo"
 HELP_RUN = "baja el guardado, lanza el juego y lo sube al cerrarlo: checkpoint-client run <juego> -- <comando>"
 HELP_WATCH = "vigila los juegos del hub y sube su guardado al cerrarse"
-HELP_INSTALL = "deja el vigilante arrancando solo al iniciar sesión (systemd --user en Linux)"
+HELP_INSTALL = (
+    "deja el vigilante arrancando solo al iniciar sesión (systemd --user en Linux, Tarea Programada en Windows)"
+)
 HELP_UNINSTALL = "quita el arranque automático (no borra la vinculación ni los datos)"
 HELP_STATUS = "muestra la vinculación, la conexión con el hub, el vigilante y la versión"
 HELP_UNLINK = "borra la clave de este equipo (la revocación real se hace en el hub, en Dispositivos)"
@@ -75,7 +77,13 @@ INSTALL_DONE = (
 )
 INSTALL_FAILED = "No se pudo crear la unidad systemd --user: {reason}. No se ha cambiado nada."
 INSTALL_NO_SYSTEMD = "systemd --user no está disponible en esta sesión."
-INSTALL_ONLY_LINUX = "El arranque automático solo está disponible en Linux (systemd)."
+INSTALL_UNSUPPORTED_OS = "El arranque automático solo está disponible en Linux (systemd) y Windows (Tarea Programada)."
+INSTALL_DONE_WINDOWS = (
+    "Instalado: el vigilante arrancará al iniciar sesión (Tarea Programada «Checkpoint-Client»). "
+    "Estado: schtasks /Query /TN Checkpoint-Client."
+)
+INSTALL_FAILED_WINDOWS = "No se pudo crear la Tarea Programada de Windows: {reason}. No se ha cambiado nada."
+INSTALL_NO_SCHTASKS = "schtasks no está disponible en este equipo."
 
 # ---------------------------------------------------------------- versión
 UPDATE_UP_TO_DATE = "El cliente está al día ({v})."
@@ -162,6 +170,8 @@ SYNC_RUNNING_WATCHED = "{game} está abierto: no se sincroniza. El vigilante lo 
 
 # `uninstall` en Linux hace `disable --now`: PARA el vigilante de systemd (el texto de la tarjeta es el de Windows).
 UNINSTALL_DONE_LINUX = "Desinstalado el arranque automático y detenido el vigilante de systemd."
+UNINSTALL_DONE_WINDOWS = "Desinstalado el arranque automático: borrada la Tarea Programada «Checkpoint-Client»."
+UNINSTALL_FAILED_WINDOWS = "No se pudo quitar la Tarea Programada de Windows: {reason}."
 # Fallo al quitar la unidad (la tarjeta solo aprueba el fallo al crearla).
 UNINSTALL_FAILED = "No se pudo quitar la unidad systemd --user: {reason}."
 

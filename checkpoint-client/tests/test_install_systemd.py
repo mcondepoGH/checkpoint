@@ -265,11 +265,11 @@ def test_cli_uninstall_does_not_need_a_link(home, systemctl, capsys):
     assert code == 0 and err == "" and out.strip() == texts.UNINSTALL_DONE_LINUX
 
 
-def test_cli_install_only_on_linux(home, systemctl, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "platform", "win32")
+def test_cli_install_only_on_linux_and_windows(home, systemctl, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "platform", "darwin")
     for cmd in ("install", "uninstall"):
         code, out, err = cli_run(capsys, cmd)
-        assert code == 1 and out == "" and err.strip() == texts.INSTALL_ONLY_LINUX
+        assert code == 1 and out == "" and err.strip() == texts.INSTALL_UNSUPPORTED_OS
     assert systemctl.calls == [] and not unit_path(home).exists()
 
 
