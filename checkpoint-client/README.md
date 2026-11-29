@@ -1,8 +1,8 @@
 # checkpoint-client
 
-Cliente de [Checkpoint](../README.md) para Linux: sincroniza los guardados de tus juegos con el hub por HTTP, con una clave de dispositivo `ckd_` y **sin SSH**. Es una CLI (sin interfaz gráfica ni bandeja). Windows y el modo «Solo cliente» van aparte.
+Cliente de [Checkpoint](../README.md) para Linux y Windows: sincroniza los guardados de tus juegos con el hub por HTTP, con una clave de dispositivo `ckd_` y **sin SSH**. Es una CLI (sin interfaz gráfica ni bandeja). En Windows se instala con el modo «Solo cliente» del instalador del hub (ver «Windows»); el resto de este documento describe la CLI, igual en ambos sistemas salvo donde se indica.
 
-Estado: núcleo, vigilante, arranque automático, llavero y aviso de versión nueva en Linux (`0.1.0`, sin publicar).
+Estado: núcleo, vigilante, arranque automático, llavero y aviso de versión nueva en Linux (`0.1.0`, sin publicar). En Windows el instalador y el flujo completo están escritos y cubiertos por pruebas y por el CI, pero aún sin probar en un Windows real (ver «Pendiente en Windows»).
 
 ## Instalación
 
@@ -19,6 +19,28 @@ checkpoint-client link http://192.168.1.10:8088
 ```
 
 Muestra un código de 6 dígitos. Acéptalo en el hub (Configuración > Biblioteca > Solicitudes de vinculación). La clave `ckd_` se guarda una sola vez (ver «Dónde se guarda la clave»); nunca se imprime. `checkpoint-client unlink` la borra de este equipo (la revocación real se hace en el hub, en Dispositivos).
+
+## Windows
+
+El cliente de Windows se instala con el mismo instalador del hub (`Checkpoint-Setup-<versión>.exe`, adjunto a cada Release), en su modo **Solo cliente**. El instalador es uno solo con dos modos: «Hub completo» (no incluye el cliente) y «Solo cliente» (instala `checkpoint-client.exe` y no el hub). Si no hay Release con el instalador, se construye en un Windows con Python 3.12, Node, Git for Windows (bash) e Inno Setup (`build.ps1` lo instala con choco si falta):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
+```
+
+El resultado queda en `packaging\windows\Output\Checkpoint-Setup-<versión>.exe` (con su `.sha256`).
+
+1. **SmartScreen**: el instalador no está firmado. Pulsa «Más información» y luego «Ejecutar de todos modos».
+2. **Modo**: en el asistente elige «Solo cliente». Se salta el paso de credenciales del hub y pide la URL del hub (`http://` o `https://`, sin espacios ni comillas). La instalación silenciosa (`/VERYSILENT`) es siempre «Hub completo», porque es la que usa la actualización con un clic del hub.
+3. **Vincular**: la casilla «Vincular este equipo con el hub ahora» ejecuta `checkpoint-client.exe link <url>`, que muestra un código de 6 dígitos para aceptar en el hub (Configuración > Biblioteca > Solicitudes de vinculación). Si `link` falla o se cancela, el instalador avisa y no registra el arranque. Con la casilla desmarcada se instala sin vincular ni registrar el arranque: vincula después a mano con `checkpoint-client link <url>` y ejecuta `checkpoint-client install`.
+4. **Arranque al iniciar sesión**: tras vincular, el instalador ejecuta `checkpoint-client install`, que crea la Tarea Programada `Checkpoint-Client` (a tu nombre, sin Administrador y sin ventana) que arranca el vigilante (`watch`) al iniciar sesión. `checkpoint-client uninstall` la quita sin tocar la vinculación.
+5. **Dónde se guarda la clave**: solo en el Credential Manager de Windows (servicio `checkpoint-client`, usuario `<dispositivo>@<hub>`). Nunca hay alternativa a fichero (el modo 0600 no protege en Windows): si el Credential Manager no está disponible, `link` se niega a guardar la clave. La configuración (hub, dispositivo, caché) está en `%USERPROFILE%\.config\checkpoint-client`.
+6. **Desinstalar**: desde «Aplicaciones instaladas». El desinstalador ejecuta `checkpoint-client unlink` (borra la clave de este equipo; la revocación real se hace en el hub, en Dispositivos), elimina la tarea `Checkpoint-Client`, cierra `checkpoint-client.exe` y pregunta si borrar también `%USERPROFILE%\.config\checkpoint-client` (por defecto se conserva).
+7. **Actualizar**: `checkpoint-client check-update` avisa de una versión nueva, pero solo da la URL y el comando `pipx` del wheel (válido para una instalación con pip, no para el `.exe`) y no instala nada. Para actualizar el cliente instalado, descarga el instalador de la Release y vuelve a ejecutarlo en modo «Solo cliente»: reemplaza los ficheros en el sitio y conserva la vinculación y los datos. Un botón de actualización con un clic para el cliente queda como mejora futura.
+
+### Pendiente en Windows
+
+Aún sin probar en un Windows real: la compilación del instalador y su flujo completo, el `link` interactivo lanzado por el instalador, y que el Credential Manager funcione en el `.exe` congelado (el smoke del CI no ejercita ese backend). Limitaciones conocidas: en modo «Solo cliente» la entrada de «Aplicaciones instaladas» sale sin icono; y si `CHECKPOINT_CLIENT_CONFIG_DIR` apunta a otra carpeta, el desinstalador sigue usando `%USERPROFILE%\.config\checkpoint-client` (no la respeta). En CI, el job `client-windows` ejecuta las pruebas del cliente en Windows, lo congela con PyInstaller y pasa `packaging\windows\smoke-client.ps1` al `.exe` (`version` y `status` sin vincular).
 
 ## Uso
 
