@@ -1,4 +1,4 @@
-# Construye el instalador de Windows: frontend, zip del plugin de Deck, PyInstaller e Inno Setup.
+# Construye el instalador de Windows: frontend, zip del plugin de Deck, PyInstaller (hub y cliente) e Inno Setup.
 # Lo usan el job `windows-installer` de ci.yml y el job `windows` de release.yml (los dos corren en windows-latest).
 # Requisitos del entorno: Python 3.12, Node, Git Bash (bash) e Inno Setup (iscc; se instala con choco si falta).
 # Uso, desde la raíz del repositorio:  pwsh packaging/windows/build.ps1 [-Tag v2.5.0]
@@ -40,6 +40,12 @@ if (-not (Test-Path checkpoint-deck/out/Checkpoint.zip)) { throw "No se generó 
 Write-Host "== 3/5 PyInstaller =="
 pyinstaller --noconfirm --distpath packaging/windows/dist --workpath packaging/windows/build packaging/windows/checkpoint.spec
 if (-not (Test-Path packaging/windows/dist/checkpoint/checkpoint.exe)) { throw "PyInstaller no generó checkpoint.exe" }
+
+Write-Host "== 3b/5 PyInstaller del cliente (modo Solo cliente del instalador) =="
+# El cliente necesita `pip install -e checkpoint-client` (instala checkpoint-core y pywin32-ctypes, que usa keyring en Windows).
+python -m pip install --disable-pip-version-check -e checkpoint-client
+pyinstaller --noconfirm --distpath packaging/windows/dist --workpath packaging/windows/build packaging/windows/checkpoint-client.spec
+if (-not (Test-Path packaging/windows/dist/checkpoint-client/checkpoint-client.exe)) { throw "PyInstaller no generó checkpoint-client.exe" }
 
 Write-Host "== 4/5 Inno Setup =="
 $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source

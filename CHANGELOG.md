@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Novedades
+
+- Instalador de Windows: modo «Solo cliente». El asistente pregunta «Hub completo» o «Solo cliente»; el segundo instala solo `checkpoint-client.exe`, pide la URL del hub, puede vincular el equipo al terminar y lo arranca al iniciar sesión. La instalación silenciosa (actualización con un clic) sigue siendo el hub completo.
+
 ## 2.6.0-rc.2 (2026-11-27)
 
 ### Correcciones

@@ -168,3 +168,100 @@ def test_instalador_y_accesos_usan_el_icono_de_checkpoint():
     lines = [ln for ln in icons.splitlines() if ln.startswith("Name:")]
     assert lines and all("IconFilename:" in ln for ln in lines)
     assert all(re.search(r'IconFilename: "\{app\}\\checkpoint\.exe"', ln) for ln in lines)
+
+
+# --- Modo «Solo cliente»: un solo instalador con dos modos (hub completo / solo cliente) ---
+CLIENT_KEYS = (
+    "ModeTitle", "ModeText", "ModeHub", "ModeClient", "HubUrlTitle", "HubUrlText", "HubUrlLabel", "NeedHubUrl",
+    "BadHubUrl", "LinkNow", "LinkHint", "ClientFinished", "LinkFailed", "DeleteClientData",
+)  # fmt: skip
+
+
+def test_textos_del_modo_cliente_en_los_dos_idiomas():
+    cm = _section("CustomMessages")
+    for key in CLIENT_KEYS:
+        assert _keys(cm, "spanish") >= {key} and _keys(cm, "english") >= {key}, key
+    assert "spanish.ModeTitle=Tipo de instalación" in cm and "english.ModeTitle=Installation type" in cm
+    assert "english.ClientFinished=The Checkpoint client is installed and will start when you sign in." in cm
+
+
+def test_el_hub_completo_no_incluye_el_cliente_y_el_cliente_no_incluye_el_hub():
+    files = [ln for ln in _section("Files").splitlines() if ln.startswith("Source:")]
+    hub = [ln for ln in files if r"dist\checkpoint\*" in ln]
+    client = [ln for ln in files if r"dist\checkpoint-client\*" in ln]
+    assert len(hub) == 1 and "Check: not ClientMode" in hub[0]
+    assert len(client) == 1 and "Check: ClientMode" in client[0] and "not ClientMode" not in client[0]
+
+
+def test_silencioso_siempre_es_hub_completo_sin_preguntas():
+    m = re.search(r"^function ClientMode: Boolean;\n(.*?)^end;", ISS, re.S | re.M)
+    assert m and "WizardSilent" in m.group(1)
+    skip = re.search(r"^function ShouldSkipPage.*?^end;", ISS, re.S | re.M).group(0)
+    for page in ("ModePage", "HubUrlPage", "AccessPage"):
+        assert page in skip
+    assert "ClientMode" in skip and "WizardSilent" in skip
+
+
+def test_el_hub_en_modo_cliente_no_se_instala_ni_se_escribe_env():
+    run = _section("Run")
+    for ln in run.splitlines():
+        if "checkpoint.exe" in ln and "checkpoint-client.exe" not in ln:
+            assert "not ClientMode" in ln or "WizardSilent" in ln, ln
+    step = re.search(r"^procedure CurStepChanged.*?^end;", ISS, re.S | re.M).group(0)
+    assert "ClientMode" in step and "LinkClient" in step
+
+
+def test_url_del_hub_validada_y_sin_shell():
+    assert "function ValidHubUrl" in ISS
+    body = re.search(r"^function ValidHubUrl.*?^end;", ISS, re.S | re.M).group(0)
+    assert "http://" in body and "https://" in body
+    assert "'\"'" in body and "' '" in body  # rechaza comillas y espacios
+    link = re.search(r"^function LinkClient.*?^end;", ISS, re.S | re.M).group(0)
+    assert "ValidHubUrl" in link and "{cmd}" not in link and "powershell" not in link.lower()
+    assert "checkpoint-client.exe" in link and "'link" in link and "ewWaitUntilTerminated" in link
+    assert "'install'" in link
+
+
+def test_el_desinstalador_quita_la_tarea_y_el_proceso_del_cliente():
+    from_pkg = _section("UninstallRun")
+    assert "/Delete /TN Checkpoint /F" in from_pkg and "/IM checkpoint.exe /F" in from_pkg
+    assert "/Delete /TN Checkpoint-Client /F" in from_pkg and "/IM checkpoint-client.exe /F" in from_pkg
+    ids = re.findall(r'RunOnceId: "(\w+)"', from_pkg)
+    assert len(ids) == len(set(ids)) == 4
+
+
+def test_nombre_de_la_tarea_del_cliente_coincide_con_windows_task():
+    src = (PKG.parents[1] / "checkpoint-client/src/checkpoint_client/windows_task.py").read_text(encoding="utf-8")
+    name = re.search(r'^TASK_NAME = "([^"]+)"', src, re.M).group(1)
+    assert f"/Delete /TN {name} /F" in _section("UninstallRun")
+
+
+def test_build_construye_el_cliente_antes_del_instalador():
+    build = (PKG / "build.ps1").read_text(encoding="utf-8")
+    assert "checkpoint-client.spec" in build and "pip install" in build and "checkpoint-client" in build
+    assert "dist/checkpoint-client/checkpoint-client.exe" in build
+    assert build.index("checkpoint-client.spec") < build.index("& $iscc")
+
+
+def test_si_link_falla_avisa_no_instala_y_deja_el_texto_final_por_defecto():
+    link = re.search(r"^function LinkClient.*?^end;", ISS, re.S | re.M).group(0)
+    assert "LinkCheck.Checked" in link and "CustomMessage('LinkFailed')" in link
+    assert link.index("CustomMessage('LinkFailed')") < link.index("'install'")  # install solo tras un link correcto
+    assert "ClientReady := LinkClient" in ISS
+    page = re.search(r"^procedure CurPageChanged.*?^end;", ISS, re.S | re.M).group(0)
+    assert "ClientReady" in page and "ClientFinished" in page
+
+
+def test_desinstalador_desvincula_y_pregunta_por_los_datos_de_cada_modo():
+    body = re.search(r"^procedure CurUninstallStepChanged.*?^end;", ISS, re.S | re.M).group(0)
+    assert "usUninstall" in body and "'unlink'" in body and "SW_HIDE" in body
+    assert body.index("usUninstall") < body.index("usPostUninstall")  # se mira y desvincula antes de borrar ficheros
+    assert body.count("UninstallSilent()") == 1 and body.count("MB_DEFBUTTON2") == 2
+    assert re.search(r"if HubInstalled then\s+if MsgBox\(CustomMessage\('DeleteData'\)", body)
+    assert re.search(r"if ClientInstalled then\s+if MsgBox\(CustomMessage\('DeleteClientData'\)", body)
+    assert r"{%USERPROFILE}\.config\checkpoint-client" in body
+
+
+def test_ruta_de_config_del_cliente_en_windows_coincide_con_el_texto():
+    cm = _section("CustomMessages")
+    assert r"%USERPROFILE%\.config\checkpoint-client" in cm

@@ -1,10 +1,14 @@
 ﻿; Inno Setup 6: instalador del hub de Checkpoint para Windows (modo nativo, sin Docker).
 ; Compilar (desde la raíz del repositorio, tras PyInstaller):
 ;   iscc /DAppVersion=2.5.0 packaging\windows\installer.iss
-; Entrada: packaging\windows\dist\checkpoint\ (checkpoint.spec). Salida: packaging\windows\Output\Checkpoint-Setup-<versión>.exe
+; Entrada: packaging\windows\dist\checkpoint\ (checkpoint.spec) y dist\checkpoint-client\ (checkpoint-client.spec). Salida: packaging\windows\Output\Checkpoint-Setup-<versión>.exe
 ;
 ; Instalación POR USUARIO (sin Administrador): así «Actualizar ahora» puede relanzar el instalador sin UAC y la Tarea
 ; Programada de autoarranque corre con el mismo usuario. Datos y .env en %APPDATA%\checkpoint (no se tocan al actualizar).
+; Dos modos en un solo instalador: «Hub completo» (checkpoint.exe, dist\checkpoint\) y «Solo cliente»
+; (checkpoint-client.exe, dist\checkpoint-client\, spec checkpoint-client.spec). El hub completo NO incluye el cliente. En
+; Solo cliente se pide la URL del hub y, si se marca la casilla, se vincula (`checkpoint-client.exe link <url>`) y se
+; registra el arranque al iniciar sesión (`checkpoint-client.exe install`). La instalación silenciosa es siempre Hub completo.
 ; Parámetros de instalación silenciosa (/VERYSILENT):
 ;   /NOLOGIN=1                 arranca sin usuario ni contraseña (solo 127.0.0.1)
 ;   /CPUSER=<usuario> /CPPASSWORD=<contraseña>   escribe esas credenciales
@@ -80,30 +84,67 @@ spanish.Mismatch=Las contraseñas no coinciden.
 english.Mismatch=The passwords do not match.
 spanish.OpenNow=Abrir Checkpoint ahora
 english.OpenNow=Open Checkpoint now
+spanish.ModeTitle=Tipo de instalación
+english.ModeTitle=Installation type
+spanish.ModeText=¿Qué quieres instalar en este equipo?
+english.ModeText=What do you want to install on this computer?
+spanish.ModeHub=Hub completo (servidor de Checkpoint)
+english.ModeHub=Full hub (Checkpoint server)
+spanish.ModeClient=Solo cliente (sincroniza con un hub que ya tienes)
+english.ModeClient=Client only (syncs with a hub you already have)
+spanish.HubUrlTitle=Hub de Checkpoint
+english.HubUrlTitle=Checkpoint hub
+spanish.HubUrlText=Escribe la dirección del hub al que se conectará este equipo.
+english.HubUrlText=Enter the address of the hub this computer will connect to.
+spanish.HubUrlLabel=URL del hub (por ejemplo, http://192.168.1.10:8088)
+english.HubUrlLabel=Hub URL (for example, http://192.168.1.10:8088)
+spanish.NeedHubUrl=Escribe la URL del hub.
+english.NeedHubUrl=Enter the hub URL.
+spanish.BadHubUrl=La URL debe empezar por http:// o https://.
+english.BadHubUrl=The URL must start with http:// or https://.
+spanish.LinkNow=Vincular este equipo con el hub ahora
+english.LinkNow=Link this computer to the hub now
+spanish.LinkHint=Se abrirá una ventana: acepta la vinculación en la web del hub.
+english.LinkHint=A window will open: accept the link in the hub's web app.
+spanish.ClientFinished=El cliente de Checkpoint está instalado y arrancará al iniciar sesión.
+english.ClientFinished=The Checkpoint client is installed and will start when you sign in.
+spanish.LinkFailed=No se pudo vincular con el hub. Puedes hacerlo más tarde con «checkpoint-client link».
+english.LinkFailed=Could not link to the hub. You can do it later with “checkpoint-client link”.
+spanish.DeleteClientData=¿Borrar también la configuración del cliente de %USERPROFILE%\.config\checkpoint-client?
+english.DeleteClientData=Also delete the client configuration from %USERPROFILE%\.config\checkpoint-client?
 spanish.DeleteData=¿Borrar también tus datos (configuración y versiones de saves) de %APPDATA%\checkpoint?
 english.DeleteData=Also delete your data (configuration and save versions) from %APPDATA%\checkpoint?
 
 [Files]
-Source: "dist\checkpoint\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "dist\checkpoint\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Check: not ClientMode
+Source: "dist\checkpoint-client\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Check: ClientMode
 
 [Icons]
-Name: "{group}\Checkpoint"; Filename: "{app}\checkpoint.exe"; Parameters: "--open"; IconFilename: "{app}\checkpoint.exe"
-Name: "{group}\Detener Checkpoint"; Filename: "{sys}\taskkill.exe"; Parameters: "/IM checkpoint.exe /F"; IconFilename: "{app}\checkpoint.exe"; Flags: runminimized
+Name: "{group}\Checkpoint"; Filename: "{app}\checkpoint.exe"; Parameters: "--open"; IconFilename: "{app}\checkpoint.exe"; Check: not ClientMode
+Name: "{group}\Detener Checkpoint"; Filename: "{sys}\taskkill.exe"; Parameters: "/IM checkpoint.exe /F"; IconFilename: "{app}\checkpoint.exe"; Flags: runminimized; Check: not ClientMode
 
 [Run]
-Filename: "{app}\checkpoint.exe"; Parameters: "--open"; Description: "{cm:OpenNow}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\checkpoint.exe"; Parameters: "--open"; Description: "{cm:OpenNow}"; Flags: nowait postinstall skipifsilent; Check: not ClientMode
 ; Instalación silenciosa (actualización con un clic): vuelve a arrancar el hub sin abrir el navegador.
 Filename: "{app}\checkpoint.exe"; Flags: nowait runhidden; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN Checkpoint /F"; Flags: runhidden; RunOnceId: "DelTask"
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM checkpoint.exe /F"; Flags: runhidden; RunOnceId: "KillHub"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN Checkpoint-Client /F"; Flags: runhidden; RunOnceId: "DelClientTask"
+Filename: "{sys}\taskkill.exe"; Parameters: "/IM checkpoint-client.exe /F"; Flags: runhidden; RunOnceId: "KillClient"
 
 [Code]
 const
   PwAlphabet = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 var
+  ModePage: TInputOptionWizardPage;
+  HubUrlPage: TWizardPage;
+  HubUrlEdit: TNewEdit;
+  ClientReady: Boolean;  { el cliente quedó vinculado y con su arranque registrado: solo entonces se muestra ClientFinished }
+  ClientInstalled, HubInstalled: Boolean;  { qué había instalado al desinstalar (se mira antes de borrar los ficheros) }
+  LinkCheck: TNewCheckBox;
   AccessPage: TWizardPage;
   UserEdit: TNewEdit;
   PassEdit, Pass2Edit: TPasswordEdit;
@@ -111,6 +152,48 @@ var
   GenLabel: TNewStaticText;
   NoLoginCheck: TNewCheckBox;
   HelpLabel: TNewStaticText;
+
+{ Solo cliente: únicamente con asistente (la instalación silenciosa, la de «Actualizar ahora», es siempre Hub completo). }
+function ClientMode: Boolean;
+begin
+  Result := (not WizardSilent()) and (ModePage.SelectedValueIndex = 1);
+end;
+
+{ La URL llega a checkpoint-client.exe como argumento (Exec, sin shell): aun así solo se admite http(s):// sin espacios,
+  comillas ni caracteres de control. }
+function ValidHubUrl(url: String): Boolean;
+var
+  i: Integer;
+  low: String;
+begin
+  Result := False;
+  low := LowerCase(url);
+  if not ((Pos('http://', low) = 1) or (Pos('https://', low) = 1)) then Exit;
+  for i := 1 to Length(url) do
+    if (url[i] <= ' ') or (url[i] = '"') then Exit;
+  Result := True;
+end;
+
+{ Vincula (proceso largo e interactivo, con consola visible) y registra el arranque al iniciar sesión. `install` exige una
+  vinculación y sin lanzar el cliente no se sabe si el equipo ya estaba vinculado: solo se ejecuta tras un `link` con
+  código 0. Con la casilla desmarcada, o si `link` falla o se cancela, no se registra nada y se deja el texto final por
+  defecto (si falla se avisa con LinkFailed). Devuelve True solo si el cliente queda vinculado y con arranque. }
+function LinkClient: Boolean;
+var
+  exe, url: String;
+  rc: Integer;
+begin
+  Result := False;
+  url := Trim(HubUrlEdit.Text);
+  if (not LinkCheck.Checked) or (not ValidHubUrl(url)) then Exit;
+  exe := ExpandConstant('{app}\checkpoint-client.exe');
+  if (not Exec(exe, 'link "' + url + '"', ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, rc)) or (rc <> 0) then
+  begin
+    MsgBox(CustomMessage('LinkFailed'), mbError, MB_OK);
+    Exit;
+  end;
+  Result := Exec(exe, 'install', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0);
+end;
 
 function EnvPath: String;
 begin
@@ -183,7 +266,11 @@ var
   y: Integer;
   Lbl: TNewStaticText;
 begin
-  AccessPage := CreateCustomPage(wpWelcome, CustomMessage('AccessTitle'), CustomMessage('AccessText'));
+  ModePage := CreateInputOptionPage(wpWelcome, CustomMessage('ModeTitle'), CustomMessage('ModeText'), '', True, False);
+  ModePage.Add(CustomMessage('ModeHub'));
+  ModePage.Add(CustomMessage('ModeClient'));
+  ModePage.SelectedValueIndex := 0;
+  AccessPage := CreateCustomPage(ModePage.ID, CustomMessage('AccessTitle'), CustomMessage('AccessText'));
   y := 0;
   Lbl := TNewStaticText.Create(AccessPage);
   Lbl.Parent := AccessPage.Surface; Lbl.Caption := CustomMessage('User'); Lbl.Top := y; Lbl.Left := 0;
@@ -225,17 +312,44 @@ begin
   HelpLabel.AutoSize := False; HelpLabel.WordWrap := True; HelpLabel.Height := ScaleY(34);
   HelpLabel.Caption := CustomMessage('NoLoginHelp');
   UpdateAccessControls;
+
+  HubUrlPage := CreateCustomPage(AccessPage.ID, CustomMessage('HubUrlTitle'), CustomMessage('HubUrlText'));
+  Lbl := TNewStaticText.Create(HubUrlPage);
+  Lbl.Parent := HubUrlPage.Surface; Lbl.Caption := CustomMessage('HubUrlLabel'); Lbl.Top := 0; Lbl.Left := 0;
+  HubUrlEdit := TNewEdit.Create(HubUrlPage);
+  HubUrlEdit.Parent := HubUrlPage.Surface;
+  HubUrlEdit.Top := ScaleY(16); HubUrlEdit.Width := HubUrlPage.SurfaceWidth;
+  LinkCheck := TNewCheckBox.Create(HubUrlPage);
+  LinkCheck.Parent := HubUrlPage.Surface;
+  LinkCheck.Top := ScaleY(64); LinkCheck.Width := HubUrlPage.SurfaceWidth;
+  LinkCheck.Caption := CustomMessage('LinkNow'); LinkCheck.Checked := True;
+  Lbl := TNewStaticText.Create(HubUrlPage);
+  Lbl.Parent := HubUrlPage.Surface; Lbl.Caption := CustomMessage('LinkHint'); Lbl.Top := ScaleY(86); Lbl.Left := ScaleX(18);
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  { En silencioso no hay asistente; con parámetros o sin ellos, ver CurStepChanged. }
-  Result := (PageID = AccessPage.ID) and WizardSilent();
+  { En silencioso no hay asistente (siempre Hub completo; con parámetros o sin ellos, ver CurStepChanged). }
+  Result := False;
+  if PageID = ModePage.ID then Result := WizardSilent()
+  else if PageID = AccessPage.ID then Result := WizardSilent() or ClientMode()
+  else if PageID = HubUrlPage.ID then Result := WizardSilent() or (not ClientMode());
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and ClientMode() and ClientReady then
+    WizardForm.FinishedLabel.Caption := CustomMessage('ClientFinished');
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+  if CurPageID = HubUrlPage.ID then
+  begin
+    if Trim(HubUrlEdit.Text) = '' then begin MsgBox(CustomMessage('NeedHubUrl'), mbError, MB_OK); Result := False; Exit; end;
+    if not ValidHubUrl(Trim(HubUrlEdit.Text)) then begin MsgBox(CustomMessage('BadHubUrl'), mbError, MB_OK); Result := False; Exit; end;
+  end;
   if CurPageID = AccessPage.ID then
   begin
     if NoLoginCheck.Checked then Exit;
@@ -274,6 +388,11 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep <> ssPostInstall then Exit;
+  if ClientMode() then
+  begin
+    ClientReady := LinkClient;
+    Exit;
+  end;
   if WizardSilent() then
   begin
     if ExpandConstant('{param:NOLOGIN|0}') = '1' then
@@ -290,8 +409,25 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  rc: Integer;
 begin
-  if CurUninstallStep = usPostUninstall then
-    if (not UninstallSilent()) and (MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
-      DelTree(ExpandConstant('{userappdata}\checkpoint'), True, True, True);
+  if CurUninstallStep = usUninstall then
+  begin
+    { Antes de que se borren los ficheros: qué había instalado y, si es el cliente, desvincular (borra la clave del
+      Credential Manager). Sin shell y oculto; si no estaba vinculado `unlink` falla y no pasa nada. }
+    HubInstalled := FileExists(ExpandConstant('{app}\checkpoint.exe'));
+    ClientInstalled := FileExists(ExpandConstant('{app}\checkpoint-client.exe'));
+    if ClientInstalled then
+      Exec(ExpandConstant('{app}\checkpoint-client.exe'), 'unlink', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, rc);
+  end;
+  if (CurUninstallStep = usPostUninstall) and (not UninstallSilent()) then
+  begin
+    if HubInstalled then
+      if MsgBox(CustomMessage('DeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(ExpandConstant('{userappdata}\checkpoint'), True, True, True);
+    if ClientInstalled then
+      if MsgBox(CustomMessage('DeleteClientData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(ExpandConstant('{%USERPROFILE}\.config\checkpoint-client'), True, True, True);
+  end;
 end;
