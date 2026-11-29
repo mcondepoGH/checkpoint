@@ -212,3 +212,65 @@ def test_no_keyring_at_all_does_not_warn(settings_dir, capsys):
     settings.save_settings(settings_dir, meta(key=KEY))
     assert keystore.get_key(settings_dir, settings.load_settings(settings_dir)) == KEY
     assert capsys.readouterr().err == ""
+
+
+# ---------------------------------------------------------------- Windows: Credential Manager obligatorio
+@pytest.fixture
+def windows(monkeypatch):
+    monkeypatch.setattr(keystore, "_is_windows", lambda: True)
+
+
+@pytest.fixture
+def wincred(memory_keyring, windows):
+    """Memoria con el nombre de clase del backend real de Windows (`WinVaultKeyring`)."""
+    memory_keyring.__class__ = type("WinVaultKeyring", (type(memory_keyring),), {})
+    return memory_keyring
+
+
+def test_windows_store_get_delete_use_the_credential_manager(settings_dir, wincred):
+    assert keystore.store_key(settings_dir, meta(), KEY) == "keyring"
+    assert wincred.items == {("checkpoint-client", USER): KEY}
+    assert KEY not in raw(settings_dir)
+    saved = settings.load_settings(settings_dir)
+    assert keystore.get_key(settings_dir, saved) == KEY
+    keystore.delete_key(settings_dir, saved)
+    assert wincred.items == {}
+
+
+def test_windows_without_credential_manager_refuses_and_writes_no_file(settings_dir, windows):
+    assert keystore.keyring_available() is False
+    with pytest.raises(keystore.KeyringRequired) as e:
+        keystore.store_key(settings_dir, meta(), KEY)
+    assert KEY not in str(e.value)
+    assert not os.path.exists(os.path.join(settings_dir, "settings.json"))
+
+
+def test_windows_credential_manager_failure_refuses_and_writes_no_file(settings_dir, wincred):
+    wincred.fail_set = True
+    with pytest.raises(keystore.KeyringRequired) as e:
+        keystore.store_key(settings_dir, meta(), KEY)
+    assert KEY not in str(e.value) and "bloqueada" not in str(e.value)
+    assert not os.path.exists(os.path.join(settings_dir, "settings.json"))
+
+
+def test_windows_credential_manager_that_forgets_refuses(settings_dir, wincred):
+    wincred.lose_on_set = True
+    with pytest.raises(keystore.KeyringRequired):
+        keystore.store_key(settings_dir, meta(), KEY)
+    assert not os.path.exists(os.path.join(settings_dir, "settings.json"))
+
+
+def test_windows_refuses_a_non_native_backend_such_as_a_plaintext_file(settings_dir, memory_keyring, windows):
+    """Un backend que no es el Credential Manager (p. ej. uno de fichero en claro) no vale en Windows."""
+    assert keystore.keyring_available() is False
+    with pytest.raises(keystore.KeyringRequired):
+        keystore.store_key(settings_dir, meta(), KEY)
+    assert memory_keyring.items == {}
+
+
+def test_windows_failed_save_keeps_an_existing_settings_file_without_the_key(settings_dir, wincred):
+    settings.save_settings(settings_dir, meta())
+    wincred.fail_set = True
+    with pytest.raises(keystore.KeyringRequired):
+        keystore.store_key(settings_dir, meta(), KEY)
+    assert KEY not in raw(settings_dir)

@@ -186,6 +186,11 @@ KEYRING_LOCKED = (
     "No se pudo leer la clave del llavero (bloqueado o borrada). "
     "Desbloquéalo o ejecuta «checkpoint-client link --force»."
 )
+# Windows: sin Credential Manager no se guarda la clave en ningún fichero. NUEVO, pendiente de aprobar.
+KEYRING_REQUIRED_WINDOWS = (
+    "No se pudo guardar la clave en el Administrador de credenciales de Windows. "
+    "No se guarda en ningún fichero; revisa el servicio e inténtalo de nuevo."
+)
 LOCATION_KEYRING = "llavero"
 LOCATION_FILE = "fichero"
 

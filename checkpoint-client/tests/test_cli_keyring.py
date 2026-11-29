@@ -166,3 +166,12 @@ def test_keyring_error_on_read_does_not_crash(fakehub, home, run, memory_keyring
 def test_keystore_module_not_importing_keyring_at_top_level():
     src = (Path(keystore.__file__)).read_text(encoding="utf-8")
     assert "\nimport keyring" not in src and "\nfrom keyring" not in src  # import perezoso: sin la biblioteca, fichero
+
+
+def test_link_on_windows_without_credential_manager_refuses_before_pairing(fakehub, home, run, monkeypatch):
+    monkeypatch.setattr(keystore, "_is_windows", lambda: True)
+    fakehub.script = [ACCEPTED]
+    code, out, err = run("link", fakehub.url)
+    assert code != 0 and texts.KEYRING_REQUIRED_WINDOWS in err
+    assert KEY not in out + err + tree_text(settings.config_dir())
+    assert not (Path(settings.config_dir()) / "settings.json").exists()

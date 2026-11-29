@@ -274,6 +274,11 @@ def cmd_link(a: argparse.Namespace) -> int:
     except DeviceNameError:
         raise _fail(texts.ERR_NAME_INVALID, USAGE) from None
 
+    try:
+        keystore.require_keyring()  # en Windows, antes de gastar una vinculación que no se podría guardar
+    except keystore.KeyringRequired:
+        raise _fail(texts.KEYRING_REQUIRED_WINDOWS) from None
+
     def show_code(code: str) -> None:
         _out(texts.LINK_CODE.format(code=texts.spaced_code(code)))
         _out(texts.LINK_WAITING)
@@ -286,7 +291,10 @@ def cmd_link(a: argparse.Namespace) -> int:
     keystore.delete_key(cfg, s)  # una vinculación nueva no deja la clave de la anterior en el llavero
     s = {k: v for k, v in s.items() if k not in ("key", keystore.STORE_FIELD)}
     s.update({"hub_url": url, "device": device, "device_name": name})
-    where = keystore.store_key(cfg, s, key)
+    try:
+        where = keystore.store_key(cfg, s, key)
+    except keystore.KeyringRequired:
+        raise _fail(texts.KEYRING_REQUIRED_WINDOWS) from None
     if where == keystore.FILE:
         _out(texts.KEYRING_UNAVAILABLE.format(path=keystore.settings_path(cfg)))
     _out(texts.LINK_DONE.format(device=device, where=keystore.location_label(where)))

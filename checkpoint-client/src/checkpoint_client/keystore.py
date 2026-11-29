@@ -8,6 +8,11 @@
 - Migración: una clave en `settings.json` (formato anterior o alternativa a fichero) se mueve al llavero en cuanto se
   puede. Se escribe, se lee de vuelta y solo entonces se quita del fichero: si algo falla, la clave no se pierde.
 
+- Windows: el Credential Manager (backend `WinVaultKeyring` de `keyring`, sin dependencia nueva) es OBLIGATORIO. El
+  modo 0600 no protege en Windows, así que nunca hay alternativa a fichero: si el Credential Manager no está o no
+  guarda de verdad, `store_key` lanza `KeyringRequired` y no escribe nada. Otro backend (p. ej. uno de fichero en
+  claro de `keyrings.alt`) tampoco vale allí.
+
 La clave nunca se imprime ni se registra desde aquí. Los errores del llavero se tragan a propósito (devuelven el
 resultado seguro: usar el fichero); no se incluyen en ningún mensaje porque su texto lo decide el backend.
 """
@@ -25,11 +30,22 @@ KEYRING = "keyring"
 FILE = "file"
 STORE_FIELD = "key_store"
 
+WINDOWS_BACKEND = "WinVaultKeyring"  # nombre de la clase de `keyring.backends.Windows` (el Credential Manager)
+
 _migration_warned = False  # el aviso de migración fallida sale una vez por ejecución, no en cada comando
 
 
+class KeyringRequired(Exception):
+    """En Windows no se pudo usar el Credential Manager: no se guarda la clave. Sin detalle del backend ni de la clave."""
+
+
+def _is_windows() -> bool:
+    return sys.platform == "win32"
+
+
 def _backend():
-    """El backend de llavero en uso, o None si no hay biblioteca o solo hay un backend que no guarda nada."""
+    """El backend de llavero en uso, o None si no hay biblioteca o solo hay un backend que no guarda nada.
+    En Windows solo vale el Credential Manager."""
     try:
         import keyring
         from keyring.backends import fail, null
@@ -41,7 +57,15 @@ def _backend():
         return None
     if isinstance(kr, (fail.Keyring, null.Keyring)):
         return None
+    if _is_windows() and type(kr).__name__ != WINDOWS_BACKEND:
+        return None
     return kr
+
+
+def require_keyring() -> None:
+    """En Windows lanza `KeyringRequired` si no hay Credential Manager; en el resto no hace nada."""
+    if _is_windows() and _backend() is None:
+        raise KeyringRequired()
 
 
 def keyring_available() -> bool:
@@ -90,8 +114,11 @@ def _keyring_delete(s: Dict[str, Any]) -> None:
 
 
 def store_key(cfg: str, s: Dict[str, Any], key: str) -> str:
-    """Guarda la clave (y `s`, los metadatos) donde se pueda. Devuelve `keyring` o `file`."""
+    """Guarda la clave (y `s`, los metadatos) donde se pueda. Devuelve `keyring` o `file`. En Windows solo `keyring`:
+    si falla lanza `KeyringRequired` sin escribir `settings.json`."""
     s = dict(s)
+    if _is_windows() and not _keyring_put(s, key):
+        raise KeyringRequired()
     if _keyring_put(s, key):
         s.pop("key", None)
         s[STORE_FIELD] = KEYRING
