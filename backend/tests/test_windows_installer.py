@@ -65,6 +65,19 @@ def test_ci_construye_y_prueba_el_instalador():
     assert "127.0.0.1:8088" in smoke and "/NOLOGIN=1" in smoke
 
 
+def test_ci_congela_y_prueba_el_cliente_en_windows():
+    root = Path(__file__).resolve().parents[2]
+    ci = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    m = re.search(r"^  client-windows:\n(.*?)(?=^  \w[\w-]*:\n)", ci, re.S | re.M)
+    assert m
+    job = m.group(1)
+    assert "runs-on: windows-latest" in job
+    assert "checkpoint-client.spec" in job and "smoke-client.ps1" in job
+    assert "pyinstaller==" in job
+    smoke = (root / "packaging/windows/smoke-client.ps1").read_text(encoding="utf-8")
+    assert "version" in smoke and "status" in smoke and "Traceback" in smoke
+
+
 def _new_password():
     m = re.search(r"^function NewPassword: String;\n(.*?)^end;", ISS, re.S | re.M)
     assert m

@@ -138,6 +138,37 @@ jobs:
       - run: ruff format --check .
       - run: pytest
 
+  client-windows:
+    # Cliente en Windows (checkpoint-client/): pruebas con el Credential Manager y la Tarea Programada (en Linux se omiten
+    # o se simulan), y el .exe congelado con PyInstaller (checkpoint-client.spec) con su smoke. Las pruebas corren siempre;
+    # el congelado y el smoke, como windows-installer: no en cada push a una rama, sí en pull requests, en main, a mano y
+    # en la semanal. El ruff ya lo pasa el job client en Linux.
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            checkpoint-client/pyproject.toml
+            checkpoint-core/pyproject.toml
+            packaging/windows/requirements.txt
+      - run: pip install -e "checkpoint-client[dev]"
+      - run: pytest -rfE --tb=short
+        working-directory: checkpoint-client
+      - name: Congelar el cliente (PyInstaller)
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          pip install pyinstaller==6.16.0
+          pyinstaller --noconfirm --distpath packaging/windows/dist --workpath packaging/windows/build packaging/windows/checkpoint-client.spec
+      - name: Smoke test del cliente congelado (version y status sin vincular)
+        if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: ./packaging/windows/smoke-client.ps1
+
   core:
     # Código común al plugin de la Deck y al cliente (checkpoint-core/). El plugin corre en el Python de Decky:
     # el core debe seguir siendo compatible con 3.8 (por eso 3.8 va en la matriz) y con el Python del cliente (3.12).
