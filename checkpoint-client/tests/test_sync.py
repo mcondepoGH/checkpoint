@@ -360,3 +360,53 @@ def test_hub_result_keeps_only_state_and_error_code():
         "code": "connection",
     }
     assert se.hub_result({"state": "disabled"}) is None
+
+
+# ---- camino de Windows (en Linux se fuerza con `platform="win32"`; el disco de Windows se simula)
+@pytest.fixture
+def winworld(world, monkeypatch):
+    from checkpoint_client import paths
+
+    monkeypatch.setattr(paths, "_win_realpath", lambda p: str(p).replace("/", "\\"))
+    monkeypatch.setattr(paths, "_win_islink", lambda p: False)
+    monkeypatch.setattr(paths, "_win_isjunction", lambda p: False)
+    return world
+
+
+def _win_engine(world, **kw):
+    return se.SyncEngine(world.hub.url, KEY, home=Path("C:/Users/Ana"), sleep=lambda s: None, platform="win32", **kw)
+
+
+def test_windows_valid_folder_is_not_forbidden(winworld):
+    winworld.game(path="D:\\Juegos\\Hades\\saves")
+    assert _win_engine(winworld).check_game(GAME) == {"game": GAME, "state": "missing_dir"}  # pasa el selector
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["C:\\Windows\\System32", "C:\\Users\\Ana", "C:\\Users\\ana\\appdata\\local", "\\\\srv\\share\\x", "//?/C:/x"],
+)
+def test_windows_forbidden_folders(winworld, raw):
+    winworld.game(path=raw)
+    eng = _win_engine(winworld)
+    for r in (eng.check_game(GAME), eng.sync_game(GAME)):
+        assert r == {"game": GAME, "state": "error", "code": "path_forbidden"}
+
+
+def test_windows_protected_folder_is_forbidden_ignoring_case(winworld):
+    winworld.game(path="c:/users/ana/appdata/roaming/checkpoint")
+    eng = _win_engine(winworld, protected=[Path("C:/Users/Ana/AppData/Roaming/Checkpoint")])
+    assert eng.check_game(GAME)["code"] == "path_forbidden"
+
+
+def test_windows_download_does_not_create_parents_outside_home(winworld, monkeypatch):
+    # `under` en Windows: sin distinguir mayúsculas ni barras; fuera del perfil no se crean carpetas padre
+    winworld.hub.files[GAME] = {"a.sav": b"x"}
+    winworld.game(path="D:\\NoExiste\\Juego")
+    assert _win_engine(winworld).sync_game(GAME) == {"game": GAME, "state": "missing_dir"}
+
+
+def test_posix_engine_unchanged_by_platform_hook(world):
+    world.hub.files[GAME] = {"a.sav": b"x"}
+    world.game(path="C:\\Juegos\\x")  # ruta de Windows en el motor de Linux: sigue prohibida
+    assert world.engine(platform="linux").check_game(GAME)["code"] == "path_forbidden"

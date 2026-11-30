@@ -1,4 +1,4 @@
-"""Motor de sincronización manual de saves entre este equipo Linux y el hub de Checkpoint (solo biblioteca estándar).
+"""Motor de sincronización manual de saves entre este equipo (Linux o Windows) y el hub de Checkpoint (solo biblioteca estándar).
 
 Copia adaptada de `checkpoint_sync.py` del plugin de la Deck: síncrona, sin Steam ni Decky. La validación de rutas está en
 `paths`.
@@ -8,7 +8,8 @@ suben TODOS los ficheros y se hace `commit`; con `download` se baja todo `hub_ma
 hermano, se verifica y se reemplaza la carpeta. Con `conflict` no se toca nada (política skip).
 
 Seguridad (la ruta y el manifiesto que da el hub son DATOS NO CONFIABLES):
-- La ruta pasa por `paths.validate_game_path` y cada ruta del `hub_manifest` por `paths.validate_rel` ANTES de escribir.
+- La ruta pasa por `paths.validate_for_platform` (Linux: `validate_game_path`; Windows: `validate_windows_game_path`
+  más enlaces/uniones y ruta real) y cada ruta del `hub_manifest` por `paths.validate_rel` ANTES de escribir.
 - Descarga a `<carpeta>.checkpoint-new` (hermana), verificación de sha256, tamaño y conjunto, y solo entonces se
   reemplaza: el original pasa a `<carpeta>.checkpoint-backup` (UNA copia; la anterior se sustituye en cada descarga
   correcta). Si algo falla (o Ctrl+C), el original queda intacto y se limpia el temporal.
@@ -30,7 +31,7 @@ from checkpoint_core import manifest as lm
 
 from . import hubclient as hc
 from .hub import HubNetworkError
-from .paths import BadManifest, PathNotAllowed, parse_hub_manifest, under, validate_game_path
+from .paths import BadManifest, PathNotAllowed, parse_hub_manifest, under_for_platform, validate_for_platform
 
 NEW_SUFFIX = ".checkpoint-new"
 BACKUP_SUFFIX = ".checkpoint-backup"
@@ -88,6 +89,7 @@ class SyncEngine:
         max_file_bytes: int = lm.MAX_FILE_BYTES,
         log: Callable[[str], None] = lambda _m: None,
         is_running: Callable[[str], bool] = lambda _game: False,
+        platform: Optional[str] = None,
     ):
         # Gancho para el vigilante: id del juego -> ¿está abierto? Con el juego abierto no se sincroniza a mano.
         # Por defecto siempre False: este núcleo no detecta procesos.
@@ -95,6 +97,7 @@ class SyncEngine:
         self.client = hc.HubClient(hub, key, sleep=sleep)
         self.home = Path(home) if home else Path.home()
         self.protected = list(protected)
+        self.platform = platform  # None = `sys.platform`; solo las pruebas lo fijan
         self.max_files, self.max_file_bytes, self._log = max_files, max_file_bytes, log
 
     # ---- API pública
@@ -246,7 +249,7 @@ class SyncEngine:
         if apply and self.is_running(game):
             return {"state": "error", "code": "game_running"}
         try:
-            path = validate_game_path(g["path"], self.home, self.protected)
+            path = validate_for_platform(g["path"], self.home, self.protected, self.platform)
         except PathNotAllowed:
             return {"state": "error", "code": "path_forbidden"}
         spath = str(path)
@@ -315,7 +318,7 @@ class SyncEngine:
         parent = os.path.dirname(spath)
         home_real = os.path.realpath(self.home)
         if not os.path.isdir(parent):
-            if not under(spath, home_real):
+            if not under_for_platform(spath, home_real, self.platform):
                 return {"state": "missing_dir"}  # fuera del directorio personal no se crean carpetas padre
             os.makedirs(parent, exist_ok=True)
         total_bytes = sum(e["size"] for e in entries)

@@ -1,5 +1,6 @@
 """Validación de rutas Linux: la ruta y el manifiesto que da el hub son DATOS NO CONFIABLES."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -190,3 +191,94 @@ def test_windows_validation_does_not_change_posix_behavior(h):
     with pytest.raises(paths.PathNotAllowed):
         paths.validate_game_path("C:/Juegos/X", h)  # sigue sin ser una ruta POSIX
     assert paths.validate_rel("a\\b/c") == "a/b/c"
+
+
+# --- Selector de plataforma (`validate_for_platform`): en Linux se fuerza el camino de Windows con `platform` ---
+
+
+@pytest.fixture
+def win_fs(monkeypatch):
+    """Sistema de ficheros de Windows simulado: sin enlaces y con la ruta real igual a la pedida."""
+    monkeypatch.setattr(paths, "_win_realpath", lambda p: str(p).replace("/", "\\"))
+    monkeypatch.setattr(paths, "_win_islink", lambda p: False)
+    monkeypatch.setattr(paths, "_win_isjunction", lambda p: False)
+
+
+def _win(raw, protected=(), home=WHOME):
+    return paths.validate_for_platform(raw, Path(home), [Path(x) for x in protected], platform="win32")
+
+
+@pytest.mark.parametrize("raw", ["D:\\Juegos\\Hades", "d:/Juegos/Hades", "C:\\Users\\Ana\\Saved Games\\X"])
+def test_selector_windows_accepts_valid_paths(win_fs, raw):
+    got = _win(raw)
+    assert str(got).replace("\\", "/").lower() == raw.replace("\\", "/").lower()
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "C:\\Windows\\System32", "c:/windows", "C:\\Program Files\\X", "C:\\Users\\Ana", "C:\\Users", "C:\\",
+        "C:\\Users\\Ana\\AppData\\Local", "\\\\srv\\share\\x", "//?/C:/Juegos", "C:\\Juegos\\..\\Windows",
+        "/home/ana/Games/x", "relativa\\x",
+    ],
+)  # fmt: skip
+def test_selector_windows_rejects(win_fs, raw):
+    with pytest.raises(paths.PathNotAllowed):
+        _win(raw)
+
+
+def test_selector_windows_rejects_protected_ignoring_case(win_fs):
+    prot = ["C:\\Users\\Ana\\AppData\\Roaming\\Checkpoint"]
+    for raw in (prot[0].upper(), "c:/users/ana/appdata/roaming/checkpoint/sub", "C:\\Users\\Ana\\AppData\\Roaming"):
+        with pytest.raises(paths.PathNotAllowed):
+            _win(raw, prot)
+
+
+def test_selector_windows_rejects_links_and_junctions(win_fs, monkeypatch):
+    monkeypatch.setattr(paths, "_win_islink", lambda p: True)
+    with pytest.raises(paths.PathNotAllowed):
+        _win("D:\\Juegos\\X")
+    monkeypatch.setattr(paths, "_win_islink", lambda p: False)
+    monkeypatch.setattr(paths, "_win_isjunction", lambda p: True)
+    with pytest.raises(paths.PathNotAllowed):
+        _win("D:\\Juegos\\X")
+
+
+def test_selector_windows_revalidates_the_real_path(win_fs, monkeypatch):
+    monkeypatch.setattr(paths, "_win_realpath", lambda p: "C:\\Windows\\System32")  # nombre corto / ruta resuelta
+    with pytest.raises(paths.PathNotAllowed):
+        _win("D:\\Juegos\\X")
+
+
+def test_selector_windows_accepts_real_path_with_device_prefix(win_fs, monkeypatch):
+    monkeypatch.setattr(paths, "_win_realpath", lambda p: "\\\\?\\D:\\Juegos\\X")
+    assert str(_win("D:\\Juegos\\X")).replace("\\", "/") == "D:/Juegos/X"
+
+
+def test_selector_posix_unchanged(tmp_path):
+    ok = tmp_path / "home" / "Games" / "x"
+    ok.mkdir(parents=True)
+    got = paths.validate_for_platform(str(ok), tmp_path / "home", platform="linux")
+    assert got == Path(os.path.realpath(ok))
+    for bad in ("/etc", "D:\\Juegos\\X"):
+        with pytest.raises(paths.PathNotAllowed):
+            paths.validate_for_platform(bad, tmp_path / "home", platform="linux")
+
+
+def test_selector_defaults_to_sys_platform(monkeypatch):
+    monkeypatch.setattr(paths.sys, "platform", "win32")
+    with pytest.raises(paths.PathNotAllowed):
+        paths.validate_for_platform("/etc", Path(WHOME))  # una ruta POSIX no vale en Windows
+    monkeypatch.setattr(paths.sys, "platform", "linux")
+    with pytest.raises(paths.PathNotAllowed):
+        paths.validate_for_platform("C:\\Juegos", Path("/home/ana"))
+
+
+def test_under_for_platform():
+    assert paths.under_for_platform("C:/Users/Ana/Juegos/x", "c:\\users\\ana", "win32")
+    assert paths.under_for_platform("c:/users/ana", "C:/Users/Ana/", "win32")
+    assert not paths.under_for_platform("C:/Users/Ana2/x", "C:/Users/Ana", "win32")
+    assert not paths.under_for_platform("D:/x", "C:/Users/Ana", "win32")
+    assert not paths.under_for_platform("//srv/x", "C:/Users/Ana", "win32")
+    assert paths.under_for_platform("/home/a/x", "/home/a", "linux")
+    assert not paths.under_for_platform("/home/ab", "/home/a", "linux")
