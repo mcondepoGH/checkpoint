@@ -480,6 +480,7 @@ def cmd_watch(a: argparse.Namespace) -> int:
                 out=_out,
                 err=_err,
                 log=_log_line,
+                update_check=lambda: update.check(settings.config_dir(), __version__),
             )
             w.start()
             previous = _stop_on_sigterm()
@@ -550,6 +551,18 @@ def _uninstall_windows() -> int:
     return OK
 
 
+def _update_notice() -> Optional[str]:
+    """Aviso de versión nueva para `status` (con la caché de 6 h y el tope de 5 s de `check`). Un error de red o
+    cualquier otro fallo no dice nada y no cambia el código de salida."""
+    try:
+        r = update.check(settings.config_dir(), __version__)
+    except Exception:  # noqa: BLE001  (un aviso opcional nunca rompe `status`)
+        return None
+    if r.get("state") != "available":
+        return None
+    return texts.UPDATE_NOTICE.format(v=r["latest"], c=r["current"])
+
+
 def cmd_status(a: argparse.Namespace) -> int:
     def line(key: str, value: str) -> None:
         _out(texts.STATUS_LINE.format(key=texts.STATUS_KEYS[key], value=value))
@@ -568,6 +581,9 @@ def cmd_status(a: argparse.Namespace) -> int:
         code = e.code
     line("watch", texts.STATUS_WATCH_ACTIVE if _watcher_active() else texts.STATUS_WATCH_STOPPED)
     line("version", __version__)
+    notice = _update_notice()
+    if notice:
+        _out(notice)
     return code
 
 

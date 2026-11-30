@@ -646,6 +646,28 @@ def test_watch_starts_and_stops_with_ctrl_c(linked, run, monkeypatch):
     assert out.splitlines() == [texts.WATCH_START.format(n=1), texts.WATCH_STOPPED]
 
 
+def test_watch_passes_update_check_to_the_watcher(linked, run, monkeypatch):
+    seen = {}
+
+    class FakeWatcher:
+        def __init__(self, *args, **kwargs):
+            seen.update(kwargs)
+
+        def start(self):
+            pass
+
+        def run(self):
+            raise KeyboardInterrupt
+
+    calls = []
+    monkeypatch.setattr(cli.watcher, "Watcher", FakeWatcher)
+    monkeypatch.setattr(cli.update, "check", lambda cfg, current: calls.append((cfg, current)) or "result")
+    code, _, _ = run("watch")
+    assert code == 0
+    assert seen["update_check"]() == "result"
+    assert calls == [(settings.config_dir(), cli.__version__)]
+
+
 def test_watch_warns_about_games_without_process(linked, run, monkeypatch):
     linked.games[0]["process"] = None
     monkeypatch.setattr(cli, "_DETECTOR", watcher.ProcessDetector(_Psutil()))
@@ -771,7 +793,7 @@ def test_check_update_uses_the_cache_for_six_hours(fakegithub, home, run):
 
 def test_other_commands_never_check_for_updates(fakegithub, linked, run):
     put(linked.save, "a.sav", b"1")
-    for argv in (("status",), ("games",), ("sync", GAME), ("sync", "--all"), ("sync", GAME, "--dry-run")):
+    for argv in (("games",), ("sync", GAME), ("sync", "--all"), ("sync", GAME, "--dry-run")):
         run(*argv)
     assert fakegithub.requests == []
 
@@ -1088,3 +1110,58 @@ def test_update_on_other_os_is_unsupported(upd, run, monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     code, out, err = run("update", "--yes")
     assert code == 1 and err.strip() == texts.UPDATE_UNSUPPORTED_OS
+
+
+# ---------------------------------------------------------------- status avisa de versión nueva
+@pytest.fixture
+def check_stub(monkeypatch):
+    calls = []
+
+    def stub(result):
+        def fake(cfg, current, **kw):
+            calls.append((cfg, current))
+            if isinstance(result, Exception):
+                raise result
+            return {"current": current, "latest": None, "wheel_url": None, "reason": None, **result}
+
+        monkeypatch.setattr(update, "check", fake)
+        return calls
+
+    return stub
+
+
+def test_status_announces_a_new_version_as_the_last_line(linked, run, check_stub):
+    calls = check_stub({"state": "available", "latest": "9.9.9"})
+    code, out, err = run("status")
+    assert code == 0 and err == "" and len(calls) == 1
+    last = out.splitlines()[-1]
+    assert last == texts.UPDATE_NOTICE.format(v="9.9.9", c=cli.__version__)
+    assert "checkpoint-client update" in last
+
+
+@pytest.mark.parametrize("res", [{"state": "up_to_date"}, {"state": "error", "reason": "network"}, RuntimeError("x")])
+def test_status_says_nothing_when_up_to_date_or_the_check_fails(linked, run, check_stub, res):
+    check_stub(res)
+    code, out, err = run("status")
+    assert code == 0 and err == ""
+    assert texts.UPDATE_HINT not in out and "versión nueva" not in out
+    assert out.splitlines()[-1].startswith(texts.STATUS_KEYS["version"])
+
+
+def test_status_without_network_keeps_its_exit_code(linked, run):
+    """Sin `check_stub`: la consulta real va al puerto cerrado del autouse y `status` sale igual."""
+    code, out, err = run("status")
+    assert code == 0 and err == "" and texts.UPDATE_HINT not in out
+
+
+def test_status_new_version_does_not_change_the_exit_code_when_unreachable(linked, run, check_stub):
+    check_stub({"state": "available", "latest": "9.9.9"})
+    linked.ping = (500, {}, {})
+    code, out, _ = run("status")
+    assert code == 1 and out.splitlines()[-1].endswith(texts.UPDATE_HINT)
+
+
+def test_status_uses_the_cache_and_a_fresh_install_is_unlinked_safe(home, run, check_stub):
+    check_stub({"state": "available", "latest": "9.9.9"})
+    code, out, _ = run("status")  # sin vincular: sigue avisando y el código es el de siempre
+    assert code == 1 and out.splitlines()[-1].endswith(texts.UPDATE_HINT)

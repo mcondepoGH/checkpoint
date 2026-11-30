@@ -462,3 +462,128 @@ def test_real_process_is_detected_while_it_runs(tmp_path):
     finally:
         proc.kill()
         proc.wait()
+
+
+# ---------------------------------------------------------------- aviso de versión nueva
+DAY = 24 * 3600
+
+
+class FakeCheck:
+    """`update.check` falso: devuelve `result` (o lanza `exc`) y cuenta las llamadas."""
+
+    def __init__(self, latest="1.5.0", state="available", exc=None):
+        self.calls, self.exc = 0, exc
+        self.result = {"state": state, "current": "1.0.0", "latest": latest, "wheel_url": None, "reason": None}
+
+    def __call__(self):
+        self.calls += 1
+        if self.exc:
+            raise self.exc
+        return self.result
+
+
+def update_logs(logs):
+    return [m for m in logs if texts.UPDATE_NOTICE.format(v="1.5.0", c="1.0.0") in m]
+
+
+@pytest.fixture
+def upd(env):
+    logs = []
+    chk = FakeCheck()
+
+    def make(**kw):
+        w = env.make(log=logs.append, update_check=chk, spawn=lambda f: f(), **kw)
+        w.start()
+        return w
+
+    return types.SimpleNamespace(env=env, logs=logs, chk=chk, make=make)
+
+
+def test_update_notice_is_logged_at_start_once_per_version(upd):
+    w = upd.make()
+    w.tick()
+    assert upd.chk.calls == 1
+    (line,) = update_logs(upd.logs)
+    assert line.startswith("[INFO] ")
+    for _ in range(5):
+        upd.env.now += 3600
+        w.tick()
+    assert upd.chk.calls == 1 and len(update_logs(upd.logs)) == 1  # no repite ni consulta antes de 24 h
+
+
+def test_update_check_repeats_after_24h_and_warns_again_only_for_a_newer_version(upd):
+    w = upd.make()
+    w.tick()
+    upd.env.now += DAY - 1
+    w.tick()
+    assert upd.chk.calls == 1
+    upd.env.now += 1
+    w.tick()
+    assert upd.chk.calls == 2 and len(update_logs(upd.logs)) == 1  # misma versión: sin aviso nuevo
+    upd.chk.result["latest"] = "1.6.0"
+    upd.env.now += DAY
+    w.tick()
+    assert upd.chk.calls == 3
+    assert any("1.6.0" in m and m.startswith("[INFO] ") for m in upd.logs)
+
+
+def test_update_up_to_date_logs_nothing(upd):
+    upd.chk.result.update(state="up_to_date", latest=None)
+    w = upd.make()
+    w.tick()
+    assert upd.chk.calls == 1 and upd.logs == []
+
+
+def test_update_network_error_goes_to_debug_and_does_not_stop_the_loop(upd):
+    upd.chk.result.update(state="error", latest=None, reason="network")
+    w = upd.make()
+    w.tick()
+    (line,) = upd.logs
+    assert line.startswith("[DEBUG] ") and "network" in line
+    assert upd.chk.calls == 1
+    upd.env.now += 3600
+    w.tick()
+    assert upd.chk.calls == 1  # un error también espera 24 h: no martillea la red
+
+
+def test_update_check_exception_does_not_kill_the_watcher(upd):
+    upd.chk.exc = RuntimeError("boom")
+    w = upd.make()
+    w.tick()  # no lanza
+    assert upd.chk.calls == 1 and any(m.startswith("[DEBUG] ") and "RuntimeError" in m for m in upd.logs)
+    upd.env.now += 3
+    w.tick()  # y el vigilante sigue detectando juegos
+    upd.env.ps.add(PROC)
+    w.tick()
+    assert upd.env.out[-1] == texts.WATCH_OPENED.format(game="Mi Juego")
+
+
+def test_update_check_never_runs_inline_by_default(env):
+    """Sin `spawn` la comprobación va a un hilo daemon: `tick()` no espera a una red lenta."""
+    import threading
+
+    gate, seen = threading.Event(), []
+
+    def slow():
+        seen.append(threading.current_thread().daemon)
+        gate.wait(5)
+        return {"state": "up_to_date", "current": "1.0.0", "latest": None, "wheel_url": None, "reason": None}
+
+    w = env.make(update_check=slow)
+    w.start()
+    t0 = time.monotonic()
+    w.tick()
+    assert time.monotonic() - t0 < 2
+    w.tick()  # con la comprobación aún en vuelo no lanza otra
+    gate.set()
+    for _ in range(100):
+        if seen:
+            break
+        time.sleep(0.01)
+    assert seen == [True]
+
+
+def test_watcher_without_update_check_never_checks(env):
+    w = env.make()
+    w.start()
+    w.tick()  # nada que comprobar y sin error

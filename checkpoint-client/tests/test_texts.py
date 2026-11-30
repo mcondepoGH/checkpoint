@@ -132,6 +132,14 @@ def test_update_windows_texts_approved_by_the_user():
     )
 
 
-def test_no_update_text_is_pending_approval():
+def test_no_text_is_pending_approval():
     source = Path(texts.__file__).read_text(encoding="utf-8")
-    assert "PENDIENTES DE APROBAR" not in source
+    assert "PENDIENTE" not in source
+
+
+def test_update_notice_texts_approved():
+    # Aprobados: aviso de versión nueva en `status` y en el registro del vigilante
+    assert texts.UPDATE_HINT == "Actualiza con: checkpoint-client update."
+    assert texts.UPDATE_NOTICE.format(v="1.2.0", c="1.0.0") == (
+        "Hay una versión nueva: 1.2.0 (instalada: 1.0.0). Actualiza con: checkpoint-client update."
+    )

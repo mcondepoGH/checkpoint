@@ -92,9 +92,12 @@ UPDATE_UP_TO_DATE = "El cliente está al día ({v})."
 UPDATE_AVAILABLE = "Hay una versión nueva: {v} (instalada: {c})."
 UPDATE_COMMAND = "pipx install --force {url}"
 UPDATE_FAILED = "No se pudo comprobar la versión nueva: {reason}."
+# Aprobados por el usuario (aviso de versión nueva en `status` y en el registro del vigilante).
+UPDATE_HINT = "Actualiza con: checkpoint-client update."
+UPDATE_NOTICE = UPDATE_AVAILABLE + " " + UPDATE_HINT
 
 # ---------------------------------------------------------------- actualizar el cliente (`update`)
-# Aprobados por el usuario (tabla «hoy -> propuesta» de la tarjeta). Ninguno pendiente.
+# Aprobados por el usuario (tabla «hoy -> propuesta» de la tarjeta).
 UPDATE_ASK = "¿Actualizar? [s/N] "
 UPDATE_CANCELLED = "No se ha cambiado nada."
 UPDATE_DONE = "Cliente actualizado a la versión {v}."

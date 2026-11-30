@@ -17,6 +17,7 @@ psutil NO está verificado (los respaldos están pensados para ello).
 """
 
 import os
+import threading
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
@@ -32,6 +33,7 @@ POLL_S = 2.0  # cada cuánto se mira la lista de procesos
 SETTLE_S = 5.0  # espera tras el cierre para que el juego termine de soltar los ficheros
 RETRY_S = 60.0  # cada cuánto se reintenta la cola mientras haya algo pendiente
 REFRESH_S = 300.0  # cada cuánto se vuelve a pedir la lista de juegos al hub
+UPDATE_CHECK_S = 24 * 3600.0  # cada cuánto se mira si hay una versión nueva del cliente (solo avisa)
 COMM_MAX = 15  # longitud a la que el kernel de Linux trunca el nombre del proceso
 # Errores de una sincronización que merece la pena reintentar (red caída, hub ocupado, otro proceso con el juego)
 RETRY_CODES = {"connection", "hub_busy", "hub_changed", "rate_limited", "upload_incomplete", "busy"}
@@ -102,6 +104,9 @@ class Watcher:
         poll_s: float = POLL_S,
         retry_s: float = RETRY_S,
         refresh_s: float = REFRESH_S,
+        update_check: Optional[Callable[[], Dict[str, Any]]] = None,
+        update_check_s: float = UPDATE_CHECK_S,
+        spawn: Optional[Callable[[Callable[[], None]], Any]] = None,
     ):
         self.engine, self.detector, self._dir = engine, detector, state_dir
         self._report, self._out, self._err, self._log = report, out, err, log
@@ -113,6 +118,12 @@ class Watcher:
         self._warned: set = set()
         self._first = True
         self._next_refresh = self._next_retry = 0.0
+        # Aviso de versión nueva: `update_check` (p. ej. `update.check`) corre en un hilo daemon, nunca en el bucle.
+        self._update_check, self._update_check_s = update_check, update_check_s
+        self._spawn = spawn or self._spawn_daemon
+        self._next_update = 0.0
+        self._update_busy = False
+        self._update_notified: Optional[str] = None
         s = settings.load_settings(state_dir, STATE_FILE)
         pend = s.get("pending") if isinstance(s.get("pending"), list) else []
         self._pending: Dict[str, str] = {
@@ -195,9 +206,46 @@ class Watcher:
             elif was and not running:
                 self._on_close(g)
         self._first = False
+        self._maybe_check_update(now)
         if self._pending and now >= self._next_retry:
             self._next_retry = now + self._retry_s
             self._retry()
+
+    # ---- aviso de versión nueva (solo avisa: no descarga ni instala)
+    @staticmethod
+    def _spawn_daemon(fn: Callable[[], None]) -> None:
+        threading.Thread(target=fn, name="update-check", daemon=True).start()
+
+    def _maybe_check_update(self, now: float) -> None:
+        """Al arrancar (primer ciclo) y luego cada `update_check_s`. Un error también espera el intervalo."""
+        if self._update_check is None or self._update_busy or now < self._next_update:
+            return
+        self._next_update = now + self._update_check_s
+        self._update_busy = True
+        try:
+            self._spawn(self._run_update_check)
+        except Exception as e:  # noqa: BLE001  (p. ej. no se pudo crear el hilo: se sigue sin avisar)
+            self._update_busy = False
+            self._log(f"[DEBUG] vigilante: no se pudo lanzar la comprobación de versión ({type(e).__name__})")
+
+    def _run_update_check(self) -> None:
+        try:
+            r = self._update_check()
+            if r.get("state") == "available" and isinstance(r.get("latest"), str):
+                if r["latest"] != self._update_notified:  # una sola vez por versión
+                    self._update_notified = r["latest"]
+                    self._log(
+                        "[INFO] "
+                        + texts.UPDATE_AVAILABLE.format(v=r["latest"], c=r["current"])
+                        + " "
+                        + texts.UPDATE_HINT
+                    )
+            elif r.get("state") == "error":
+                self._log(f"[DEBUG] vigilante: no se pudo comprobar la versión nueva ({r.get('reason')})")
+        except Exception as e:  # noqa: BLE001  (nada de la comprobación puede tumbar el vigilante)
+            self._log(redact(f"[DEBUG] vigilante: fallo al comprobar la versión nueva ({type(e).__name__}: {e})"))
+        finally:
+            self._update_busy = False
 
     def _lock_dir(self) -> str:
         return os.path.join(self._dir, "locks")
