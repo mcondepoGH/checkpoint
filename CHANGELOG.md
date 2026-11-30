@@ -2,6 +2,18 @@
 
 ## Sin publicar
 
+## 2.7.0-rc.2 (2026-11-30)
+
+### Cambios
+
+- Lanzadores: el juego se elige con un selector, en la misma fila que el de dispositivo (que ahora se muestra siempre); debajo, las pestañas del lanzador y la orden. El campo «URL del hub» solo aparece si algún juego tiene dispositivos SSH o «Este equipo», que son los que usan las órdenes con API key.
+- Lanzadores: los dispositivos vinculados antes de 2.7.0 (tipo desconocido) usan siempre las órdenes del cliente, con el aviso de volver a vincularlos; se quita el interruptor «Con checkpoint-client / Con API key». El aviso «sin process» solo sale en dispositivos SSH y «Este equipo».
+
+### Correcciones
+
+- Lanzadores: con un dispositivo vinculado de tipo desconocido, la variante «Con API key» daba una orden que el hub rechazaba (`err.hook.device_push_only`).
+- Lanzadores: «Último aviso» salía siempre «sin avisos todavía» en los equipos con cliente; ahora muestra sus aperturas («Apertura del juego» en el registro).
+
 ## 2.7.0-rc.1 (2026-11-30)
 
 ### Novedades
