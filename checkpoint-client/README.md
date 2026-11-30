@@ -161,6 +161,7 @@ Descarga el instalador de la nueva versión desde la página de Releases y ejec�
   - accesos directos de carpeta (enlaces simbólicos o uniones).
 - **Síntoma: «No se pudo guardar la clave en el Administrador de credenciales de Windows…».** Windows no dejó guardar la clave y el programa no la guarda en otro sitio. Cierra la sesión de Windows, vuelve a entrar e inténtalo de nuevo (`checkpoint-client link <URL>`).
 - **Síntoma: «Este equipo ya está vinculado…».** Ya estaba vinculado. Si quieres vincularlo otra vez, añade `--force`.
+- **Síntoma: en la web del hub, la ruta del juego da «ruta debe ser absoluta (empieza por /)» en un PC con Windows.** Versiones anteriores vinculaban el PC como si fuera Linux. Actualiza el cliente y el hub a 2.6.0 y vuelve a vincular con `checkpoint-client link <URL> --force`. Si ese PC ya tenía juegos con una ruta de Linux guardada, el hub no cambia su sistema: bórrales esa ruta (o quita el PC del juego) en la web y vincula de nuevo.
 
 ### Limitaciones conocidas
 

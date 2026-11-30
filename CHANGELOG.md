@@ -29,6 +29,7 @@ Consolida las cinco versiones preliminares 2.6.0-rc.1 a rc.5.
 - Cliente de Windows: la sincronización rechazaba toda carpeta de juego `C:\…` (`path_forbidden`) porque validaba con las reglas de Linux. Ahora usa las de Windows: rechaza UNC y prefijos de dispositivo, `..`, las carpetas del sistema, el perfil del usuario a secas y `AppData`/`AppData\Local`, enlaces y uniones, y vuelve a validar la ruta real (nombres cortos 8.3 incluidos). En Linux no cambia nada.
 - Cliente de Windows (modo «Solo cliente» del instalador): `checkpoint-client` no se reconocía en PowerShell ni en cmd. Ahora el instalador añade su carpeta al PATH del usuario (sin Administrador ni tocar el del sistema) y el desinstalador la quita; hay que abrir una consola nueva para que surta efecto.
 - Instalador de Windows (modo «Solo cliente»): si el equipo no se vincula (casilla desmarcada o `link` fallido), el texto final ya no promete un hub en `127.0.0.1:8088`; indica que el cliente está instalado y cómo vincularlo con `checkpoint-client link <URL del hub>`.
+- Cliente de Windows: se vinculaba al hub como si fuera un equipo Linux y la web rechazaba las rutas `C:\…` («ruta debe ser absoluta»). Ahora se vincula como Windows, y al volver a vincular un equipo ya dado de alta como Linux el hub corrige su sistema, siempre que sus juegos aún no tengan rutas de Linux guardadas.
 
 ## 2.5.1 (2026-11-25)
 
