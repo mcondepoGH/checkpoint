@@ -2,6 +2,15 @@
 
 ## Sin publicar
 
+## 2.6.0-rc.4 (2026-11-30)
+
+### Correcciones
+
+- Cliente de Windows (modo «Solo cliente» del instalador): `checkpoint-client.exe` no arrancaba con ningún comando (importación relativa en el punto de entrada congelado con PyInstaller). El instalador de 2.6.0-rc.3 lleva este cliente roto; usa esta versión.
+- Cliente de Windows: el CLI fallaba al cargar porque los locks entre procesos usaban `fcntl`, que no existe en Windows; ahora usan `msvcrt`. Guardar la configuración tampoco funcionaba (`os.fchmod` no existe en Windows con Python anterior a 3.13).
+- Cliente de Windows: la sincronización rechazaba toda carpeta de juego `C:\…` (`path_forbidden`) porque validaba con las reglas de Linux. Ahora usa las de Windows: rechaza UNC y prefijos de dispositivo, `..`, las carpetas del sistema, el perfil del usuario a secas y `AppData`/`AppData\Local`, enlaces y uniones, y vuelve a validar la ruta real (nombres cortos 8.3 incluidos). En Linux no cambia nada.
+- CI: el job `client-windows` vuelve a pasar (sus pruebas ya respetan la plataforma) y el `.exe` congelado pasa su smoke test.
+
 ## 2.6.0-rc.3 (2026-11-29)
 
 ### Novedades
