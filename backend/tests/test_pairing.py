@@ -420,6 +420,50 @@ def test_accept_existing_http_device_is_reused_and_key_regenerated_on_pickup(hub
     assert anon2.get("/api/games", headers={"Authorization": f"Bearer {old}"}).status_code == 401
 
 
+def _cfg(hub):
+    return yaml.safe_load((hub.tmp / "config" / "config.yaml").read_text(encoding="utf-8"))
+
+
+def test_accept_windows_request_creates_windows_device_that_accepts_drive_paths(hub):
+    req = new(hub, name="PC Windows", os_="windows")
+    dev = accept(hub, req).json()["device"]
+    assert _cfg(hub)["devices"][dev] == {"name": "PC Windows", "http": True, "os": "windows"}
+    for raw in ("C:/Prueba", "C:\\Prueba"):
+        cfg = _cfg(hub)
+        cfg["games"] = {"w": {"name": f"W{len(raw)}", "devices": [dev], "paths": {dev: raw}}}
+        cfg_ok, errs = validate_config(cfg)
+        assert errs == {}, errs
+        assert cfg_ok.games["w"].paths[dev] == "C:/Prueba"
+
+
+def test_accept_existing_http_device_without_games_updates_os(hub):
+    cfg = _cfg(hub)
+    cfg["devices"]["vacio"] = {"name": "Vacio", "http": True, "os": "linux"}
+    (hub.tmp / "config" / "config.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    req = new(hub, name="vacio", os_="windows")
+    j = accept(hub, req).json()
+    assert j["device"] == "vacio" and j["created"] is False
+    cfg = _cfg(hub)
+    assert cfg["devices"]["vacio"] == {"name": "Vacio", "http": True, "os": "windows"}
+    assert validate_config(cfg)[1] == {}
+
+
+def test_accept_existing_http_device_keeps_os_if_game_paths_would_become_invalid(hub):
+    # `deck` es linux y su juego usa «/d»: pasar a windows invalidaría la ruta, así que no se toca
+    req = new(hub, name="Steam Deck", os_="windows")
+    assert accept(hub, req).status_code == 200
+    cfg = _cfg(hub)
+    assert cfg["devices"]["deck"]["os"] == "linux" and cfg["games"]["g1"]["paths"]["deck"] == "/d"
+    assert validate_config(cfg)[1] == {}
+
+
+def test_accept_existing_http_device_same_os_changes_nothing(hub):
+    before = _cfg(hub)
+    req = new(hub, name="Steam Deck", os_="linux")
+    assert accept(hub, req).status_code == 200
+    assert _cfg(hub) == before
+
+
 def test_pickup_after_device_removed_from_config_is_404(hub):
     req = new(hub)
     dev = accept(hub, req).json()["device"]

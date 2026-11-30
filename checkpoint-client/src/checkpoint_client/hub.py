@@ -10,6 +10,7 @@ Solo biblioteca estándar y `checkpoint_core`. Reglas de todo el módulo:
 import http.client
 import json
 import socket
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -92,8 +93,13 @@ def request_json(
     return HubResponse(status, parsed, {k.lower(): v for k, v in hh.items()})
 
 
+def pairing_os() -> str:
+    """Sistema que se declara al hub: `windows` en Windows, `linux` en el resto (el hub solo admite esos dos)."""
+    return "windows" if sys.platform == "win32" else "linux"
+
+
 def create_pairing(hub: str, name: str) -> HubResponse:
-    return request_json("POST", f"{hub}/api/pairing/requests", body={"name": name, "os": "linux"})
+    return request_json("POST", f"{hub}/api/pairing/requests", body={"name": name, "os": pairing_os()})
 
 
 def poll_pairing(hub: str, request_id: str, secret: str) -> HubResponse:

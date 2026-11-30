@@ -17,7 +17,7 @@ import time
 import unicodedata
 from typing import Callable, Dict, List, Optional
 
-from ..config.models import RESERVED_SLUGS, Device, OSES, name_error, validate_config
+from ..config.models import RESERVED_SLUGS, ConfigError, Device, OSES, name_error, normalize_path, validate_config
 from ..config.store import Conflict, ConfigStore, InvalidConfig
 from ..core.errors import ApiError
 from ..users import apikey
@@ -215,11 +215,25 @@ class PairingService:
         for _ in range(SAVE_TRIES):
             snap_cfg = self._cfg()  # 500 err.main.config_file_invalid si el fichero es inválido
             version = self._store.snapshot().version
+            conflict = False
             for did, d in snap_cfg.devices.items():
                 if d.name.casefold() == r.name.casefold():
                     if not d.http:
                         raise ApiError(409, "err.pairing.device_not_http", name=r.name)
+                    if d.os != r.os and self._paths_fit_os(snap_cfg, did, r.os):
+                        data = snap_cfg.model_dump(exclude_none=True)
+                        data["devices"][did]["os"] = r.os
+                        cfg, errors = validate_config(data)
+                        if errors:
+                            raise InvalidConfig(errors)
+                        try:
+                            self._store.save(version, cfg)
+                        except Conflict:
+                            conflict = True
+                            break
                     return did, False
+            if conflict:
+                continue
             did = self._new_id(snap_cfg, r.name)
             data = snap_cfg.model_dump(exclude_none=True)
             data.setdefault("devices", {})[did] = Device(name=r.name, http=True, os=r.os).model_dump(exclude_none=True)
@@ -232,6 +246,18 @@ class PairingService:
                 continue
             return did, True
         raise ApiError(409, "err.main.config_changed")
+
+    @staticmethod
+    def _paths_fit_os(cfg, did: str, os_name: str) -> bool:
+        """True si todas las rutas de juegos de ese dispositivo siguen siendo válidas con `os_name`.
+        Si no, el `os` no se cambia: la config quedaría inválida (o con rutas reinterpretadas)."""
+        try:
+            for g in cfg.games.values():
+                if did in g.paths:
+                    normalize_path(os_name, g.paths[did])
+        except ConfigError:
+            return False
+        return True
 
     @staticmethod
     def _new_id(cfg, name: str) -> str:

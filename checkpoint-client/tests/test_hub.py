@@ -17,6 +17,21 @@ def test_default_device_name_is_valid_and_bounded(monkeypatch):
     assert hub.default_device_name() == hub.DEVICE_NAME
 
 
+# ---- sistema operativo enviado al vincular
+@pytest.mark.parametrize("plat,expected", [("win32", "windows"), ("linux", "linux"), ("darwin", "linux")])
+def test_pairing_os_follows_platform(monkeypatch, plat, expected):
+    monkeypatch.setattr("sys.platform", plat)
+    assert hub.pairing_os() == expected
+
+
+def test_create_pairing_sends_windows_os_on_windows(fakehub, monkeypatch):
+    import json
+
+    monkeypatch.setattr("sys.platform", "win32")
+    hub.create_pairing(fakehub.url, "pc")
+    assert json.loads(fakehub.requests[-1][3]) == {"name": "pc", "os": "windows"}
+
+
 # ---- HTTP
 def test_request_json_does_not_follow_redirects(fakehub):
     fakehub.redirect_to = "http://127.0.0.1:9/robado"
