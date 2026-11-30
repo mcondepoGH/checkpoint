@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   LAUNCHERS,
   commandsFor,
+  clientCommandsFor,
   hookUrl,
   normalizeHubUrl,
   safeUrl,
@@ -147,4 +148,52 @@ test('teclado de pestañas: flechas con vuelta, Inicio y Fin', () => {
   assert.equal(nextTabIndex(4, 2, 'Home'), 0);
   assert.equal(nextTabIndex(4, 1, 'End'), 3);
   assert.equal(nextTabIndex(4, 1, 'a'), null);
+});
+
+// ---- checkpoint-client (sin URL ni key: el cliente ya está vinculado)
+const cmain = (l, game) => clientCommandsFor(l, { game })[0].text;
+
+test('cliente: Steam usa «run <juego> -- %command%»', () => {
+  assert.deepEqual(clientCommandsFor('steam', { game: 'juego-1a2b3c4d' }), [
+    { id: 'main', text: 'checkpoint-client run juego-1a2b3c4d -- %command%' },
+  ]);
+});
+
+test('cliente: Lutris y Heroic usan «run <juego> --» como prefijo o envoltorio', () => {
+  for (const l of ['lutris', 'heroic'])
+    assert.deepEqual(
+      clientCommandsFor(l, { game: 'juego-1a2b3c4d' }),
+      [{ id: 'main', text: 'checkpoint-client run juego-1a2b3c4d --' }],
+      l,
+    );
+});
+
+test('cliente: Windows (Playnite) da «sync <juego>» como script previo y posterior', () => {
+  assert.deepEqual(clientCommandsFor('windows', { game: 'juego-1a2b3c4d' }), [
+    { id: 'pre', text: 'checkpoint-client sync juego-1a2b3c4d' },
+    { id: 'post', text: 'checkpoint-client sync juego-1a2b3c4d' },
+  ]);
+});
+
+test('cliente: lanzador desconocido da lista vacía', () => assert.deepEqual(clientCommandsFor('otro', { game: 'x' }), []));
+
+test('cliente: nunca lleva Authorization, key ni URL', () => {
+  for (const l of LAUNCHERS)
+    for (const c of clientCommandsFor(l, { ...base })) {
+      assert.ok(!/Authorization|Bearer|curl|http/i.test(c.text), `${l}/${c.id}`);
+      assert.ok(!c.text.includes(KEY), `${l}/${c.id}`);
+    }
+});
+
+test('cliente: juego con espacios o comillas se entrecomilla para sh (Steam, Lutris, Heroic)', () => {
+  assert.equal(cmain('steam', 'Mi Juego'), "checkpoint-client run 'Mi Juego' -- %command%");
+  assert.equal(cmain('lutris', "It's $HOME `x`"), "checkpoint-client run 'It'\\''s $HOME `x`' --");
+  assert.equal(cmain('heroic', 'a"b; rm -rf ~'), "checkpoint-client run 'a\"b; rm -rf ~' --");
+  assert.equal(cmain('steam', ''), "checkpoint-client run '' -- %command%");
+});
+
+test('cliente: juego con espacios o comillas se entrecomilla para PowerShell (comillas simples duplicadas)', () => {
+  const t = clientCommandsFor('windows', { game: "It's $x `y` \u2018z\u2019" });
+  for (const c of t) assert.equal(c.text, "checkpoint-client sync 'It''s $x `y` \u2018\u2018z\u2019\u2019'", c.id);
+  assert.equal(clientCommandsFor('windows', { game: 'Mi Juego' })[0].text, "checkpoint-client sync 'Mi Juego'");
 });

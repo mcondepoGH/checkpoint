@@ -56,6 +56,34 @@ export function commandsFor(launcher, opts) {
   }
 }
 
+// Comillas para sh (Steam, Lutris, Heroic): comillas simples; solo se omiten si el valor no tiene nada especial.
+const shQuote = (s) => (/^[A-Za-z0-9_.@%+=:,/-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
+// Comillas para PowerShell (Playnite): comillas simples, duplicando cualquier comilla simple (también las tipográficas, que PowerShell trata igual).
+const psQuote = (s) => (/^[A-Za-z0-9_.@%+=:,/-]+$/.test(s) ? s : `'${s.replace(/['\u2018\u2019\u201A\u201B]/g, (c) => c + c)}'`);
+
+// Órdenes de checkpoint-client (ya vinculado: sin URL ni key) para un lanzador: [{ id, text }], como `commandsFor`.
+// Steam: opciones de lanzamiento. Lutris «Command prefix» y Heroic «Wrapper command»: el lanzador añade tras `--` el juego.
+// Playnite: `sync` como script previo (`pre`) y posterior (`post`). `game` = id (o nombre exacto) del juego en el hub.
+export function clientCommandsFor(launcher, { game }) {
+  const g = String(game ?? '');
+  switch (launcher) {
+    case 'steam':
+      return [{ id: 'main', text: `checkpoint-client run ${shQuote(g)} -- %command%` }];
+    case 'lutris':
+    case 'heroic':
+      return [{ id: 'main', text: `checkpoint-client run ${shQuote(g)} --` }];
+    case 'windows': {
+      const text = `checkpoint-client sync ${psQuote(g)}`;
+      return [
+        { id: 'pre', text },
+        { id: 'post', text },
+      ];
+    }
+    default:
+      return [];
+  }
+}
+
 // URL del hub recordada por el viewer (localStorage inyectable; nunca lanza).
 export function loadHubUrl(storage, fallback) {
   try {
