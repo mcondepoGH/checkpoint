@@ -264,7 +264,7 @@ El `process` de cada juego (para el cierre automático) debe coincidir con el pr
 
 ## Cliente de Linux y Windows
 
-[`checkpoint-client/`](checkpoint-client/README.md) es un cliente de línea de comandos para Linux de escritorio (y para Windows con el modo «Solo cliente» del instalador, probado en un Windows real con 2.6.0-rc.5), también sin SSH: se vincula con un código de 6 dígitos, sincroniza, lanza juegos (`run`) y vigila su cierre (`watch`, con arranque automático por `systemd --user`). Tiene versión propia, independiente de la del hub. Cada Release del hub lleva adjunto su wheel (`checkpoint_client-X.Y.Z-py3-none-any.whl`), que se instala con `pipx install <url del wheel>`; `checkpoint-client check-update` avisa de una versión nueva y no instala nada.
+[`checkpoint-client/`](checkpoint-client/README.md) es un cliente de línea de comandos para Linux de escritorio (y para Windows con el modo «Solo cliente» del instalador, probado en un Windows real con 2.6.0-rc.5), también sin SSH: se vincula con un código de 6 dígitos, sincroniza, lanza juegos (`run`) y vigila su cierre (`watch`, con arranque automático por `systemd --user`). Tiene versión propia, independiente de la del hub. Cada Release del hub lleva adjunto su wheel (`checkpoint_client-X.Y.Z-py3-none-any.whl`) con su `.sha256`; cómo instalarlo paso a paso (pipx según la distribución), actualizarlo y desinstalarlo, en la [guía del cliente](checkpoint-client/README.md#instalación). `checkpoint-client update` actualiza el cliente a la última versión estable (Linux con pipx; Windows con el instalador de la Release, en modo «Solo cliente» silencioso); `status` y el vigilante avisan cuando hay una versión nueva.
 
 ## Seguridad
 
