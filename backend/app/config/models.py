@@ -217,7 +217,7 @@ class Device(BaseModel):
     @classmethod
     def _agent(cls, v):
         if v is not None and v not in AGENTS:
-            raise _pyd("err.config.os_invalid", options=", ".join(AGENTS))
+            raise _pyd("err.config.agent_invalid", options=", ".join(AGENTS))
         return v
 
     @model_validator(mode="after")

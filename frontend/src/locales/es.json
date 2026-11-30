@@ -831,6 +831,7 @@
     "pairing": {
       "name_invalid": "nombre de dispositivo no válido: {cause}",
       "os_invalid": "sistema operativo no válido (opciones: {options})",
+      "agent_invalid": "Tipo de dispositivo no válido. Opciones: {options}.",
       "body_too_large": "la solicitud es demasiado grande (máx. {max} bytes)",
       "too_many_requests": "demasiadas solicitudes de vinculación; espera {seconds} s",
       "too_many_pending": "ya hay demasiadas solicitudes pendientes desde esta dirección",
@@ -891,6 +892,7 @@
       "user_invalid": "user inválido",
       "port_range": "puerto fuera de rango",
       "os_invalid": "os debe ser uno de {options}",
+      "agent_invalid": "Tipo de dispositivo no válido. Opciones: {options}.",
       "on_conflict_invalid": "on_conflict debe ser 'skip' o 'newest'",
       "process_invalid": "process inválido",
       "versions_range": "debe ser un número entero entre 0 y {max} (0 = sin límite)",

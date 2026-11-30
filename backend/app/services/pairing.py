@@ -110,7 +110,7 @@ class PairingService:
             raise ApiError(400, "err.pairing.os_invalid", options=", ".join(OSES))
         # `agent` es opcional (los clientes antiguos no lo envían); si viene, ha de ser uno conocido
         if agent is not None and (not isinstance(agent, str) or agent not in AGENTS):
-            raise ApiError(400, "err.pairing.os_invalid", options=", ".join(AGENTS))
+            raise ApiError(400, "err.pairing.agent_invalid", options=", ".join(AGENTS))
         with self._lock:
             self._purge()
             now = self._clock()

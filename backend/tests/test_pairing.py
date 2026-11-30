@@ -479,7 +479,7 @@ def test_accept_new_device_without_agent_has_none_and_is_not_serialized(hub):
 @pytest.mark.parametrize("agent", ["macos", "", 3, "CLIENT", ["client"]])
 def test_invalid_agent_is_400(hub, agent):
     r = hub.anon.post("/api/pairing/requests", json={"name": "Deck", "os": "linux", "agent": agent})
-    assert r.status_code == 400 and code(r) == "err.pairing.os_invalid"
+    assert r.status_code == 400 and code(r) == "err.pairing.agent_invalid"
 
 
 def test_explicit_null_agent_is_accepted(hub):
