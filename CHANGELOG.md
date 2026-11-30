@@ -2,9 +2,9 @@
 
 ## Sin publicar
 
-## 2.6.0 (2026-11-30)
+## 2.6.0-rc.6 (2026-11-30)
 
-Consolida las cinco versiones preliminares 2.6.0-rc.1 a rc.5.
+Reúne todo lo de 2.6.0-rc.1 a rc.5 y el arreglo del sistema del dispositivo al vincular (pendiente de probar en Windows antes de la 2.6.0).
 
 ### Novedades
 
