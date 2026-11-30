@@ -4,9 +4,10 @@ Guía para trabajar en este repositorio con Claude Code. Desarrollo, pruebas y l
 
 ## Modelos por tarea
 
-Patrón «líder + Haiku lee + Sonnet escribe». El líder es el modelo de la sesión: lo elige el usuario con `/model`. Mensaje para el líder:
+Patrón «líder + Haiku lee + Sonnet escribe». El líder se fija en `.claude/settings.json` con `"model": "opus"` (`/model` puede sobrescribirlo en la sesión). Mensaje para el líder:
 
 > Vas a ser el líder del proyecto. Tú piensas, decides, cuestionas y apruebas el plan antes de que se ejecute; cuidas la calidad, las buenas prácticas y la seguridad. Para escribir código usa el agente implementer (Sonnet); para leer y explorar, Explore (Haiku). Solo te metes si implementer se queda dando vueltas y no puede pasar una barrera. Despliega los agentes que necesites. Pásales el contexto necesario en el prompt: no heredan tu conversación.
 
 - Los agentes están en `.claude/agents/` (`Explore.md`, `implementer.md`). El fichero de Haiku debe llamarse exactamente `Explore` (`name: Explore`) para sustituir al integrado.
+- `researcher` (Sonnet, Read/Grep/Glob/Bash/WebFetch/WebSearch): consultas web y tareas genéricas; usar en lugar de `general-purpose`, que hereda el modelo del líder (Opus).
 - Son de desarrollo: NO van en la imagen Docker (`.dockerignore` excluye `.claude`) ni en los paquetes del producto (el instalador de Windows y el zip del plugin de la Deck copian solo rutas explícitas).

@@ -1,6 +1,6 @@
 ---
 name: Explore
-description: Búsqueda y exploración del código de solo lectura, rápida. Úsalo para localizar ficheros, símbolos y usos sin editar nada.
+description: Búsqueda y exploración de código de solo lectura, rápida. Úsalo para localizar ficheros, símbolos y usos antes de planear o implementar.
 tools: Read, Grep, Glob
 model: haiku
 ---
