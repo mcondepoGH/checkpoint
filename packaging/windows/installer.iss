@@ -8,11 +8,18 @@
 ; Dos modos en un solo instalador: «Hub completo» (checkpoint.exe, dist\checkpoint\) y «Solo cliente»
 ; (checkpoint-client.exe, dist\checkpoint-client\, spec checkpoint-client.spec). El hub completo NO incluye el cliente. En
 ; Solo cliente se pide la URL del hub y, si se marca la casilla, se vincula (`checkpoint-client.exe link <url>`) y se
-; registra el arranque al iniciar sesión (`checkpoint-client.exe install`). La instalación silenciosa es siempre Hub completo.
+; registra el arranque al iniciar sesión (`checkpoint-client.exe install`). La instalación silenciosa es Hub completo, salvo
+; con /MODE=client (ver abajo).
 ; Parámetros de instalación silenciosa (/VERYSILENT):
 ;   /NOLOGIN=1                 arranca sin usuario ni contraseña (solo 127.0.0.1)
 ;   /CPUSER=<usuario> /CPPASSWORD=<contraseña>   escribe esas credenciales
 ;   (sin ninguno: se conserva el .env existente; si no hay .env, arranca sin login en 127.0.0.1)
+;   /MODE=client              instala «Solo cliente» (actualización del cliente desde el propio cliente): sin ventanas, copia
+;                              los ficheros y añade {app} al PATH; NO vincula, NO registra el arranque, NO toca la
+;                              configuración ni la vinculación existentes (%USERPROFILE%\.config\checkpoint-client, Credential
+;                              Manager) ni el hub. Antes de copiar para la tarea Checkpoint-Client y mata checkpoint-client.exe; al acabar, si
+;                              la tarea existe, la relanza (si no existe, no crea nada). Ignora /NOLOGIN, /CPUSER y /CPPASSWORD.
+;                              Sin /MODE el silencioso es Hub completo, como siempre.
 ; Sin firma de código: SmartScreen avisará (ver el texto de bienvenida y la documentación).
 
 #ifndef AppVersion
@@ -133,8 +140,8 @@ Name: "{group}\Detener Checkpoint"; Filename: "{sys}\taskkill.exe"; Parameters: 
 
 [Run]
 Filename: "{app}\checkpoint.exe"; Parameters: "--open"; Description: "{cm:OpenNow}"; Flags: nowait postinstall skipifsilent; Check: not ClientMode
-; Instalación silenciosa (actualización con un clic): vuelve a arrancar el hub sin abrir el navegador.
-Filename: "{app}\checkpoint.exe"; Flags: nowait runhidden; Check: WizardSilent
+; Instalación silenciosa (actualización con un clic): vuelve a arrancar el hub sin abrir el navegador. No en Solo cliente.
+Filename: "{app}\checkpoint.exe"; Flags: nowait runhidden; Check: WizardSilent and not ClientMode
 
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN Checkpoint /F"; Flags: runhidden; RunOnceId: "DelTask"
@@ -161,10 +168,12 @@ var
   NoLoginCheck: TNewCheckBox;
   HelpLabel: TNewStaticText;
 
-{ Solo cliente: únicamente con asistente (la instalación silenciosa, la de «Actualizar ahora», es siempre Hub completo). }
+{ Solo cliente: con asistente, lo elegido en la página de tipo; en silencioso, solo con /MODE=client (sin él, la
+  instalación silenciosa, la de «Actualizar ahora», es Hub completo). }
 function ClientMode: Boolean;
 begin
-  Result := (not WizardSilent()) and (ModePage.SelectedValueIndex = 1);
+  if WizardSilent() then Result := CompareText(ExpandConstant('{param:MODE|}'), 'client') = 0
+  else Result := ModePage.SelectedValueIndex = 1;
 end;
 
 { La URL llega a checkpoint-client.exe como argumento (Exec, sin shell): aun así solo se admite http(s):// sin espacios,
@@ -442,7 +451,7 @@ end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  { En silencioso no hay asistente (siempre Hub completo; con parámetros o sin ellos, ver CurStepChanged). }
+  { En silencioso no hay asistente (Hub completo, o Solo cliente con /MODE=client; ver CurStepChanged). }
   Result := False;
   if PageID = ModePage.ID then Result := WizardSilent()
   else if PageID = AccessPage.ID then Result := WizardSilent() or ClientMode()
@@ -507,13 +516,35 @@ begin
   SaveStringsToUTF8File(EnvPath, lines, False);
 end;
 
+{ Actualización silenciosa del cliente: el vigilante (tarea Checkpoint-Client) o un proceso suelto mantienen
+  checkpoint-client.exe abierto. Se paran antes de copiar; si no existen, los errores se ignoran. }
+procedure StopClientSilently;
+var
+  rc: Integer;
+begin
+  Exec(ExpandConstant('{sys}\schtasks.exe'), '/End /TN Checkpoint-Client', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM checkpoint-client.exe /F', '', SW_HIDE, ewWaitUntilTerminated, rc);
+end;
+
+{ Relanza el vigilante solo si la tarea ya existe (cliente vinculado con arranque registrado); nunca la crea. }
+procedure RestartClientTask;
+var
+  rc: Integer;
+begin
+  if Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN Checkpoint-Client', '', SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0) then
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN Checkpoint-Client', '', SW_HIDE, ewWaitUntilTerminated, rc);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if (CurStep = ssInstall) and WizardSilent() and ClientMode() then StopClientSilently;
   if CurStep <> ssPostInstall then Exit;
   if ClientMode() then
   begin
-    AddToUserPath(ExpandConstant('{app}'));
-    ClientReady := LinkClient;
+    AddToUserPath(ExpandConstant('{app}'));  { idempotente: no duplica la entrada al reinstalar }
+    { En silencioso (actualización) la vinculación y el arranque ya existen: no se vincula ni se registra nada. }
+    if WizardSilent() then RestartClientTask
+    else ClientReady := LinkClient;
     Exit;
   end;
   if WizardSilent() then

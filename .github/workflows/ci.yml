@@ -73,7 +73,7 @@ jobs:
 
   windows-installer:
     # Instalador de Windows (packaging/windows): lo construye (frontend, plugin de Deck, PyInstaller, Inno Setup) y hace el
-    # smoke test: instalación silenciosa sin login, consulta al puerto 8088 y desinstalación. Tarda varios minutos, así que
+    # smoke test: instalación silenciosa sin login, consulta al puerto 8088 y desinstalación; y el de Solo cliente silencioso. Tarda varios minutos, así que
     # no corre en cada push a una rama: sí en pull requests, en main, a mano y en la ejecución semanal.
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
@@ -96,6 +96,9 @@ jobs:
       - name: Smoke test (instalar en silencio, consultar 8088, desinstalar)
         shell: pwsh
         run: ./packaging/windows/smoke.ps1
+      - name: Smoke test del modo Solo cliente silencioso (/MODE=client, dos veces, sin hub)
+        shell: pwsh
+        run: ./packaging/windows/smoke-client-installer.ps1
 
   linux-package:
     # Paquete nativo de Linux (packaging/linux): construye el tarball (frontend, plugin de Deck) y hace el smoke test:

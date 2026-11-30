@@ -354,3 +354,67 @@ def test_aviso_de_hub_no_encontrado_en_los_dos_idiomas():
     assert "spanish.HubUnreachable=No se encontró un hub de Checkpoint en %1." in cm
     assert "english.HubUnreachable=No Checkpoint hub was found at %1." in cm
     assert "FmtMessage(CustomMessage('HubUnreachable')" in _proc("NextButtonClick")
+
+
+def test_silencioso_con_clientonly_instala_solo_el_cliente():
+    """`/MODE=client` (sin mayúsculas) en silencioso elige «Solo cliente»; sin él, el silencioso sigue siendo Hub completo."""
+    m = re.search(r"^function ClientMode: Boolean;\n(.*?)^end;", ISS, re.S | re.M)
+    assert m
+    body = m.group(1)
+    assert "WizardSilent()" in body and "{param:MODE|}" in body and "ModePage.SelectedValueIndex" in body
+    # El hub silencioso (arranque tras instalar) solo si NO es modo cliente.
+    silent_run = [ln for ln in _section("Run").splitlines() if "Check: WizardSilent" in ln or "WizardSilent and" in ln]
+    assert silent_run and all("not ClientMode" in ln for ln in silent_run)
+
+
+def test_silencioso_cliente_no_vincula_ni_toca_config_ni_pregunta():
+    step = re.search(r"^procedure CurStepChanged.*?^end;", ISS, re.S | re.M).group(0)
+    client_branch = step.split("if ClientMode() then", 1)[1].split("Exit;", 1)[0]
+    assert "AddToUserPath" in client_branch
+    # LinkClient (link + install) solo con asistente: en silencioso la vinculación y el arranque ya existen y no se tocan.
+    assert (
+        "if WizardSilent() then RestartClientTask" in client_branch
+        and "else ClientReady := LinkClient" in client_branch
+    )
+    # Ninguna escritura de .env del hub ni de config del cliente en el modo cliente.
+    assert "WriteEnv" not in client_branch and "config" not in client_branch.lower()
+    # Sin ventanas bloqueantes en silencioso: el único MsgBox del flujo de instalación está en LinkClient (solo con asistente)
+    # y en NextButtonClick/GenerateClick (páginas que se saltan).
+    link = re.search(r"^function LinkClient: Boolean;.*?^end;", ISS, re.S | re.M).group(0)
+    assert "MsgBox" in link
+    assert "WizardSilent" not in link  # la guarda está en el llamador
+
+
+def test_ci_instala_el_cliente_en_silencio_y_comprueba_que_responde():
+    root = Path(__file__).resolve().parents[2]
+    ci = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    m = re.search(r"^  windows-installer:\n(.*?)(?=^  \w[\w-]*:\n)", ci, re.S | re.M)
+    assert m and "smoke-client-installer.ps1" in m.group(1)
+    smoke = (root / "packaging/windows/smoke-client-installer.ps1").read_text(encoding="utf-8")
+    for needle in ("/VERYSILENT", "/MODE=client", "/SUPPRESSMSGBOXES", "ExitCode", "checkpoint-client.exe", "version"):
+        assert needle in smoke, needle
+    # Reinstalación encima: la config y la vinculación (sentinelas) se conservan.
+    assert "CHECKPOINT_CLIENT_CONFIG_DIR" not in smoke or "Remove-Item Env:" in smoke
+    assert "no debe" in smoke or "conserv" in smoke
+
+
+def test_silencioso_cliente_para_el_vigilante_antes_de_copiar_y_lo_relanza_si_existe():
+    step = re.search(r"^procedure CurStepChanged.*?^end;", ISS, re.S | re.M).group(0)
+    assert "ssInstall" in step and "StopClientSilently" in step
+    stop = re.search(r"^procedure StopClientSilently;.*?^end;", ISS, re.S | re.M).group(0)
+    assert "/End /TN Checkpoint-Client" in stop and "/IM checkpoint-client.exe /F" in stop
+    assert "SW_HIDE" in stop and "MsgBox" not in stop
+    restart = re.search(r"^procedure RestartClientTask;.*?^end;", ISS, re.S | re.M).group(0)
+    assert "/Query /TN Checkpoint-Client" in restart and "(rc = 0)" in restart
+    assert "/Run /TN Checkpoint-Client" in restart and "/Create" not in restart
+    assert "RestartClientTask" in step
+
+
+def test_modo_param_no_distingue_mayusculas_y_sin_parametro_el_silencioso_es_hub():
+    assert "CompareText(ExpandConstant('{param:MODE|}'), 'client') = 0" in ISS
+    assert "Check: WizardSilent and not ClientMode" in ISS  # el hub se relanza solo si no es modo cliente
+
+
+def test_el_path_del_cliente_no_se_duplica_al_reinstalar():
+    add = re.search(r"^procedure AddToUserPath.*?^end;", ISS, re.S | re.M).group(0)
+    assert "PathHasDir(cur, dir) then Exit" in add
