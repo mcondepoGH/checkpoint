@@ -219,7 +219,7 @@ La tarjeta de cada dispositivo (**Configuración > Biblioteca**) y el selector d
 
 ### Órdenes con la API (SSH, «Este equipo» y equipos sin tipo)
 
-Los lanzadores avisan al hub justo antes de arrancar el juego (`POST /api/hook/{juego}/opened`): el hub sincroniza antes de que arranque y, al cerrarse el proceso del juego, hace el checkpoint solo ([cierre automático](docs/guide.md#cierre-automático)). En **Configuración > Lanzadores** hay una fila por juego con el comando ya completo (tu API key, el id del juego y el dispositivo), listo para copiar. Son estos (la API key de usuario se genera en el menú del perfil):
+Los lanzadores avisan al hub justo antes de arrancar el juego (`POST /api/hook/{juego}/opened`): el hub sincroniza antes de que arranque y, al cerrarse el proceso del juego, hace el checkpoint solo ([cierre automático](docs/guide.md#cierre-automático)). En **Configuración > Lanzadores** eliges el juego y el dispositivo y obtienes el comando ya completo (tu API key, el id del juego y el dispositivo), listo para copiar. Son estos (la API key de usuario se genera en el menú del perfil):
 
 El cliente debe esperar (hasta 60 s) y arrancar el juego **aunque falle el aviso** (hub caído, conflicto...), por eso se encadena con `;` y no con `&&`. Pon la URL entre comillas.
 

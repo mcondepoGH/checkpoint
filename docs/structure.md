@@ -86,7 +86,7 @@ frontend/src/
 │   │                        vinculación pendientes), SteamSuggestions (sugerencias y descartes de appid de Steam), Orphans (datos sin dispositivo ni juego en Configuración > General: lista, papelera, restaurar y reubicar un juego huérfano en un juego existente; `OrphanList` solo pinta), DeckPlugin (botón «Descargar plugin», versión y tamaño; se deshabilita si el hub no lleva el zip), GameCard (ficha del juego: dispositivos y ruta por dispositivo elegido; los appids de Steam, por dispositivo y luego el general, van en las opciones avanzadas; en el borrador `steamAppids` por clave de dispositivo), IdNote, SaveDialog, YamlDialog, BackupsDialog,
 │   │                        DiffView, draft.js, useConfigDraft.js, _config.scss
 │   ├── autosync/            AutoSync, AutoSyncLog, runLog.js, _autosync.scss
-│   ├── launchers/           LauncherBlock (una fila por juego), launchers.js
+│   ├── launchers/           LauncherBlock (selectores de juego y dispositivo), launchers.js
 │   ├── keyhelp/             PublicKey, keyhelpSteps.js
 │   ├── sync/                ConflictDialog, HttpConflicts (aviso de conflicto/resolución de un juego solo http), httpConflict.js
 │   └── versions/            VersionList (tarjeta «Actual» del hub, sin Restaurar, y versiones anteriores; un origen que ya no es un dispositivo sale como «dispositivo desconocido (id)»)

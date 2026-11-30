@@ -51,7 +51,7 @@ export default function Settings({
   useEffect(() => {
     if (firstUse) setSub('library'); // el primer uso se conoce al cargar la configuración, con Settings ya montado
   }, [firstUse]);
-  // Juegos para Lanzadores (una fila por juego): dispositivos con nombre e id (los que el lanzador puede indicar en ?device=).
+  // Juegos para Lanzadores (selector de juego): dispositivos con nombre e id (los que el lanzador puede indicar en ?device=).
   const launcherGames = useMemo(
     () =>
       draft.games.map((g) => ({

@@ -119,19 +119,15 @@ test('CopyBox: caja de solo lectura + botón de icono con aria-label; copiado = 
   assert.ok(has(c, 'M20 6 9 17l-5-5') && has(c, 'role="status"'));
 });
 
-test('Lanzador con key: pestañas de plataforma, URL del hub y, por fila, comando Steam con %command%', { skip }, () => {
+test('Lanzador con key: pestañas de plataforma, URL del hub y comando Steam con %command% del juego elegido', { skip }, () => {
   const h = block(WITH, {}, 'es');
   for (const l of ['Steam / Steam Deck', 'Lutris', 'Heroic', 'Windows (Playnite)']) assert.ok(has(h, `>${l}</button>`), l);
   assert.ok(has(h, 'Opciones de lanzamiento') && has(h, 'El cierre lo vigila el hub solo'));
-  assert.ok(
-    has(h, 'URL del hub') && has(h, 'Deck') && has(h, 'Dispositivo del lanzador'),
-    'selector de dispositivo solo en el juego con dos',
-  );
+  assert.ok(has(h, 'URL del hub') && has(h, '>Deck · SSH</option>') && has(h, '>Dispositivo</label>'), 'selector de dispositivo');
   assert.ok(
     has(h, `Bearer ${KEY}`) && has(h, 'http://hub.example.lan:8088/api/hook/juego-1a2b3c4d/opened?device=mi-pc') && has(h, '; %command%'),
   );
   assert.ok(has(h, 'aria-label="Copiar comando de Steam / Steam Deck de Juego"'), h);
-  assert.ok(has(h, 'aria-label="Copiar comando de Steam / Steam Deck de Otro juego"'), h);
   const en = R('LauncherBlock', { games: [game({ devices: DEVS })], active: true, initial: WITH, defaultHub: 'http://x:1' }, 'en');
   assert.ok(has(en, 'aria-label="Copy Steam / Steam Deck command for Juego"'), en);
 });
@@ -152,7 +148,7 @@ test('Lanzador: sin process -> aviso; con process no', { skip }, () => {
 test('Lanzador: juego sin guardar o sin dispositivos no muestra comandos', { skip }, () => {
   assert.ok(has(block(WITH, { game: { id: '' } }), 'Guarda el juego para obtener sus comandos.'));
   const h = block(WITH, { game: { devices: [] } });
-  assert.ok(has(h, 'Elige los dispositivos') && !has(h.split('class="launcher-row"')[1], 'curl'));
+  assert.ok(has(h, 'Elige los dispositivos') && !has(h, 'curl'));
 });
 
 test('Lanzador: cargando y error de API', { skip }, () => {
@@ -191,51 +187,88 @@ test('Último aviso por dispositivo: tipo, hace cuánto, resultado y vigilancia'
   assert.ok(has(e, 'Last notice') && has(e, 'Mi PC: Game opened, 3 minutes ago') && has(e, 'watching: game open'), e);
 });
 
-test('Una fila por juego guardado: nombre, sus dispositivos y su propio comando; el selector de juego ya no existe', { skip }, () => {
+test('Un solo bloque con selector de juego (varios juegos) y de dispositivo, cada uno con su label', { skip }, () => {
   const h = block(WITH);
-  assert.equal((h.match(/class="launcher-row"/g) || []).length, 2);
-  assert.ok(has(h, '>Juego</strong>') && has(h, '>Otro juego</strong>'));
-  assert.ok(!has(h, 'for=') || !has(h, '>Juego</label>'), 'sin selector de juego');
-  const [first, second] = h.split('class="launcher-row"').slice(1);
-  assert.ok(has(first, '/api/hook/juego-1a2b3c4d/opened?device=mi-pc') && !has(first, 'otro-9f8e7d6c'));
-  assert.ok(has(first, '>Deck · SSH</option>') && has(first, '>Mi PC · SSH</option>'), 'dos dispositivos: selector en la fila');
-  assert.ok(has(second, '/api/hook/otro-9f8e7d6c/opened?device=mi-pc') && !has(second, '<select'), 'un dispositivo: sin selector');
-  assert.equal(h.split(KEY).length - 1, 2, 'la key aparece una vez por comando');
+  assert.equal((h.match(/class="launcher-panel"/g) || []).length, 1);
+  assert.match(h, /<label for="([^"]+)">Juego<\/label><select[^>]*id="\1"/);
+  assert.match(h, /<label for="([^"]+)">Dispositivo<\/label><select[^>]*id="\1"/);
+  assert.ok(has(h, '>Juego</option>') && has(h, '>Otro juego</option>'), 'opciones de juego');
+  assert.ok(has(h, '/api/hook/juego-1a2b3c4d/opened?device=mi-pc') && !has(h, '/api/hook/otro-9f8e7d6c/opened'), 'solo el juego elegido');
+  assert.ok(has(h, '>Deck · SSH</option>') && has(h, '>Mi PC · SSH</option>'));
+  assert.equal(h.split(KEY).length - 1, 1, 'una sola orden');
+  const o = block(WITH, { initialGame: 'otro-9f8e7d6c' });
+  assert.ok(has(o, '/api/hook/otro-9f8e7d6c/opened?device=mi-pc') && !has(o, '/api/hook/juego-1a2b3c4d/opened'));
 });
 
-test('Las pestañas de plataforma cambian los comandos de todas las filas (un comando por fila y plataforma)', { skip }, () => {
+test('Selector de dispositivo visible también con un solo dispositivo', { skip }, () => {
+  const h = block(WITH, { initialGame: 'otro-9f8e7d6c' });
+  assert.ok(has(h, '>Dispositivo</label>') && has(h, '>Mi PC · SSH</option>'), h);
+  assert.ok(has(one(CLIENT), '>Sobremesa · Cliente</option>'));
+});
+
+test('URL del hub: oculta sin dispositivos SSH ni locales (solo cliente, http sin tipo o Deck); visible con alguno', { skip }, () => {
+  const only = (d) =>
+    R('LauncherBlock', { games: [game({ devices: d })], active: true, initial: WITH, defaultHub: 'http://hub.example.lan:8088' });
+  for (const d of [[CLIENT], [UNKNOWN], [CLIENT, DECK], [DECK]]) {
+    const h = only(d);
+    assert.ok(!has(h, 'URL del hub') && !has(h, 'hub.example.lan') && !has(h, 'no es seguro'), JSON.stringify(d));
+  }
+  assert.ok(has(only([PC]), 'URL del hub'));
+  assert.ok(has(only([{ ...PC, local: true }]), 'URL del hub'));
+  assert.ok(has(only([CLIENT, PC]), 'URL del hub'));
+  assert.ok(
+    has(R('LauncherBlock', { games: [game({ devices: [CLIENT] }), OTHER], active: true, initial: WITH }), 'URL del hub'),
+    'otro juego con SSH',
+  );
+});
+
+test('Al cambiar de juego, un dispositivo que no está en el nuevo pasa al primero válido', { skip }, () => {
+  const games = [game({ devices: [PC, CLIENT] }), { ...OTHER, devices: [CLIENT] }];
+  const h = R('LauncherBlock', { games, active: true, initial: WITH, initialGame: 'otro-9f8e7d6c', defaultHub: 'http://x:1' });
+  assert.ok(has(h, 'checkpoint-client run') && has(h, '>Sobremesa · Cliente</option>') && !has(h, 'Mi PC'), h);
+});
+
+test('Las pestañas de plataforma están una sola vez, con su panel', { skip }, () => {
   m.i18n.setLocale('es');
   const h = block(WITH);
-  assert.equal((h.match(/class="copybox"/g) || []).length, 2, 'Steam: un comando por juego');
+  assert.equal((h.match(/class="copybox"/g) || []).length, 1, 'Steam: una orden');
+  assert.equal((h.match(/role="tablist"/g) || []).length, 1);
   assert.ok(has(h, 'role="tabpanel"') && has(h, '>Lutris</button>'));
 });
 
-test('Lutris y Heroic: la fila muestra el script (shebang, /usr/bin/curl, || true), los dos pasos y el aviso de la clave', { skip }, () => {
-  for (const tab of ['lutris', 'heroic']) {
-    for (const lang of ['es', 'en']) {
-      const h = block(WITH, { initialTab: tab }, lang);
-      assert.ok(has(h, '#!/bin/sh') && has(h, '/usr/bin/curl -fsS -m 60 --retry 3 -X POST') && has(h, '|| true'), `${tab}/${lang}`);
-      assert.ok(!has(h, '%command%'), tab);
-      assert.equal(h.split(KEY).length - 1, 2, `${tab}/${lang}: key una vez por script`);
-      assert.ok(has(h, '~/checkpoint-hook-') && has(h, 'chmod 700'), `${tab}/${lang}`);
-      assert.ok(has(h, lang === 'es' ? '1. Guarda este script' : '1. Save this script') && has(h, '2. '), `${tab}/${lang}`);
-      assert.ok(has(h, lang === 'es' ? 'clave de API; por eso el chmod 700' : 'API key; that is why chmod 700'), `${tab}/${lang}`);
-      assert.ok(has(h, lang === 'es' ? 'script de' : 'script for'), `${tab}/${lang}`);
+test(
+  'Lutris y Heroic: el bloque muestra el script (shebang, /usr/bin/curl, || true), los dos pasos y el aviso de la clave',
+  { skip },
+  () => {
+    for (const tab of ['lutris', 'heroic']) {
+      for (const lang of ['es', 'en']) {
+        const h = block(WITH, { initialTab: tab }, lang);
+        assert.ok(has(h, '#!/bin/sh') && has(h, '/usr/bin/curl -fsS -m 60 --retry 3 -X POST') && has(h, '|| true'), `${tab}/${lang}`);
+        assert.ok(!has(h, '%command%'), tab);
+        assert.equal(h.split(KEY).length - 1, 1, `${tab}/${lang}: key una vez por script`);
+        assert.ok(has(h, '~/checkpoint-hook-') && has(h, 'chmod 700'), `${tab}/${lang}`);
+        assert.ok(has(h, lang === 'es' ? '1. Guarda este script' : '1. Save this script') && has(h, '2. '), `${tab}/${lang}`);
+        assert.ok(has(h, lang === 'es' ? 'clave de API; por eso el chmod 700' : 'API key; that is why chmod 700'), `${tab}/${lang}`);
+        assert.ok(has(h, lang === 'es' ? 'script de' : 'script for'), `${tab}/${lang}`);
+      }
     }
-  }
-  assert.ok(has(block(WITH, { initialTab: 'heroic' }), '.var/app/com.heroicgameslauncher.hgl/'));
-  const w = block(WITH, { initialTab: 'windows' });
-  assert.ok(!has(w, '#!/bin/sh') && has(w, 'curl.exe') && !has(w, 'chmod 700'));
-  assert.ok(!has(block(WITH), '#!/bin/sh'), 'Steam sin script');
-});
+    assert.ok(has(block(WITH, { initialTab: 'heroic' }), '.var/app/com.heroicgameslauncher.hgl/'));
+    const w = block(WITH, { initialTab: 'windows' });
+    assert.ok(!has(w, '#!/bin/sh') && has(w, 'curl.exe') && !has(w, 'chmod 700'));
+    assert.ok(!has(block(WITH), '#!/bin/sh'), 'Steam sin script');
+  },
+);
 
-test('Fila de un juego sin guardar o desactivado: sin comandos / con etiqueta y nota', { skip }, () => {
+test('Juego sin guardar: sin comandos; desactivado: sufijo en el selector y nota debajo', { skip }, () => {
   const h = block(WITH, { game: { id: '', sel: 'tmp' } });
-  const [first] = h.split('class="launcher-row"').slice(1);
-  assert.ok(has(first, 'Guarda el juego para obtener sus comandos.') && !has(first, 'curl') && has(h, 'otro-9f8e7d6c/opened'));
+  assert.ok(has(h, 'Guarda el juego para obtener sus comandos.') && !has(h, 'curl') && !has(h, '/api/hook/otro-9f8e7d6c'));
   const off = block(WITH, { game: { enabled: false } });
-  assert.ok(has(off, 'class="badge">Desactivado</span>') && has(off, 'Desactivado: el aviso se omitirá.'));
-  assert.ok(has(block(WITH, { game: { enabled: false } }, 'en'), 'class="badge">Disabled</span>'));
+  assert.ok(
+    has(off, '>Juego · Desactivado</option>') && has(off, 'Desactivado: el aviso se omitirá.') && has(off, '>Otro juego</option>'),
+    off,
+  );
+  assert.ok(has(block(WITH, { game: { enabled: false } }, 'en'), '>Juego · Disabled</option>'));
+  assert.ok(!has(block(WITH), 'Desactivado'));
 });
 
 test('Panel: sin juegos, mensaje vacío en es/en y sin URL ni comandos', { skip }, () => {
@@ -680,8 +713,8 @@ const PC = { id: 'mi-pc', name: 'Mi PC' };
 const CLIENT = { id: 'sobremesa', name: 'Sobremesa', http: true, agent: 'client' };
 const DECK = { id: 'deck', name: 'Deck', http: true, agent: 'deck' };
 const UNKNOWN = { id: 'viejo', name: 'Viejo', http: true };
-// Primera fila (el juego de prueba); la segunda es `OTHER`, un SSH que ensuciaría las comprobaciones de «no aparece».
-const firstRow = (h) => h.split('class="launcher-row"')[1];
+// El bloque con el primer juego elegido (el de prueba); `OTHER` solo aparece como opción del selector de juego.
+const firstRow = (h) => h;
 const one = (d, o = {}, init = WITH, lang = 'es') => firstRow(block(init, { game: { devices: [d] }, ...o }, lang));
 
 test('Lanzador: dispositivo cliente -> checkpoint-client run, sin Authorization ni URL, con insignia y dónde pegarlo', { skip }, () => {
@@ -711,17 +744,17 @@ test('Lanzador: el aviso de sin process solo sale con órdenes de API (el client
   assert.ok(has(one(PC, { game: { process: '', devices: [PC] } }), 'no podrá vigilar'));
 });
 
-test('Lanzador: solo Deck -> deckOnly; Deck más SSH -> solo el SSH y sin selector', { skip }, () => {
+test('Lanzador: solo Deck -> deckOnly; Deck más SSH -> solo el SSH en el selector', { skip }, () => {
   const h = one(DECK);
   assert.ok(has(h, 'no necesita órdenes') && !has(h, 'checkpoint-client run') && !has(h, 'Authorization'));
   assert.ok(has(one(DECK, {}, WITH, 'en'), 'needs no commands'));
   const m = firstRow(block(WITH, { game: { devices: [PC, DECK] } }));
-  assert.ok(has(m, 'device=mi-pc') && !has(m, '<select') && !has(m, 'device=deck'));
+  assert.ok(has(m, 'device=mi-pc') && has(m, '>Mi PC · SSH</option>') && !has(m, 'Deck · ') && !has(m, 'device=deck'));
 });
 
 test('Lanzador: con varios dispositivos el selector lleva el tipo como texto', { skip }, () => {
   const h = firstRow(block(WITH, { game: { devices: [PC, CLIENT] } }));
-  assert.ok(has(h, 'Dispositivo del lanzador') && has(h, 'Mi PC · SSH') && has(h, 'Sobremesa · Cliente'), h);
+  assert.ok(has(h, 'Dispositivo') && has(h, 'Mi PC · SSH') && has(h, 'Sobremesa · Cliente'), h);
 });
 
 test('Lanzador: sin API key el cliente tiene órdenes y el SSH muestra noKey', { skip }, () => {

@@ -550,36 +550,29 @@ button.ab-chip {
   color: var(--muted);
 }
 
-// Lanzadores: una fila por juego (nombre, comandos de la plataforma elegida, último aviso).
-.launcher-rows {
+// Lanzadores: selectores de juego y dispositivo en una fila, y debajo la orden del par elegido.
+.launcher-panel {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   min-width: 0;
 }
-.launcher-row {
+.launcher-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  min-width: 0;
+  .field {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+}
+.launcher-body {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   min-width: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-2);
-  .field {
-    margin: 0;
-  }
-}
-.launcher-row-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: v.$fs-body;
-  overflow-wrap: anywhere;
 }
 
 // Solicitudes de vinculación pendientes (arriba de la lista de dispositivos).
