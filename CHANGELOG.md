@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Correcciones
+
+- Cliente de Windows (modo «Solo cliente» del instalador): `checkpoint-client` no se reconocía en PowerShell ni en cmd porque la carpeta de instalación no estaba en el PATH. Ahora el instalador la añade al PATH del usuario (sin Administrador ni tocar el del sistema) y el desinstalador la quita; hay que abrir una consola nueva para que surta efecto.
+
 ## 2.6.0-rc.4 (2026-11-30)
 
 ### Correcciones

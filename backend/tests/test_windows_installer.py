@@ -278,3 +278,44 @@ def test_desinstalador_desvincula_y_pregunta_por_los_datos_de_cada_modo():
 def test_ruta_de_config_del_cliente_en_windows_coincide_con_el_texto():
     cm = _section("CustomMessages")
     assert r"%USERPROFILE%\.config\checkpoint-client" in cm
+
+
+def _proc(name):
+    m = re.search(rf"^(?:procedure|function) {name}\b.*?^end;", ISS, re.S | re.M)
+    assert m, name
+    return m.group(0)
+
+
+def test_el_cliente_se_anade_al_path_del_usuario_y_nunca_al_del_sistema():
+    assert "ChangesEnvironment=yes" in _section("Setup")
+    add = _proc("AddToUserPath")
+    assert "HKCU" in add and "'Environment'" in add and "'Path'" in add
+    assert "RegWriteExpandStringValue" in add and "RegQueryStringValue" in add  # REG_EXPAND_SZ, sin expandir lo que hay
+    assert "PathHasDir" in add  # idempotente
+    assert "HKLM" not in ISS and "HKEY_LOCAL_MACHINE" not in ISS and "HKA" not in ISS
+    step = _proc("CurStepChanged")
+    client = step[step.index("ClientMode()") :]
+    assert client.index("AddToUserPath(ExpandConstant('{app}'))") < client.index("LinkClient")
+
+
+def test_la_comparacion_del_path_es_entrada_a_entrada_sin_mayusculas_ni_barra_final():
+    eq = _proc("PathEntryEquals")
+    assert "CompareText" in eq and "RemoveBackslashUnlessRoot" in eq
+    assert "';'" in _proc("PathHasDir") and "PathEntryEquals" in _proc("PathHasDir")
+
+
+def test_el_desinstalador_quita_solo_la_entrada_del_cliente_del_path():
+    rm = _proc("RemoveFromUserPath")
+    assert "HKCU" in rm and "'Environment'" in rm and "'Path'" in rm and "RegWriteExpandStringValue" in rm
+    assert "PathEntryEquals" in rm and "RegDeleteValue" not in rm  # si queda vacío, el valor se deja vacío
+    body = _proc("CurUninstallStepChanged")
+    assert re.search(r"if ClientInstalled then\s+RemoveFromUserPath\(ExpandConstant\('\{app\}'\)\)", body)
+    assert body.index("usUninstall") < body.index("RemoveFromUserPath") < body.index("usPostUninstall")
+
+
+def test_aviso_de_consola_nueva_en_los_dos_idiomas():
+    cm = _section("CustomMessages")
+    assert "spanish.ClientPathNote=" in cm and "english.ClientPathNote=" in cm
+    assert "NUEVA" in cm and "NEW" in cm
+    page = _proc("CurPageChanged")
+    assert "ClientPathNote" in page and "ClientMode()" in page

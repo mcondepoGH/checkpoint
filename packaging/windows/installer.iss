@@ -27,6 +27,8 @@ AppPublisher=Checkpoint
 DefaultDirName={localappdata}\Programs\Checkpoint
 DefaultGroupName=Checkpoint
 PrivilegesRequired=lowest
+; Solo cliente añade {app} al PATH del usuario (HKCU\Environment): Windows avisa del cambio a las consolas NUEVAS.
+ChangesEnvironment=yes
 DisableProgramGroupPage=yes
 OutputDir=Output
 OutputBaseFilename=Checkpoint-Setup-{#AppVersion}
@@ -108,6 +110,8 @@ spanish.LinkHint=Se abrirá una ventana: acepta la vinculación en la web del hu
 english.LinkHint=A window will open: accept the link in the hub's web app.
 spanish.ClientFinished=El cliente de Checkpoint está instalado y arrancará al iniciar sesión.
 english.ClientFinished=The Checkpoint client is installed and will start when you sign in.
+spanish.ClientPathNote=Para usar «checkpoint-client» en la consola, abre una consola NUEVA (PowerShell o cmd): las que ya estaban abiertas no ven el cambio.
+english.ClientPathNote=To use “checkpoint-client” in the console, open a NEW console (PowerShell or cmd): consoles that were already open will not see the change.
 spanish.LinkFailed=No se pudo vincular con el hub. Puedes hacerlo más tarde con «checkpoint-client link».
 english.LinkFailed=Could not link to the hub. You can do it later with “checkpoint-client link”.
 spanish.DeleteClientData=¿Borrar también la configuración del cliente de %USERPROFILE%\.config\checkpoint-client?
@@ -193,6 +197,84 @@ begin
     Exit;
   end;
   Result := Exec(exe, 'install', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0);
+end;
+
+{ ¿Son la misma carpeta dos entradas del PATH? Sin mayúsculas y con o sin «\» final. }
+function PathEntryEquals(a, b: String): Boolean;
+begin
+  Result := CompareText(RemoveBackslashUnlessRoot(Trim(a)), RemoveBackslashUnlessRoot(Trim(b))) = 0;
+end;
+
+{ ¿Está dir en el PATH (lista separada por «;»)? Se compara entrada a entrada, no por subcadena. }
+function PathHasDir(path, dir: String): Boolean;
+var
+  rest: String;
+  p: Integer;
+begin
+  Result := False;
+  rest := path;
+  while True do
+  begin
+    p := Pos(';', rest);
+    if p = 0 then
+    begin
+      Result := PathEntryEquals(rest, dir);
+      Exit;
+    end;
+    if PathEntryEquals(Copy(rest, 1, p - 1), dir) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    rest := Copy(rest, p + 1, Length(rest));
+  end;
+end;
+
+{ Añade dir al PATH del USUARIO (HKCU, nunca el del sistema: la instalación es sin Administrador). Idempotente. El valor
+  se lee sin expandir y se reescribe como REG_EXPAND_SZ, así se conservan variables como %USERPROFILE%. Si no existe, se crea. }
+procedure AddToUserPath(dir: String);
+var
+  cur: String;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', cur) then cur := '';
+  if PathHasDir(cur, dir) then Exit;
+  if (cur <> '') and (cur[Length(cur)] <> ';') then cur := cur + ';';
+  RegWriteExpandStringValue(HKCU, 'Environment', 'Path', cur + dir);
+end;
+
+{ Quita SOLO la entrada dir del PATH del usuario y deja el resto tal cual. Si el valor queda vacío, se deja vacío (no se borra). }
+procedure RemoveFromUserPath(dir: String);
+var
+  cur, rest, item, res: String;
+  p: Integer;
+  found, last, first: Boolean;
+begin
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', cur) then Exit;
+  rest := cur;
+  res := '';
+  found := False;
+  first := True;
+  repeat
+    p := Pos(';', rest);
+    last := p = 0;
+    if last then
+    begin
+      item := rest;
+      rest := '';
+    end else
+    begin
+      item := Copy(rest, 1, p - 1);
+      rest := Copy(rest, p + 1, Length(rest));
+    end;
+    if PathEntryEquals(item, dir) then found := True
+    else
+    begin
+      if not first then res := res + ';';
+      res := res + item;
+      first := False;
+    end;
+  until last;
+  if found then RegWriteExpandStringValue(HKCU, 'Environment', 'Path', res);
 end;
 
 function EnvPath: String;
@@ -338,8 +420,12 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if (CurPageID = wpFinished) and ClientMode() and ClientReady then
-    WizardForm.FinishedLabel.Caption := CustomMessage('ClientFinished');
+  if (CurPageID = wpFinished) and ClientMode() then
+  begin
+    if ClientReady then WizardForm.FinishedLabel.Caption := CustomMessage('ClientFinished');
+    { Con o sin vinculación: el PATH solo lo ven las consolas que se abran después. }
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + CustomMessage('ClientPathNote');
+  end;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -390,6 +476,7 @@ begin
   if CurStep <> ssPostInstall then Exit;
   if ClientMode() then
   begin
+    AddToUserPath(ExpandConstant('{app}'));
     ClientReady := LinkClient;
     Exit;
   end;
@@ -420,6 +507,8 @@ begin
     ClientInstalled := FileExists(ExpandConstant('{app}\checkpoint-client.exe'));
     if ClientInstalled then
       Exec(ExpandConstant('{app}\checkpoint-client.exe'), 'unlink', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, rc);
+    if ClientInstalled then
+      RemoveFromUserPath(ExpandConstant('{app}'));
   end;
   if (CurUninstallStep = usPostUninstall) and (not UninstallSilent()) then
   begin
