@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 0.2.1 - 2026-11-30 (con el hub 2.8.1)
+
 ### Correcciones
 
 - **`update` con pipx que usa `uv`:** pipx recientes crean el entorno con `uv`, que rechaza reemplazar uno existente y hacía fallar `update` con «pipx no pudo instalar la versión nueva: error: Failed to create virtual environment». Ahora el cliente ejecuta pipx con `UV_VENV_CLEAR=1` (los pipx sin `uv` la ignoran) y la orden manual que muestra es `UV_VENV_CLEAR=1 pipx install --force <url del wheel>`.
