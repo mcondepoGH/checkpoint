@@ -333,3 +333,24 @@ def test_texto_final_propio_del_modo_cliente_sin_vincular():
     ) in cm
     page = _proc("CurPageChanged")
     assert re.search(r"if ClientReady then[^;]*'ClientFinished'\)\s*else[^;]*'ClientFinishedNotLinked'\)", page, re.S)
+
+
+def test_la_url_del_hub_se_comprueba_contra_el_hub_antes_de_avanzar():
+    reach = _proc("HubReachable")
+    assert "WinHttp.WinHttpRequest.5.1" in reach and "CreateOleObject" in reach
+    assert "/api/session" in reach and "noLogin" in reach and "Status = 200" in reach
+    assert "SetTimeouts" in reach and "Variant" in reach
+    assert re.search(r"\btry\b.*\bexcept\b.*\bend;", reach, re.S)
+    assert ISS.index("function HubReachable") < ISS.index("function NextButtonClick")
+    nxt = _proc("NextButtonClick")
+    hub = nxt[nxt.index("HubUrlPage.ID") : nxt.index("AccessPage.ID")]
+    assert hub.index("ValidHubUrl") < hub.index("HubReachable")
+    assert re.search(r"not HubReachable\(.*?MB_YESNO or MB_DEFBUTTON2\) = IDNO", hub, re.S)
+    assert "HubUnreachable" in hub and "Result := False" in hub
+
+
+def test_aviso_de_hub_no_encontrado_en_los_dos_idiomas():
+    cm = _section("CustomMessages")
+    assert "spanish.HubUnreachable=No se encontró un hub de Checkpoint en %1." in cm
+    assert "english.HubUnreachable=No Checkpoint hub was found at %1." in cm
+    assert "FmtMessage(CustomMessage('HubUnreachable')" in _proc("NextButtonClick")

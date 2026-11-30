@@ -104,6 +104,8 @@ spanish.NeedHubUrl=Escribe la URL del hub.
 english.NeedHubUrl=Enter the hub URL.
 spanish.BadHubUrl=La URL debe empezar por http:// o https://.
 english.BadHubUrl=The URL must start with http:// or https://.
+spanish.HubUnreachable=No se encontró un hub de Checkpoint en %1. Revisa la IP y el puerto (por defecto 8088) y que el hub esté encendido.%n%n¿Continuar de todos modos?
+english.HubUnreachable=No Checkpoint hub was found at %1. Check the IP and port (8088 by default) and that the hub is running.%n%nContinue anyway?
 spanish.LinkNow=Vincular este equipo con el hub ahora
 english.LinkNow=Link this computer to the hub now
 spanish.LinkHint=Se abrirá una ventana: acepta la vinculación en la web del hub.
@@ -178,6 +180,33 @@ begin
   for i := 1 to Length(url) do
     if (url[i] <= ' ') or (url[i] = '"') then Exit;
   Result := True;
+end;
+
+{ Comprueba que la URL es de verdad un hub de Checkpoint: GET <url>/api/session (público) debe dar 200 y un JSON con
+  "noLogin". Cualquier excepción (DNS, rechazo, tiempo agotado, certificado) cuenta como fallo; ~5 s como máximo. }
+function HubReachable(url: String): Boolean;
+var
+  Req: Variant;
+  base, body: String;
+begin
+  Result := False;
+  base := url;
+  while (base <> '') and (base[Length(base)] = '/') do Delete(base, Length(base), 1);
+  WizardForm.Cursor := crHourGlass;
+  try
+    try
+      Req := CreateOleObject('WinHttp.WinHttpRequest.5.1');
+      Req.SetTimeouts(1000, 1500, 1000, 1500);
+      Req.Open('GET', base + '/api/session', False);
+      Req.Send();
+      body := Req.ResponseText;
+      Result := (Req.Status = 200) and (Pos('"noLogin"', body) > 0);
+    except
+      Result := False;
+    end;
+  finally
+    WizardForm.Cursor := crDefault;
+  end;
 end;
 
 { Vincula (proceso largo e interactivo, con consola visible) y registra el arranque al iniciar sesión. `install` exige una
@@ -439,6 +468,9 @@ begin
   begin
     if Trim(HubUrlEdit.Text) = '' then begin MsgBox(CustomMessage('NeedHubUrl'), mbError, MB_OK); Result := False; Exit; end;
     if not ValidHubUrl(Trim(HubUrlEdit.Text)) then begin MsgBox(CustomMessage('BadHubUrl'), mbError, MB_OK); Result := False; Exit; end;
+    if not HubReachable(Trim(HubUrlEdit.Text)) then
+      if MsgBox(FmtMessage(CustomMessage('HubUnreachable'), [Trim(HubUrlEdit.Text)]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO then
+      begin Result := False; Exit; end;
   end;
   if CurPageID = AccessPage.ID then
   begin

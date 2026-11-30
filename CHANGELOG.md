@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Novedades
+
+- Instalador de Windows (modo «Solo cliente»): antes de avanzar comprueba que la URL del hub es de verdad un hub de Checkpoint (`GET /api/session`, 5 s como máximo). Si no responde como tal, avisa y deja corregirla o continuar de todos modos (hub apagado, https con certificado propio…).
+
 ### Correcciones
 
 - Cliente de Windows (modo «Solo cliente» del instalador): `checkpoint-client` no se reconocía en PowerShell ni en cmd porque la carpeta de instalación no estaba en el PATH. Ahora el instalador la añade al PATH del usuario (sin Administrador ni tocar el del sistema) y el desinstalador la quita; hay que abrir una consola nueva para que surta efecto.
