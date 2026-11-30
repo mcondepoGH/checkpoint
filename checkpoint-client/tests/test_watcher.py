@@ -6,6 +6,7 @@ El motor es el real (`SyncEngine`) contra `FakeHub`; solo el detector de proceso
 import json
 import os
 import subprocess
+import sys
 import time
 import types
 from pathlib import Path
@@ -311,7 +312,8 @@ def test_pending_close_survives_a_restart_of_the_watcher(env):
     w2.start()
     w2.tick()
     assert env.hub.files[GAME] == {"a.sav": b"partida"} and env.pending() == []
-    assert (Path(env.cfg) / "watch.json").stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":  # los modos POSIX no existen en Windows
+        assert (Path(env.cfg) / "watch.json").stat().st_mode & 0o777 == 0o600
 
 
 def test_pending_file_holds_only_id_and_name(env):

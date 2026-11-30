@@ -37,7 +37,10 @@ def save_settings(directory: str, data: Dict[str, Any], name: str = SETTINGS_FIL
     os.chmod(directory, 0o700)
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".settings-")
     try:
-        os.fchmod(fd, 0o600)
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
+        else:  # Windows con Python < 3.13: no hay fchmod
+            os.chmod(tmp, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
         os.replace(tmp, os.path.join(directory, name))

@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+import sys
 from pathlib import Path
 
 import pytest
@@ -188,7 +189,8 @@ def test_cache_from_the_future_is_ignored(settings_dir):
 def test_cache_file_is_private_and_holds_no_secret(settings_dir):
     update.check(settings_dir, CUR, fetch=Fetch(), clock=now)
     p = Path(settings_dir) / update.CACHE_FILE
-    assert stat.S_IMODE(p.stat().st_mode) == 0o600
+    if sys.platform != "win32":  # los modos POSIX no existen en Windows
+        assert stat.S_IMODE(p.stat().st_mode) == 0o600
     assert "ckd_" not in p.read_text(encoding="utf-8")
 
 

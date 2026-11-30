@@ -78,7 +78,8 @@ def test_link_saves_key_once_and_prints_code(fakehub, home, run):
     no_secrets(out, err)
     f = Path(settings.config_dir()) / "settings.json"
     assert settings.load_settings(settings.config_dir())["key"] == KEY
-    assert stat.S_IMODE(os.stat(f).st_mode) == 0o600
+    if sys.platform != "win32":  # los modos POSIX no existen en Windows
+        assert stat.S_IMODE(os.stat(f).st_mode) == 0o600
     assert b'"name": "Mi PC"' in fakehub.requests[0][3]
 
 
@@ -498,13 +499,15 @@ def test_unexpected_failure_is_logged_without_secrets(linked, run, monkeypatch):
     assert code == 1 and err.strip() == texts.ERR_UNEXPECTED.format(log=log)
     no_secrets(out, err, log.read_text(encoding="utf-8"))
     assert "RuntimeError" in log.read_text(encoding="utf-8")
-    assert stat.S_IMODE(os.stat(log).st_mode) == 0o600
+    if sys.platform != "win32":  # los modos POSIX no existen en Windows
+        assert stat.S_IMODE(os.stat(log).st_mode) == 0o600
 
 
 def test_python_dash_m_works(home, fakehub):
     env = {
         **os.environ,
         "HOME": str(home),
+        "USERPROFILE": str(home),  # en Windows `expanduser` usa USERPROFILE
         "PYTHONPATH": os.pathsep.join([str(SRC.parent), str(SRC.parents[2] / "checkpoint-core" / "src")]),
     }
     r = subprocess.run(

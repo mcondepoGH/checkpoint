@@ -295,6 +295,7 @@ def home(tmp_path, monkeypatch):
     h = tmp_path / "home"
     h.mkdir()
     monkeypatch.setenv("HOME", str(h))
+    monkeypatch.setenv("USERPROFILE", str(h))  # en Windows `expanduser("~")` usa USERPROFILE, no HOME
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.delenv("CHECKPOINT_CLIENT_CONFIG_DIR", raising=False)
     return h
@@ -350,6 +351,17 @@ def no_real_keyring():
     keyring.set_keyring(fail.Keyring())
     yield
     keyring.set_keyring(previous)
+
+
+@pytest.fixture(autouse=True)
+def posix_keystore(monkeypatch):
+    """Criterio: los tests que no son de Windows prueban el comportamiento POSIX (llavero opcional, alternativa a
+    fichero) también en el runner Windows, así que `keystore._is_windows` vale False por defecto. Los tests de Windows
+    lo fuerzan a True ellos mismos (fixture `windows` o monkeypatch), que se aplica después y lo sustituye. Ninguno
+    usa el Administrador de credenciales real (siempre hay un llavero falso)."""
+    from checkpoint_client import keystore
+
+    monkeypatch.setattr(keystore, "_is_windows", lambda: False)
 
 
 @pytest.fixture

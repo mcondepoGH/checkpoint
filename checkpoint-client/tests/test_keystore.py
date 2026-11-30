@@ -4,6 +4,7 @@ en memoria (`memory_keyring`) o el backend `fail` (por defecto, como un Linux si
 import json
 import os
 import stat
+import sys
 
 import pytest
 
@@ -44,8 +45,9 @@ def test_without_keyring_backend_falls_back_to_a_0600_file(settings_dir):
     assert keystore.store_key(settings_dir, meta(), KEY) == "file"
     saved = settings.load_settings(settings_dir)
     assert saved["key"] == KEY and saved["key_store"] == "file"
-    assert stat.S_IMODE(os.stat(os.path.join(settings_dir, "settings.json")).st_mode) == 0o600
-    assert stat.S_IMODE(os.stat(settings_dir).st_mode) == 0o700
+    if sys.platform != "win32":  # los modos POSIX no existen en Windows
+        assert stat.S_IMODE(os.stat(os.path.join(settings_dir, "settings.json")).st_mode) == 0o600
+        assert stat.S_IMODE(os.stat(settings_dir).st_mode) == 0o700
     assert keystore.get_key(settings_dir, saved) == KEY
 
 

@@ -285,6 +285,10 @@ class _NoProcesses:
         return iter(())
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="os.kill(SIGTERM) en Windows mata el proceso de pytest; el vigilante de systemd es de Linux",
+)
 def test_watch_stops_cleanly_on_sigterm(home, fakehub, monkeypatch, capsys):
     settings.save_settings(settings.config_dir(), {"hub_url": fakehub.url, "key": KEY, "device": "pc-ab12"})
     monkeypatch.setattr(cli, "_DETECTOR", watcher.ProcessDetector(_NoProcesses()))
