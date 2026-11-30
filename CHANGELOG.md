@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+## 2.8.0-rc.1 (2026-11-30)
+
+### Novedades
+
+- Cliente 0.2.0: `checkpoint-client update [--yes]` actualiza el cliente desde el propio cliente (Linux con pipx; Windows con el instalador de la Release), comprobando el SHA-256. `status` y el vigilante avisan de versión nueva. Pendiente de probar en Windows y Linux reales.
 - Instalador de Windows: `/MODE=client` instala «Solo cliente» en silencio (sin ventanas; no vincula, no registra el arranque ni toca la configuración; para y relanza el vigilante `Checkpoint-Client` si existe). Lo usa `checkpoint-client update` en Windows.
 - Release: el wheel del cliente se publica con su `<wheel>.sha256`, que `checkpoint-client update` exige.
 

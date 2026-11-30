@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 0.2.0 - 2026-11-30 (con el hub 2.8.0-rc.1)
+
 ### Cambios
 
 - **`update`:** `checkpoint-client update [--yes]` consulta la última Release estable (sin caché), pregunta «¿Actualizar? [s/N]» y actualiza. Linux: descarga el wheel, comprueba su SHA-256 con el `.sha256` de la Release, instala con `pipx install --force` (mismo Python del entorno) y reinicia la unidad systemd si existe; sin pipx, no cambia nada y da la orden manual. Windows (cliente instalado con el instalador): descarga el `Checkpoint-Setup-<versión>.exe` de la misma Release, comprueba su SHA-256 y lo lanza desacoplado con `/MODE=client`. No toca la configuración ni la vinculación. Sin `.sha256`, con SHA-256 distinto o sin red, no instala nada. Pendiente de probar en Windows y Linux reales.
