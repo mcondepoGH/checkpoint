@@ -6,10 +6,46 @@ Estado: núcleo, vigilante, arranque automático, llavero, aviso de versión nue
 
 ## Instalación
 
-Necesita Python 3.12 o superior. Desde esta carpeta:
+**Requisitos:** Python 3.12 o superior y `pipx` (una herramienta que instala programas de Python en su propio entorno, sin mezclarlos con el resto del sistema).
+
+**1. Instala pipx** (si no lo tienes), según tu distribución. Todo con `sudo`:
 
 ```bash
-pipx install .
+sudo pacman -S python-pipx    # Arch
+sudo apt install pipx         # Debian, Ubuntu
+sudo dnf install pipx         # Fedora
+```
+
+Después, y una sola vez:
+
+```bash
+pipx ensurepath
+```
+
+Cierra la terminal y abre una nueva para que el cambio surta efecto.
+
+**2. Instala el cliente desde la última Release.** Entra en <https://github.com/mcondepoGH/checkpoint/releases/latest> y busca el fichero `checkpoint_client-X.Y.Z-py3-none-any.whl` (X.Y.Z es la versión). Hay dos formas:
+
+```bash
+# a) con la dirección del fichero (clic derecho > copiar dirección del enlace)
+pipx install https://github.com/mcondepoGH/checkpoint/releases/download/<etiqueta>/checkpoint_client-X.Y.Z-py3-none-any.whl
+
+# b) descargando el fichero y usándolo desde la carpeta donde esté
+pipx install ./checkpoint_client-X.Y.Z-py3-none-any.whl
+```
+
+Para desarrollo, también puedes instalarlo desde el código fuente, desde esta carpeta: `pipx install .`
+
+**3. Comprueba que funciona:**
+
+```bash
+checkpoint-client version
+```
+
+**Si tu Python es anterior a 3.12.** Si el Python por defecto de pipx es más antiguo, dile cuál usar (debe estar instalado):
+
+```bash
+pipx install --python python3.12 ./checkpoint_client-X.Y.Z-py3-none-any.whl
 ```
 
 ## Vincular este equipo
@@ -221,7 +257,7 @@ Los dispositivos vinculados antes de que el hub guardara el tipo salen como «Pl
 
 ```text
 Hay una versión nueva: 1.2.0 (instalada: 1.0.0).
-pipx install --force https://github.com/.../checkpoint_client-1.2.0-py3-none-any.whl
+UV_VENV_CLEAR=1 pipx install --force https://github.com/.../checkpoint_client-1.2.0-py3-none-any.whl
 ```
 
 `check-update` solo avisa: no descarga ni instala nada, y no hace falta estar vinculado. Para instalar, usa `update` (siguiente sección). Reglas:
@@ -251,7 +287,7 @@ checkpoint-client update --yes    # sin preguntar (para scripts)
 
 Con cualquier respuesta distinta de «s» o «sí» (o sin teclado) no se cambia nada. Si ya estás al día, lo dice y termina. Tu configuración y tu vinculación no cambian: no hace falta volver a hacer `link`.
 
-- **Linux.** Solo si instalaste el cliente con `pipx`. Descarga el wheel de la Release, comprueba su SHA-256 contra el fichero `.sha256` de la misma Release, lo instala con `pipx install --force` y, si el arranque automático (`checkpoint-client install`) está configurado, reinicia el vigilante para que use la versión nueva. Si el cliente no está instalado con pipx, no cambia nada y te da la orden para hacerlo a mano.
+- **Linux.** Solo si instalaste el cliente con `pipx`. Descarga el wheel de la Release, comprueba su SHA-256 contra el fichero `.sha256` de la misma Release, lo instala con `pipx install --force` (con `UV_VENV_CLEAR=1`, ver «Actualizar a mano») y, si el arranque automático (`checkpoint-client install`) está configurado, reinicia el vigilante para que use la versión nueva. Si el cliente no está instalado con pipx, no cambia nada y te da la orden para hacerlo a mano.
 - **Windows.** Solo para el cliente instalado con el instalador («Solo cliente»). Descarga el instalador de la misma Release, comprueba su SHA-256 y lo lanza en segundo plano en modo silencioso (`/MODE=client`) antes de terminar. A los pocos segundos el instalador cierra el cliente, copia los ficheros nuevos y, si existe la tarea `Checkpoint-Client`, vuelve a lanzar el vigilante. Verás «Se ha lanzado el instalador…»; no hay barra de progreso. Al terminar, `checkpoint-client version` da la versión nueva.
 
 **Errores típicos.**
@@ -260,6 +296,17 @@ Con cualquier respuesta distinta de «s» o «sí» (o sin teclado) no se cambia
 - **«La descarga no coincide con su SHA-256. No se ha instalado nada.»** La descarga llegó dañada o alterada. Vuelve a intentarlo; si se repite, no instales ese fichero y avisa al responsable del hub.
 - **Sin red** («No se pudo comprobar la versión nueva…» o «No se pudo descargar la versión nueva…»). Comprueba la conexión y repite. No se ha cambiado nada.
 - **«pipx no pudo instalar…».** Repite o usa la orden manual que indica el mensaje.
+
+**Actualizar a mano (Linux).** Es lo que hace `update` por dentro. Con la dirección del wheel de la Release:
+
+```bash
+UV_VENV_CLEAR=1 pipx install --force <url del wheel>
+```
+
+La variable `UV_VENV_CLEAR=1` hace falta porque algunos pipx recientes usan `uv` para crear el entorno, y `uv` se niega a reemplazar un entorno que ya existe; sin ella, pipx falla con «Failed to create virtual environment». Los pipx que no usan `uv` la ignoran.
+
+**Si tienes el cliente 0.2.0 y tu pipx usa `uv`:** `checkpoint-client update` falla con «pipx no pudo instalar la versión nueva: error: Failed to create virtual environment». Es un fallo de esa versión. Actualiza una vez a mano con la orden de arriba; a partir de ahí `update` funciona.
+
 - **«…no se pudo reiniciar el vigilante».** El cliente ya está actualizado; reinicia el vigilante con `systemctl --user restart checkpoint-client.service`.
 - **«…no está instalado con pipx» / «…con el instalador de Windows».** Ese cliente no se puede actualizar desde aquí (por ejemplo, una instalación de desarrollo): actualízalo a mano con la orden que muestra.
 
@@ -290,6 +337,40 @@ checkpoint-client uninstall   # detiene el vigilante, desactiva y borra la unida
 `install` escribe `~/.config/systemd/user/checkpoint-client.service` (o bajo `$XDG_CONFIG_HOME`), con `ExecStart` apuntando por ruta absoluta al `checkpoint-client` del entorno donde está instalado (sin shell), `Restart=on-failure` y `RestartSec=30`. La unidad no lleva claves ni la dirección del hub: el vigilante lee la vinculación de `~/.config/checkpoint-client` como siempre, así que hay que haber hecho `link` antes. Es idempotente: repetirlo reescribe la unidad y la reinicia solo si cambió; si falla, deja la unidad como estaba. Si se mueve o reinstala el cliente (otro entorno de pipx), vuelve a ejecutar `install`. `uninstall` no borra la vinculación ni los datos. Para parar, systemd manda SIGTERM: el vigilante termina limpio («Vigilante detenido.») y suelta su lock. Si `systemd --user` no está disponible (sin sesión de usuario de systemd), `install` y `uninstall` lo dicen y no cambian nada. Con el servicio activo, `status` muestra `vigilante: activo` y `sync` a mano con un juego abierto dice que el vigilante lo sincronizará al cerrarlo.
 
 Los logs del servicio están en el diario: `journalctl --user -u checkpoint-client`. Para que arranque sin iniciar sesión en una pantalla (p. ej. tras un reinicio sin login) haría falta `loginctl enable-linger`: no lo hace `install`.
+
+## Desinstalar (Linux)
+
+En este orden:
+
+1. **Quita el arranque automático** del vigilante (la unidad de systemd):
+
+   ```bash
+   checkpoint-client uninstall
+   ```
+
+   Detiene el vigilante, lo desactiva y borra la unidad. No toca la vinculación ni tus datos. Si nunca activaste el arranque automático, no hace nada.
+
+2. **Opcional: desvincula este equipo.** Hazlo antes de borrar nada:
+
+   ```bash
+   checkpoint-client unlink
+   ```
+
+   Borra la clave `ckd_` de este equipo (del llavero y de `settings.json`) y el identificador del dispositivo. Se queda en `settings.json` la dirección del hub. Solo funciona si el equipo está vinculado. No avisa al hub: la clave sigue valiendo hasta que la revoques allí, en Dispositivos.
+
+3. **Desinstala el cliente:**
+
+   ```bash
+   pipx uninstall checkpoint-client
+   ```
+
+4. **Opcional: borra la configuración.**
+
+   ```bash
+   rm -rf ~/.config/checkpoint-client
+   ```
+
+   Se va la configuración, la cola de cierres pendientes y los ficheros de bloqueo. Si la clave estaba en el llavero del sistema, borrar la carpeta no la quita del llavero: por eso conviene ejecutar `unlink` antes (paso 2). Tus partidas guardadas y sus copias `.checkpoint-backup` no se borran.
 
 ## Dónde se guarda la clave
 
