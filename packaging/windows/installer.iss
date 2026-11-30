@@ -110,6 +110,8 @@ spanish.LinkHint=Se abrirá una ventana: acepta la vinculación en la web del hu
 english.LinkHint=A window will open: accept the link in the hub's web app.
 spanish.ClientFinished=El cliente de Checkpoint está instalado y arrancará al iniciar sesión.
 english.ClientFinished=The Checkpoint client is installed and will start when you sign in.
+spanish.ClientFinishedNotLinked=El cliente de Checkpoint está instalado. Para vincular este equipo con el hub, ejecuta «checkpoint-client link <URL del hub>».
+english.ClientFinishedNotLinked=The Checkpoint client is installed. To link this computer to the hub, run “checkpoint-client link <hub URL>”.
 spanish.ClientPathNote=Para usar «checkpoint-client» en la consola, abre una consola NUEVA (PowerShell o cmd): las que ya estaban abiertas no ven el cambio.
 english.ClientPathNote=To use “checkpoint-client” in the console, open a NEW console (PowerShell or cmd): consoles that were already open will not see the change.
 spanish.LinkFailed=No se pudo vincular con el hub. Puedes hacerlo más tarde con «checkpoint-client link».
@@ -422,7 +424,9 @@ procedure CurPageChanged(CurPageID: Integer);
 begin
   if (CurPageID = wpFinished) and ClientMode() then
   begin
-    if ClientReady then WizardForm.FinishedLabel.Caption := CustomMessage('ClientFinished');
+    { Sin vinculación el texto por defecto (hub en 127.0.0.1:8088) sería falso en modo cliente. }
+    if ClientReady then WizardForm.FinishedLabel.Caption := CustomMessage('ClientFinished')
+    else WizardForm.FinishedLabel.Caption := CustomMessage('ClientFinishedNotLinked');
     { Con o sin vinculación: el PATH solo lo ven las consolas que se abran después. }
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 + CustomMessage('ClientPathNote');
   end;

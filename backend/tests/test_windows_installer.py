@@ -319,3 +319,17 @@ def test_aviso_de_consola_nueva_en_los_dos_idiomas():
     assert "NUEVA" in cm and "NEW" in cm
     page = _proc("CurPageChanged")
     assert "ClientPathNote" in page and "ClientMode()" in page
+
+
+def test_texto_final_propio_del_modo_cliente_sin_vincular():
+    cm = _section("CustomMessages")
+    assert (
+        "spanish.ClientFinishedNotLinked=El cliente de Checkpoint está instalado. "
+        "Para vincular este equipo con el hub, ejecuta «checkpoint-client link <URL del hub>»."
+    ) in cm
+    assert (
+        "english.ClientFinishedNotLinked=The Checkpoint client is installed. "
+        "To link this computer to the hub, run “checkpoint-client link <hub URL>”."
+    ) in cm
+    page = _proc("CurPageChanged")
+    assert re.search(r"if ClientReady then[^;]*'ClientFinished'\)\s*else[^;]*'ClientFinishedNotLinked'\)", page, re.S)

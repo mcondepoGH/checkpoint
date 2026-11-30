@@ -5,6 +5,7 @@
 ### Correcciones
 
 - Cliente de Windows (modo «Solo cliente» del instalador): `checkpoint-client` no se reconocía en PowerShell ni en cmd porque la carpeta de instalación no estaba en el PATH. Ahora el instalador la añade al PATH del usuario (sin Administrador ni tocar el del sistema) y el desinstalador la quita; hay que abrir una consola nueva para que surta efecto.
+- Instalador de Windows (modo «Solo cliente»): si el equipo no se vincula (casilla desmarcada o `link` fallido), el texto final ya no promete un hub en `127.0.0.1:8088`; indica que el cliente está instalado y cómo vincularlo con `checkpoint-client link <URL del hub>`.
 
 ## 2.6.0-rc.4 (2026-11-30)
 
