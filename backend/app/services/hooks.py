@@ -1025,9 +1025,11 @@ class HookService:
 
     # ---- `GET /api/games/{game}/hook-status` ----
     def status(self, cfg: Config, game: str) -> dict:
-        """Por dispositivo del juego: último evento de hook (`opened` = hook, cierre = hook_closed) y vigilancia activa.
+        """Por dispositivo del juego: último evento de hook (`opened` = hook, o hook_opened si lo avisa un cliente http; cierre = hook_closed) y vigilancia activa.
         {devices: [{device, last: {trigger, at, outcome} | null, watching: {state, since} | null}]}. Solo lectura, sin datos sensibles."""
-        entries = [e for e in history.read() if e.get("trigger") in ("hook", "hook_closed")]  # más reciente primero
+        entries = [
+            e for e in history.read() if e.get("trigger") in ("hook", "hook_opened", "hook_closed")
+        ]  # más reciente primero
         watching = {w["device"]: w for w in self.watcher.list() if w["game"] == game}
         out = []
         for dev in cfg.games[game].devices:

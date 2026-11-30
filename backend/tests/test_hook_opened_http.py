@@ -206,3 +206,17 @@ def test_other_device_never_leaks_into_my_playing(client):
     # estado de «jugando» solo sale en la vista de sesión.
     r = TestClient(client.app).get("/api/hook/watches", headers={"Authorization": f"Bearer {client.ukey}"})
     assert r.status_code == 200 and r.json() == []
+
+
+def test_opened_by_device_key_shows_in_hook_status_last(client):
+    """El «último aviso» de Lanzadores incluye el `hook_opened` del cliente; `closed` posterior lo reemplaza."""
+
+    def last():
+        s = client.get("/api/games/g1/hook-status").json()["devices"]
+        return next(d for d in s if d["device"] == "deck")["last"]
+
+    assert last() is None
+    assert opened(client).status_code == 200
+    assert last()["trigger"] == "hook_opened" and last()["outcome"] == "ok"
+    assert closed(client).status_code == 200
+    assert last()["trigger"] == "hook_closed"

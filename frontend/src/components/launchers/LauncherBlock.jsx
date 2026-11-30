@@ -165,9 +165,10 @@ function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, active, initi
   const when = now || new Date();
   const lines = devices
     .map((d) => {
+      // La vigilancia (`launcher.watch.*`) es del hub y solo de SSH o local: el cliente vigila él mismo.
       const s = status?.devices?.find((x) => x.device === d.id);
       if (!s) return null;
-      const w = s.watching ? ` · ${t(`launcher.watch.${s.watching.state}`)}` : '';
+      const w = s.watching && !d.http ? ` · ${t(`launcher.watch.${s.watching.state}`)}` : '';
       if (!s.last)
         return (
           <li key={d.id}>

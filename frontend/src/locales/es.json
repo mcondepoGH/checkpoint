@@ -582,6 +582,7 @@
     },
     "trigger": {
       "hook": "Aviso del juego",
+      "hook_opened": "Apertura del juego",
       "hook_closed": "Cierre del juego"
     },
     "games": "{n} juegos",

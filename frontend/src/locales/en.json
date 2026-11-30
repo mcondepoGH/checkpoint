@@ -582,6 +582,7 @@
     },
     "trigger": {
       "hook": "Game opened",
+      "hook_opened": "Game opening",
       "hook_closed": "Game closed"
     },
     "games": "{n} games",

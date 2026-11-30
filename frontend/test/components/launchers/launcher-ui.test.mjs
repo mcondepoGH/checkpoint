@@ -779,3 +779,20 @@ test('Lanzador: cliente Windows en Steam muestra comillas dobles; cliente Linux,
   assert.ok(has(named('windows'), 'run &quot;mi juego&quot; -- %command%'), named('windows'));
   assert.ok(has(named('linux'), 'run &#x27;mi juego&#x27; -- %command%'), named('linux'));
 });
+
+test('Último aviso: un cliente muestra su hook_opened y no el estado de vigilancia del hub', { skip }, () => {
+  const status = {
+    devices: [
+      {
+        device: 'sobremesa',
+        last: { trigger: 'hook_opened', at: '2026-11-09T11:57:00Z', outcome: 'ok' },
+        watching: { state: 'running', since: '2026-11-09T11:57:05Z' },
+      },
+    ],
+  };
+  const h = one(CLIENT, {}, { ...WITH, status });
+  assert.ok(has(h, 'Sobremesa: Apertura del juego, hace 3 minutos, correcta') && !has(h, 'vigilando'), h);
+  assert.ok(has(one(CLIENT, {}, { ...WITH, status }, 'en'), 'Game opening'));
+  const ssh = block({ ...WITH, status: { devices: [{ device: 'mi-pc', last: null, watching: status.devices[0].watching }] } });
+  assert.ok(has(ssh, 'vigilando: juego abierto'), 'SSH conserva la vigilancia');
+});
