@@ -2,6 +2,7 @@
 
 import os
 import stat
+import sys
 
 import pytest
 
@@ -49,8 +50,64 @@ def test_game_name_is_a_safe_file_name_per_game(tmp_path):
         assert os.listdir(tmp_path / "cfg") == [name + ".lock"]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="los modos POSIX 0o700/0o600 no existen en Windows")
 def test_lock_directory_and_file_are_private(tmp_path):
     d = tmp_path / "cfg"
     with locks.exclusive(str(d), "watch"):
         assert stat.S_IMODE(os.stat(d).st_mode) == 0o700
         assert stat.S_IMODE(os.stat(d / "watch.lock").st_mode) == 0o600
+
+
+class _FakeMsvcrt:
+    """`msvcrt` falso: un bloqueo por fichero y descriptor; otro descriptor sobre el mismo fichero recibe OSError."""
+
+    LK_UNLCK = 0
+    LK_LOCK = 1
+    LK_NBLCK = 2
+
+    def __init__(self):
+        self.held = {}  # (dev, ino) -> fd que lo tiene
+        self.calls = []
+
+    def locking(self, fd, mode, nbytes):
+        st = os.fstat(fd)
+        key = (st.st_dev, st.st_ino)
+        self.calls.append((mode, nbytes, os.lseek(fd, 0, os.SEEK_CUR)))
+        if mode == self.LK_NBLCK:
+            if key in self.held and self.held[key] != fd:
+                raise OSError(13, "Permission denied")
+            self.held[key] = fd
+        elif mode == self.LK_UNLCK:
+            if self.held.get(key) != fd:
+                raise OSError(13, "Permission denied")
+            del self.held[key]
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    fake = _FakeMsvcrt()
+    monkeypatch.setattr(locks, "fcntl", None)
+    monkeypatch.setattr(locks, "msvcrt", fake)
+    return fake
+
+
+def test_windows_path_uses_msvcrt_and_refuses_the_second_holder(tmp_path, windows):
+    with locks.exclusive(str(tmp_path), "watch"):
+        assert windows.calls == [(windows.LK_NBLCK, 1, 0)]
+        assert locks.is_locked(str(tmp_path), "watch") is True
+        with pytest.raises(locks.Busy):
+            with locks.exclusive(str(tmp_path), "watch"):
+                pass
+    assert windows.held == {}  # desbloqueado al salir
+    assert windows.calls[-1] == (windows.LK_UNLCK, 1, 0)
+    assert locks.is_locked(str(tmp_path), "watch") is False
+    assert (tmp_path / "watch.lock").stat().st_size == 0  # no se escribe nada dentro
+
+
+def test_windows_path_releases_after_an_error(tmp_path, windows):
+    with pytest.raises(RuntimeError):
+        with locks.exclusive(str(tmp_path), "watch"):
+            raise RuntimeError("boom")
+    assert windows.held == {}
+    with locks.exclusive(str(tmp_path), "watch"):
+        pass
