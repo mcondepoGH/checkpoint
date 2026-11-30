@@ -36,7 +36,7 @@ Un juego se puede desactivar sin borrarlo: en **Configuración > Biblioteca**, e
 - La sincronización automática (cada X horas y al arrancar) lo omite en silencio: ni entrada en el registro ni cuenta en los resúmenes.
 - `POST /api/sync/{juego}` responde `409` con `err.sync.game_disabled`, también con `dry_run: true`; la CLI (`checkpoint sync`) aborta con ese mismo código. Es una guarda central de la sincronización: para sincronizarlo hay que reactivarlo.
 - El aviso de apertura (`opened`) y el cierre automático lo omiten (ver [`api.md`](api.md#hooks)).
-- En **Sincronizar** el juego sigue visible pero atenuado, con la etiqueta «Desactivado», sin botón «Sincronizar» ni «Simulación» y con un acceso a Configuración. En **Lanzadores** sigue con su fila, con la etiqueta «Desactivado» y una nota («Desactivado: el aviso se omitirá»). `checkpoint list` lo marca «(desactivado)».
+- En **Sincronizar** el juego sigue visible pero atenuado, con la etiqueta «Desactivado», sin botón «Sincronizar» ni «Simulación» y con un acceso a Configuración. En **Lanzadores** sigue en el selector de juego con el sufijo «Desactivado» y con una nota («Desactivado: el aviso se omitirá»). `checkpoint list` lo marca «(desactivado)».
 - **Versiones:** se conservan y siguen visibles (con el sufijo «(desactivado)») y restaurables. Restaurar solo copia al hub: no se propaga a los dispositivos mientras el juego esté desactivado.
 
 Al guardar solo se escribe `enabled: false`; reactivarlo quita la línea.
