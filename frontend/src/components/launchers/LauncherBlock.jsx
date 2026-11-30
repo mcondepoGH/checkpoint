@@ -26,18 +26,8 @@ const defaultUrl = () => (typeof window !== 'undefined' ? window.location.origin
 // `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http?, agent?, local?, os? }] }] (`id` vacío = sin guardar: su fila no da comandos).
 // `active`: panel abierto (solo entonces pide la key y consulta el estado de cada juego, cada 15 s).
 // `defaultHub`: URL por defecto (si no, el origen de la página). `initial` ({ key, loaded, status: { [idJuego]: estado }, error }) y `api`
-// permiten pintar cada estado en pruebas sin red; `now` fija la hora; `initialTab` abre otra pestaña de plataforma e `initialVariant` la variante
-// de los dispositivos http sin tipo conocido (pruebas).
-export default function LauncherBlock({
-  games,
-  active,
-  initial = null,
-  api = realApi,
-  now,
-  defaultHub,
-  initialTab = LAUNCHERS[0],
-  initialVariant = 'client',
-}) {
+// permiten pintar cada estado en pruebas sin red; `now` fija la hora; `initialTab` abre otra pestaña de plataforma.
+export default function LauncherBlock({ games, active, initial = null, api = realApi, now, defaultHub, initialTab = LAUNCHERS[0] }) {
   const { t } = useI18n();
   const [keyState, setKeyState] = useState(
     initial
@@ -110,7 +100,6 @@ export default function LauncherBlock({
                 initial={initial}
                 api={api}
                 now={now}
-                initialVariant={initialVariant}
               />
             ))}
           </ul>
@@ -127,13 +116,12 @@ export default function LauncherBlock({
 }
 
 // Una fila: nombre del juego, dispositivo (si tiene más de uno), comandos de la plataforma elegida y último aviso por dispositivo.
-function GameRow({ game, tab, url, apiKey, active, initial, api, now, initialVariant }) {
+function GameRow({ game, tab, url, apiKey, active, initial, api, now }) {
   const { t, locale } = useI18n();
   const uid = useId();
   // La Deck con plugin sincroniza sola (el hub responde 400 `err.hook.device_push_only` a `opened`): sin órdenes.
   const allDevices = game.devices || [];
   const devices = allDevices.filter((d) => d.agent !== 'deck');
-  const [apiVariant, setApiVariant] = useState(initialVariant); // solo para dispositivos http sin `agent` conocido
   const gameId = game.id || '';
   const [device, setDevice] = useState(devices[0]?.id || '');
   const [status, setStatus] = useState(initial?.status?.[gameId] ?? null);
@@ -194,8 +182,9 @@ function GameRow({ game, tab, url, apiKey, active, initial, api, now, initialVar
   else {
     const current = devices.find((d) => d.id === device) || devices[0];
     const kind = deviceKind(current);
-    // Cliente: órdenes de checkpoint-client; SSH o local: llamada a la API; http sin `agent` (desconocido): lo elige el interruptor.
-    const variant = kind === 'client' ? 'client' : kind === 'unknown' ? apiVariant : 'api';
+    // Cliente y http sin `agent` (desconocido): órdenes de checkpoint-client (la API key de usuario no sirve contra un dispositivo http:
+    // el hub responde 400 `err.hook.device_push_only`); SSH o local: llamada a la API.
+    const variant = kind === 'client' || kind === 'unknown' ? 'client' : 'api';
     const cmds =
       variant === 'client'
         ? clientCommandsFor(tab, { game: gameId, os: current.os })
@@ -252,21 +241,9 @@ function GameRow({ game, tab, url, apiKey, active, initial, api, now, initialVar
         <div>
           <Badge>{t(DEVICE_BADGE_KEY[kind])}</Badge>
         </div>
-        {kind === 'unknown' && (
-          <>
-            <Tabs
-              label={t('launcher.device')}
-              value={apiVariant}
-              onChange={setApiVariant}
-              tabs={['client', 'api'].map((id) => ({ id, label: t(`launcher.variant.${id}`) }))}
-            >
-              {commands}
-            </Tabs>
-            <small className="muted">{rich(t('device.http.relink'))}</small>
-          </>
-        )}
-        {kind !== 'unknown' && commands}
-        {!game.process?.trim() && (
+        {commands}
+        {kind === 'unknown' && <small className="muted">{rich(t('device.http.relink'))}</small>}
+        {variant === 'api' && !game.process?.trim() && (
           <Alert variant="warn" compact>
             <Icon name="alert" />
             <span>{rich(t('launcher.noProcess'))}</span>

@@ -698,12 +698,17 @@ test('Lanzador: dispositivo SSH muestra curl, insignia SSH y la nota de la API; 
   assert.ok(has(one({ ...PC, local: true }), '>Local<'));
 });
 
-test('Lanzador: dispositivo http sin agent -> interruptor (cliente por defecto), relink y cambia la orden', { skip }, () => {
+test('Lanzador: dispositivo http sin agent -> siempre órdenes del cliente, sin interruptor y con relink', { skip }, () => {
   const h = one(UNKNOWN);
-  assert.ok(has(h, 'Con checkpoint-client') && has(h, 'Con API key') && has(h, 'checkpoint-client link'), h);
-  assert.ok(has(h, 'checkpoint-client run') && !has(h, 'Authorization') && has(h, '>Plugin<'));
-  const api = one(UNKNOWN, { initialVariant: 'api' });
-  assert.ok(has(api, 'Authorization') && has(api, 'device=viejo') && !has(api, 'checkpoint-client run'), api);
+  assert.ok(has(h, 'checkpoint-client link') && has(h, 'checkpoint-client run') && has(h, '>Plugin<'), h);
+  assert.ok(
+    !has(h, 'Authorization') && !has(h, 'device=viejo') && !has(h, 'Con API key') && !has(h, 'role="tablist" aria-label="Dispositivo'),
+  );
+});
+
+test('Lanzador: el aviso de sin process solo sale con órdenes de API (el cliente vigila él mismo)', { skip }, () => {
+  for (const d of [CLIENT, UNKNOWN]) assert.ok(!has(one(d, { game: { process: '', devices: [d] } }), 'no podrá vigilar'));
+  assert.ok(has(one(PC, { game: { process: '', devices: [PC] } }), 'no podrá vigilar'));
 });
 
 test('Lanzador: solo Deck -> deckOnly; Deck más SSH -> solo el SSH y sin selector', { skip }, () => {

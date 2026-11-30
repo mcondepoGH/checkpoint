@@ -362,7 +362,6 @@
     },
     "closeNote": "El cierre lo vigila el hub solo.",
     "deckOnly": "La Steam Deck con plugin no necesita órdenes: el plugin sincroniza solo.",
-    "variant": { "client": "Con checkpoint-client", "api": "Con API key" },
     "whereClient": {
       "steam": "Pégalo en Propiedades del juego → Opciones de lanzamiento (una sola línea).",
       "lutris": "Pégalo en Configurar → Opciones del sistema → Command prefix.",

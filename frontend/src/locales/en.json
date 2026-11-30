@@ -362,7 +362,6 @@
     },
     "closeNote": "The hub watches for the close on its own.",
     "deckOnly": "The Steam Deck with the plugin needs no commands: the plugin syncs on its own.",
-    "variant": { "client": "With checkpoint-client", "api": "With API key" },
     "whereClient": {
       "steam": "Paste it in the game's Properties → Launch Options (a single line).",
       "lutris": "Paste it in Configure → System options → Command prefix.",
