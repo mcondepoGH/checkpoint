@@ -209,3 +209,17 @@ test('cliente: Windows (Playnite) entrecomilla lo que PowerShell interpretaría 
   ])
     assert.equal(clientCommandsFor('windows', { game })[0].text, `checkpoint-client sync ${quoted}`, game);
 });
+
+test('cliente: Steam en Windows entrecomilla con comillas dobles (CommandLineToArgvW); en Linux, comillas simples', () => {
+  const steam = (game, os) => clientCommandsFor('steam', { game, os })[0].text;
+  const cmd = (q) => `checkpoint-client run ${q} -- %command%`;
+  assert.equal(steam('juego-1_a.2', 'windows'), cmd('juego-1_a.2'));
+  assert.equal(steam('mi juego', 'windows'), cmd('"mi juego"'));
+  assert.equal(steam('a"b', 'windows'), cmd('"a\\"b"'));
+  assert.equal(steam('a b\\', 'windows'), cmd('"a b\\\\"'));
+  assert.equal(steam('a\\"b', 'windows'), cmd('"a\\\\\\"b"'));
+  assert.equal(steam('50%', 'windows'), cmd('"50%"'));
+  assert.equal(steam('mi juego', 'linux'), cmd("'mi juego'"));
+  assert.equal(steam('mi juego'), cmd("'mi juego'"));
+  assert.equal(clientCommandsFor('lutris', { game: 'mi juego', os: 'windows' })[0].text, "checkpoint-client run 'mi juego' --");
+});

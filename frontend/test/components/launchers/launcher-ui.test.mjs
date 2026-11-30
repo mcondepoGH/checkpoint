@@ -735,3 +735,9 @@ test('Lanzador: Windows con cliente muestra script previo y posterior', { skip }
   );
   assert.ok(has(one(CLIENT, { initialTab: 'windows' }, WITH, 'en'), 'Pre-start script'));
 });
+
+test('Lanzador: cliente Windows en Steam muestra comillas dobles; cliente Linux, simples', { skip }, () => {
+  const named = (os) => firstRow(block(WITH, { game: { id: 'mi juego', devices: [{ ...CLIENT, os }] } }));
+  assert.ok(has(named('windows'), 'run &quot;mi juego&quot; -- %command%'), named('windows'));
+  assert.ok(has(named('linux'), 'run &#x27;mi juego&#x27; -- %command%'), named('linux'));
+});

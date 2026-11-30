@@ -62,14 +62,19 @@ const shQuote = (s) => (/^[A-Za-z0-9_.@%+=:,/-]+$/.test(s) ? s : `'${s.replace(/
 // Solo se omiten con letras, cifras, punto, guion y guion bajo: en PowerShell `@x` hace splatting y `a,b` crea un array.
 const psQuote = (s) => (/^[A-Za-z0-9_.-]+$/.test(s) ? s : `'${s.replace(/['\u2018\u2019\u201A\u201B]/g, (c) => c + c)}'`);
 
+// Comillas para las Opciones de lanzamiento de Steam en Windows: no pasan por sh ni por cmd.exe, el programa recibe la línea partida con las
+// reglas de CommandLineToArgvW (ArgvQuote de Microsoft). `%` no se escapa: sin cmd.exe no se expande.
+const winQuote = (s) => (/^[A-Za-z0-9_.-]+$/.test(s) ? s : `"${s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`);
+
 // Órdenes de checkpoint-client (ya vinculado: sin URL ni key) para un lanzador: [{ id, text }], como `commandsFor`.
 // Steam: opciones de lanzamiento. Lutris «Command prefix» y Heroic «Wrapper command»: el lanzador añade tras `--` el juego.
+// Steam en Windows (`os`) usa comillas dobles; el resto de Steam, Lutris y Heroic (Linux), comillas simples de sh.
 // Playnite: `sync` como script previo (`pre`) y posterior (`post`). `game` = id (o nombre exacto) del juego en el hub.
-export function clientCommandsFor(launcher, { game }) {
+export function clientCommandsFor(launcher, { game, os }) {
   const g = String(game ?? '');
   switch (launcher) {
     case 'steam':
-      return [{ id: 'main', text: `checkpoint-client run ${shQuote(g)} -- %command%` }];
+      return [{ id: 'main', text: `checkpoint-client run ${os === 'windows' ? winQuote(g) : shQuote(g)} -- %command%` }];
     case 'lutris':
     case 'heroic':
       return [{ id: 'main', text: `checkpoint-client run ${shQuote(g)} --` }];

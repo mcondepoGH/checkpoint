@@ -23,7 +23,7 @@ const defaultUrl = () => (typeof window !== 'undefined' ? window.location.origin
 
 // Subpestaña «Lanzadores»: una fila por juego guardado con los comandos de la plataforma elegida (pestañas Steam/Lutris/Heroic/Windows,
 // comunes a todas las filas) listos para copiar con la API key del usuario, más el último aviso por dispositivo de ese juego.
-// `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http?, agent?, local? }] }] (`id` vacío = sin guardar: su fila no da comandos).
+// `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http?, agent?, local?, os? }] }] (`id` vacío = sin guardar: su fila no da comandos).
 // `active`: panel abierto (solo entonces pide la key y consulta el estado de cada juego, cada 15 s).
 // `defaultHub`: URL por defecto (si no, el origen de la página). `initial` ({ key, loaded, status: { [idJuego]: estado }, error }) y `api`
 // permiten pintar cada estado en pruebas sin red; `now` fija la hora; `initialTab` abre otra pestaña de plataforma e `initialVariant` la variante
@@ -198,7 +198,7 @@ function GameRow({ game, tab, url, apiKey, active, initial, api, now, initialVar
     const variant = kind === 'client' ? 'client' : kind === 'unknown' ? apiVariant : 'api';
     const cmds =
       variant === 'client'
-        ? clientCommandsFor(tab, { game: gameId })
+        ? clientCommandsFor(tab, { game: gameId, os: current.os })
         : url && apiKey
           ? commandsFor(tab, { url, key: apiKey, game: gameId, device })
           : null;

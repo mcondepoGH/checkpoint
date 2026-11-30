@@ -63,7 +63,14 @@ export default function Settings({
         devices: [g.a, g.b]
           .map((k) => {
             const dv = draft.devices.find((d) => d.key === k);
-            return { id: deviceId(draft, k), name: nameOf(draft, k), http: dv?.http === true, agent: dv?.agent, local: dv?.local === true };
+            return {
+              id: deviceId(draft, k),
+              name: nameOf(draft, k),
+              http: dv?.http === true,
+              agent: dv?.agent,
+              local: dv?.local === true,
+              os: dv?.os,
+            };
           })
           .filter((d) => d.id && d.name),
       })),
