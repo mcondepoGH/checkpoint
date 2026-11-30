@@ -2,6 +2,24 @@
 
 ## Sin publicar
 
+## 2.7.0-rc.1 (2026-11-30)
+
+### Novedades
+
+- Lanzadores con `checkpoint-client`: en Configuración > Lanzadores, los equipos vinculados con el cliente reciben órdenes del cliente en lugar de llamadas a la API, sin URL ni API key: Steam `checkpoint-client run <juego> -- %command%`, Lutris (Command prefix) y Heroic (Wrapper command) `checkpoint-client run <juego> --`, y Playnite `checkpoint-client sync <juego>` en el script previo y en el posterior. `run` baja la partida antes de jugar y la sube al cerrar. El nombre del juego se entrecomilla según el destino (sh, línea de órdenes de Windows o PowerShell). Las órdenes del cliente salen aunque no haya API key.
+- La vinculación dice quién la pide (`agent`: `client` o `deck`) y el hub lo guarda en el dispositivo; al volver a vincular se actualiza. Un valor no válido da el error `err.pairing.agent_invalid`.
+- Un solo selector de dispositivo por juego: la orden cambia según su tipo. Los equipos vinculados antes de esta versión (tipo desconocido) muestran un interruptor «Con checkpoint-client / Con API key» y el aviso de volver a vincularlos con `checkpoint-client link <URL> --force`. Si el juego solo tiene la Steam Deck con plugin, se indica que no necesita órdenes. Las instrucciones de dónde pegar cada orden van en cada juego.
+- La tarjeta de dispositivo muestra su tipo: Cliente, Steam Deck: plugin, Plugin (vinculado antes de esta versión), SSH o Local.
+- Plugin de la Steam Deck 1.5.0-rc.1: se vincula como `deck`.
+
+### Correcciones
+
+- Configuración: guardar desde la web conserva el tipo de los dispositivos vinculados.
+
+### Notas
+
+- Un hub anterior a esta versión no carga un `config.yaml` con `agent` en algún dispositivo; para volver atrás, quita esas líneas.
+
 ## 2.6.0 (2026-11-30)
 
 Consolida las seis versiones preliminares 2.6.0-rc.1 a rc.6.

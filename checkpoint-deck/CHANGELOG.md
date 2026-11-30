@@ -2,7 +2,11 @@
 
 ## Sin publicar
 
-Sin cambios de comportamiento ni de protocolo.
+## 1.5.0-rc.1 - 2026-11-30
+
+### Novedades
+
+- La vinculación envía `agent: "deck"`, así el hub sabe que el dispositivo usa el plugin (requiere hub 2.7.0-rc.1 o posterior para guardarlo; un hub anterior lo ignora).
 
 ### Cambios
 
