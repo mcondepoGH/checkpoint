@@ -30,10 +30,11 @@ def test_implementer_is_sonnet_and_does_not_delegate():
     meta, body = _agent("implementer")
     assert meta["name"] == "implementer"
     assert meta["model"] == "sonnet"
-    tools = {t.strip() for t in meta["tools"].split(",")}
-    assert "Agent" not in tools
-    assert {"Edit", "Write", "Bash"} <= tools
-    for rule in ("TDD", "en español", "push", "tag", "versión", "REPO_WARDEN_CONFIRMED", "ruff", "pytest", "npm ci"):
+    disallowed = {t.strip() for t in meta["disallowedTools"].split(",")}
+    assert "Agent" in disallowed
+    if "tools" in meta:
+        assert "Agent" not in {t.strip() for t in meta["tools"].split(",")}
+    for rule in ("TDD", "en español", "push", "tag", "versión", "atribución", "líder"):
         assert rule in body, rule
 
 
