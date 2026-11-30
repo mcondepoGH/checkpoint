@@ -522,6 +522,24 @@ def test_python_dash_m_works(home, fakehub):
     assert r.returncode == 1 and texts.ERR_NOT_LINKED in r.stderr
 
 
+def test_main_script_runs_as_toplevel_script(home):
+    """PyInstaller ejecuta `__main__.py` como script de primer nivel (sin paquete padre): no puede usar importaciones relativas."""
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONPATH": os.pathsep.join([str(SRC.parent), str(SRC.parents[2] / "checkpoint-core" / "src")]),
+    }
+    script = SRC / "__main__.py"
+    r = subprocess.run(
+        [sys.executable, str(script), "version"], capture_output=True, text=True, encoding="utf-8", env=env
+    )
+    assert "Traceback" not in r.stderr, r.stderr
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip()[:1].isdigit()
+
+
 def test_help_texts_come_from_texts_module(capsys):
     assert cli.main(["--help"]) == 0
     out = " ".join(capsys.readouterr().out.split())
