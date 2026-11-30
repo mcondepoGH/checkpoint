@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.6.0-rc.5 (2026-11-30)
+
 ### Novedades
 
 - Instalador de Windows (modo «Solo cliente»): antes de avanzar comprueba que la URL del hub es de verdad un hub de Checkpoint (`GET /api/session`, 5 s como máximo). Si no responde como tal, avisa y deja corregirla o continuar de todos modos (hub apagado, https con certificado propio…).
