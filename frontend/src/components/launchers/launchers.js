@@ -59,7 +59,8 @@ export function commandsFor(launcher, opts) {
 // Comillas para sh (Steam, Lutris, Heroic): comillas simples; solo se omiten si el valor no tiene nada especial.
 const shQuote = (s) => (/^[A-Za-z0-9_.@%+=:,/-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
 // Comillas para PowerShell (Playnite): comillas simples, duplicando cualquier comilla simple (también las tipográficas, que PowerShell trata igual).
-const psQuote = (s) => (/^[A-Za-z0-9_.@%+=:,/-]+$/.test(s) ? s : `'${s.replace(/['\u2018\u2019\u201A\u201B]/g, (c) => c + c)}'`);
+// Solo se omiten con letras, cifras, punto, guion y guion bajo: en PowerShell `@x` hace splatting y `a,b` crea un array.
+const psQuote = (s) => (/^[A-Za-z0-9_.-]+$/.test(s) ? s : `'${s.replace(/['\u2018\u2019\u201A\u201B]/g, (c) => c + c)}'`);
 
 // Órdenes de checkpoint-client (ya vinculado: sin URL ni key) para un lanzador: [{ id, text }], como `commandsFor`.
 // Steam: opciones de lanzamiento. Lutris «Command prefix» y Heroic «Wrapper command»: el lanzador añade tras `--` el juego.

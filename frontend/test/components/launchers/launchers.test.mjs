@@ -197,3 +197,15 @@ test('cliente: juego con espacios o comillas se entrecomilla para PowerShell (co
   for (const c of t) assert.equal(c.text, "checkpoint-client sync 'It''s $x `y` \u2018\u2018z\u2019\u2019'", c.id);
   assert.equal(clientCommandsFor('windows', { game: 'Mi Juego' })[0].text, "checkpoint-client sync 'Mi Juego'");
 });
+
+test('cliente: Windows (Playnite) entrecomilla lo que PowerShell interpretaría (@ splatting, coma = array)', () => {
+  for (const [game, quoted] of [
+    ['@juego', "'@juego'"],
+    ['a,b', "'a,b'"],
+    ['a:b', "'a:b'"],
+    ['a%b', "'a%b'"],
+    ['a/b', "'a/b'"],
+    ['juego-1_a.2', 'juego-1_a.2'],
+  ])
+    assert.equal(clientCommandsFor('windows', { game })[0].text, `checkpoint-client sync ${quoted}`, game);
+});
