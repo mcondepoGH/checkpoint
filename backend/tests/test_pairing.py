@@ -48,8 +48,11 @@ def hub(tmp_path, monkeypatch):
     return h
 
 
-def ask(hub, name="Deck nueva", os_="linux", client=None, **kw):
-    return (client or hub.anon).post("/api/pairing/requests", json={"name": name, "os": os_}, **kw)
+def ask(hub, name="Deck nueva", os_="linux", client=None, agent=None, **kw):
+    body = {"name": name, "os": os_}
+    if agent is not None:
+        body["agent"] = agent
+    return (client or hub.anon).post("/api/pairing/requests", json=body, **kw)
 
 
 def poll(hub, req, secret=None, client=None):
@@ -455,6 +458,68 @@ def test_accept_existing_http_device_keeps_os_if_game_paths_would_become_invalid
     cfg = _cfg(hub)
     assert cfg["devices"]["deck"]["os"] == "linux" and cfg["games"]["g1"]["paths"]["deck"] == "/d"
     assert validate_config(cfg)[1] == {}
+
+
+@pytest.mark.parametrize("agent", ["client", "deck"])
+def test_accept_new_device_stores_agent(hub, agent):
+    req = new(hub, name="Nuevo", agent=agent)
+    dev = accept(hub, req).json()["device"]
+    assert _cfg(hub)["devices"][dev] == {"name": "Nuevo", "http": True, "os": "linux", "agent": agent}
+    assert validate_config(_cfg(hub))[1] == {}
+
+
+def test_accept_new_device_without_agent_has_none_and_is_not_serialized(hub):
+    req = new(hub, name="Viejo")
+    dev = accept(hub, req).json()["device"]
+    assert "agent" not in _cfg(hub)["devices"][dev]
+    cfg, errs = validate_config(_cfg(hub))
+    assert errs == {} and cfg.devices[dev].agent is None
+
+
+@pytest.mark.parametrize("agent", ["macos", "", 3, "CLIENT", ["client"]])
+def test_invalid_agent_is_400(hub, agent):
+    r = hub.anon.post("/api/pairing/requests", json={"name": "Deck", "os": "linux", "agent": agent})
+    assert r.status_code == 400 and code(r) == "err.pairing.os_invalid"
+
+
+def test_explicit_null_agent_is_accepted(hub):
+    r = hub.anon.post("/api/pairing/requests", json={"name": "Deck", "os": "linux", "agent": None})
+    assert r.status_code == 201
+
+
+def test_rebind_existing_http_device_updates_agent(hub):
+    assert accept(hub, new(hub, name="Steam Deck", agent="deck")).status_code == 200
+    assert _cfg(hub)["devices"]["deck"]["agent"] == "deck"
+    assert accept(hub, new(hub, name="Steam Deck", agent="client")).status_code == 200
+    assert _cfg(hub)["devices"]["deck"]["agent"] == "client"
+    assert validate_config(_cfg(hub))[1] == {}
+
+
+def test_rebind_without_agent_keeps_existing(hub):
+    assert accept(hub, new(hub, name="Steam Deck", agent="deck")).status_code == 200
+    assert accept(hub, new(hub, name="Steam Deck")).status_code == 200
+    assert _cfg(hub)["devices"]["deck"]["agent"] == "deck"
+
+
+def test_rebind_updates_agent_even_if_os_cannot_change(hub):
+    # os windows invalidaría la ruta «/d»: el os se conserva pero el agent sí se actualiza
+    assert accept(hub, new(hub, name="Steam Deck", os_="windows", agent="client")).status_code == 200
+    d = _cfg(hub)["devices"]["deck"]
+    assert d["os"] == "linux" and d["agent"] == "client"
+
+
+def test_rebind_changes_os_and_agent_in_one_save(hub, monkeypatch):
+    cfg = _cfg(hub)
+    cfg["devices"]["vacio"] = {"name": "Vacio", "http": True, "os": "linux"}
+    (hub.tmp / "config" / "config.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    from app.config.store import ConfigStore
+
+    calls = []
+    real = ConfigStore.save
+    monkeypatch.setattr(ConfigStore, "save", lambda self, base, c: calls.append(1) or real(self, base, c))
+    assert accept(hub, new(hub, name="vacio", os_="windows", agent="client")).status_code == 200
+    assert len(calls) == 1
+    assert _cfg(hub)["devices"]["vacio"] == {"name": "Vacio", "http": True, "os": "windows", "agent": "client"}
 
 
 def test_accept_existing_http_device_same_os_changes_nothing(hub):

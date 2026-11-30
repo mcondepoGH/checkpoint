@@ -99,7 +99,9 @@ def pairing_os() -> str:
 
 
 def create_pairing(hub: str, name: str) -> HubResponse:
-    return request_json("POST", f"{hub}/api/pairing/requests", body={"name": name, "os": pairing_os()})
+    return request_json(
+        "POST", f"{hub}/api/pairing/requests", body={"name": name, "os": pairing_os(), "agent": "client"}
+    )
 
 
 def poll_pairing(hub: str, request_id: str, secret: str) -> HubResponse:

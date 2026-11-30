@@ -28,7 +28,7 @@ def test_default_name_is_steam_deck(fakehub, settings_dir):
     p = make(settings_dir, fakehub.url)
     assert p.state()["device_name"] == "Steam Deck"
     run_pairing(p)
-    assert sent_body(fakehub) == {"name": "Steam Deck", "os": "linux"}
+    assert sent_body(fakehub) == {"name": "Steam Deck", "os": "linux", "agent": "deck"}
 
 
 def test_custom_name_sent_in_body(fakehub, settings_dir):
@@ -36,7 +36,7 @@ def test_custom_name_sent_in_body(fakehub, settings_dir):
     p = make(settings_dir, fakehub.url)
     assert p.set_device_name("  Deck salón ") == "Deck salón"  # se recortan los bordes
     run_pairing(p)
-    assert sent_body(fakehub) == {"name": "Deck salón", "os": "linux"}
+    assert sent_body(fakehub) == {"name": "Deck salón", "os": "linux", "agent": "deck"}
 
 
 def test_name_persists_across_restart(settings_dir):

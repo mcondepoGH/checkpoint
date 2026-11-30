@@ -51,7 +51,7 @@ def test_pending_then_accepted_saves_key_0600(fakehub, settings_dir):
     # petición de creación: nombre y sistema
     method, path, _h, body = fakehub.requests[0]
     assert (method, path) == ("POST", "/api/pairing/requests")
-    assert json.loads(body) == {"name": "Steam Deck", "os": "linux"}
+    assert json.loads(body) == {"name": "Steam Deck", "os": "linux", "agent": "deck"}
     # secreto: siempre en cabecera, nunca en la URL, y con el id de la solicitud
     polls = [r for r in fakehub.requests if r[0] == "GET"]
     assert len(polls) == 3

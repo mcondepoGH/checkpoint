@@ -94,7 +94,7 @@ def request_json(
 
 
 def create_pairing(hub: str, name: str = DEVICE_NAME) -> HubResponse:
-    return request_json("POST", f"{hub}/api/pairing/requests", body={"name": name, "os": "linux"})
+    return request_json("POST", f"{hub}/api/pairing/requests", body={"name": name, "os": "linux", "agent": "deck"})
 
 
 def poll_pairing(hub: str, request_id: str, secret: str) -> HubResponse:

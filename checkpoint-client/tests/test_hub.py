@@ -29,7 +29,7 @@ def test_pairing_os_follows_platform(monkeypatch, plat, expected):
 def test_create_pairing_sends_windows_os_on_windows(fakehub, monkeypatch):
     monkeypatch.setattr("sys.platform", "win32")
     hub.create_pairing(fakehub.url, "pc")
-    assert json.loads(fakehub.requests[-1][3]) == {"name": "pc", "os": "windows"}
+    assert json.loads(fakehub.requests[-1][3]) == {"name": "pc", "os": "windows", "agent": "client"}
 
 
 # ---- HTTP
@@ -60,7 +60,7 @@ def test_pair_accepted_returns_device_and_key(fakehub):
     assert codes == ["123456"]
     method, path, headers, body = fakehub.requests[0]
     assert (method, path) == ("POST", "/api/pairing/requests")
-    assert json.loads(body) == {"name": "pc", "os": hub.pairing_os()}  # el SO real del runner
+    assert json.loads(body) == {"name": "pc", "os": hub.pairing_os(), "agent": "client"}  # el SO real del runner
     # El secreto viaja solo en la cabecera al consultar
     assert fakehub.requests[1][2]["X-Pairing-Secret"] == "SECRET-xyz"
 

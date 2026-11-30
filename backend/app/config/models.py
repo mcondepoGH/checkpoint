@@ -34,6 +34,7 @@ PROC_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_. \-]{0,63}$")
 # Caracteres permitidos en rutas: nada de metacaracteres de shell/cmd.
 PATH_CHARS_RE = re.compile(r"^[\w .\-/()\[\]+,@~=#{}]+$")
 OSES = ("windows", "linux")
+AGENTS = ("client", "deck")  # programa que usa un dispositivo `http`: checkpoint-client o el plugin de la Steam Deck
 ON_CONFLICT = ("skip", "newest")  # política ante conflictos de la sync automática
 # Versiones guardadas por juego: 0 = sin límite.
 DEFAULT_MAX_VERSIONS = 20
@@ -166,6 +167,7 @@ class Device(BaseModel):
     user: Optional[str] = Field(None, validate_default=True)
     os: str
     port: Optional[int] = Field(None, validate_default=True)
+    agent: Optional[str] = None  # solo `http`: `client` | `deck`; None = desconocido (vinculado antes de guardarlo)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -211,6 +213,13 @@ class Device(BaseModel):
             raise _pyd("err.config.os_invalid", options=", ".join(OSES))
         return v
 
+    @field_validator("agent")
+    @classmethod
+    def _agent(cls, v):
+        if v is not None and v not in AGENTS:
+            raise _pyd("err.config.os_invalid", options=", ".join(AGENTS))
+        return v
+
     @model_validator(mode="after")
     def _exclusive(self):
         if self.local and self.http:
@@ -227,6 +236,8 @@ class Device(BaseModel):
             d.pop("local", None)
         if not self.http:  # solo se escribe `http: true`
             d.pop("http", None)
+        if d.get("agent") is None:  # los config.yaml sin tipo no cambian
+            d.pop("agent", None)
         return d
 
 

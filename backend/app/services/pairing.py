@@ -17,7 +17,16 @@ import time
 import unicodedata
 from typing import Callable, Dict, List, Optional
 
-from ..config.models import RESERVED_SLUGS, ConfigError, Device, OSES, name_error, normalize_path, validate_config
+from ..config.models import (
+    AGENTS,
+    RESERVED_SLUGS,
+    ConfigError,
+    Device,
+    OSES,
+    name_error,
+    normalize_path,
+    validate_config,
+)
 from ..config.store import Conflict, ConfigStore, InvalidConfig
 from ..core.errors import ApiError
 from ..users import apikey
@@ -36,10 +45,10 @@ _DUMMY = hashlib.sha256(b"pairing-dummy").digest()  # comparación señuelo: mis
 
 
 class _Req:
-    __slots__ = ("id", "name", "os", "code", "secret_hash", "ip", "expires", "state", "device", "tries")
+    __slots__ = ("id", "name", "os", "agent", "code", "secret_hash", "ip", "expires", "state", "device", "tries")
 
-    def __init__(self, id, name, os, code, secret_hash, ip, expires):
-        self.id, self.name, self.os, self.code, self.secret_hash = id, name, os, code, secret_hash
+    def __init__(self, id, name, os, agent, code, secret_hash, ip, expires):
+        self.id, self.name, self.os, self.agent, self.code, self.secret_hash = id, name, os, agent, code, secret_hash
         self.ip, self.expires = ip, expires
         self.state = "pending"  # pending | accepted | rejected
         self.device: Optional[str] = None
@@ -93,12 +102,15 @@ class PairingService:
             return len(self._reqs)
 
     # ---- dispositivo (público) ----
-    def create(self, name, os_, ip: str) -> dict:
+    def create(self, name, os_, agent, ip: str) -> dict:
         err = name_error(name)
         if err:
             raise ApiError(400, "err.pairing.name_invalid", cause=err)
         if os_ not in OSES or not isinstance(os_, str):
             raise ApiError(400, "err.pairing.os_invalid", options=", ".join(OSES))
+        # `agent` es opcional (los clientes antiguos no lo envían); si viene, ha de ser uno conocido
+        if agent is not None and (not isinstance(agent, str) or agent not in AGENTS):
+            raise ApiError(400, "err.pairing.os_invalid", options=", ".join(AGENTS))
         with self._lock:
             self._purge()
             now = self._clock()
@@ -120,7 +132,7 @@ class PairingService:
                     break
             rid = secrets.token_urlsafe(12)
             secret = secrets.token_urlsafe(SECRET_BYTES)
-            self._reqs[rid] = _Req(rid, name, os_, code, _hash(secret), ip, now + TTL_S)
+            self._reqs[rid] = _Req(rid, name, os_, agent, code, _hash(secret), ip, now + TTL_S)
             self._hits[ip] = hits + [now]
         api_log.debug("pairing: solicitud %s creada ip=%s", rid, ip)
         return {"id": rid, "code": code, "secret": secret, "expires_in": TTL_S}
@@ -220,9 +232,14 @@ class PairingService:
                 if d.name.casefold() == r.name.casefold():
                     if not d.http:
                         raise ApiError(409, "err.pairing.device_not_http", name=r.name)
-                    if d.os != r.os and self._paths_fit_os(snap_cfg, did, r.os):
+                    new_os = r.os if d.os != r.os and self._paths_fit_os(snap_cfg, did, r.os) else None
+                    new_agent = r.agent if r.agent is not None and d.agent != r.agent else None
+                    if new_os or new_agent:
                         data = snap_cfg.model_dump(exclude_none=True)
-                        data["devices"][did]["os"] = r.os
+                        if new_os:
+                            data["devices"][did]["os"] = new_os
+                        if new_agent:
+                            data["devices"][did]["agent"] = new_agent
                         cfg, errors = validate_config(data)
                         if errors:
                             raise InvalidConfig(errors)
@@ -236,7 +253,9 @@ class PairingService:
                 continue
             did = self._new_id(snap_cfg, r.name)
             data = snap_cfg.model_dump(exclude_none=True)
-            data.setdefault("devices", {})[did] = Device(name=r.name, http=True, os=r.os).model_dump(exclude_none=True)
+            data.setdefault("devices", {})[did] = Device(name=r.name, http=True, os=r.os, agent=r.agent).model_dump(
+                exclude_none=True
+            )
             cfg, errors = validate_config(data)
             if errors:
                 raise InvalidConfig(errors)

@@ -31,6 +31,12 @@ class PairingCreateBody(BaseModel):
         examples=["Steam Deck"],
     )
     os: str = Field(description="Sistema operativo: `linux` o `windows`.", examples=["linux"])
+    agent: Optional[str] = Field(
+        None,
+        description="Programa del dispositivo: `client` (checkpoint-client) o `deck` (plugin de la Steam Deck). "
+        "Opcional: los clientes antiguos no lo envían y el hub conserva el que ya tuviera.",
+        examples=["client"],
+    )
 
 
 class PairingCreated(BaseModel):
@@ -213,7 +219,9 @@ PAIRING_CREATE = dict(
     },
     **{
         "openapi_extra": _body(
-            PairingCreateBody, "Nombre y sistema operativo del dispositivo.", {"name": "Steam Deck", "os": "linux"}
+            PairingCreateBody,
+            "Nombre y sistema operativo del dispositivo.",
+            {"name": "Steam Deck", "os": "linux", "agent": "deck"},
         )
     },
 )

@@ -65,7 +65,7 @@ async def create_request(request: Request, ctx: AppContext = Depends(get_ctx)):
     ip = client_ip(request)
     _blocked(ctx, ip)
     body = await _small_json(request)
-    return ctx.pairing.create(body.get("name"), body.get("os"), ip)
+    return ctx.pairing.create(body.get("name"), body.get("os"), body.get("agent"), ip)
 
 
 @public.get("/requests/{request_id}", **docs.PAIRING_STATUS)
