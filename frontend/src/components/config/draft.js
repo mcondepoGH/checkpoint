@@ -101,6 +101,7 @@ export function fromConfig(cfg) {
     orig: d.name,
     local: d.local === true,
     http: d.http === true, // se conserva al guardar (toConfig); en el formulario solo se edita el nombre (se da de alta por solicitud de vinculación)
+    agent: d.agent, // «client» o «deck» (lo fija el hub al vincular); se conserva al guardar
     host: d.host ?? '',
     port: String(d.port ?? 22),
     user: d.user ?? '',
@@ -248,7 +249,7 @@ export function toConfig(draft) {
     const { os } = d;
     // `http` (escrito a mano en config.yaml) no se edita en el formulario: se conserva sin host/user/port/local.
     devices[idOf(d, 'dispositivo')] = d.http
-      ? { name: cleanName(d.name), http: true, os }
+      ? { name: cleanName(d.name), http: true, ...(d.agent ? { agent: d.agent } : {}), os }
       : d.local
         ? { name: cleanName(d.name), local: true, os }
         : { name: cleanName(d.name), host: d.host, user: d.user, os, port: num(d.port) };

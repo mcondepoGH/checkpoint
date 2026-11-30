@@ -285,6 +285,22 @@ test('dispositivo http: toConfig emite http y no host/user/port/local; ida y vue
   assert.equal(isDirty(fromConfig(cfg), cfg), false);
 });
 
+test('dispositivo http: el tipo (agent) client, deck o ausente sobrevive a la ida y vuelta', () => {
+  const cfg = {
+    max_versions: 20,
+    devices: {
+      'c-1': { name: 'C', http: true, agent: 'client', os: 'windows' },
+      'd-2': { name: 'D', http: true, agent: 'deck', os: 'linux' },
+      'u-3': { name: 'U', http: true, os: 'linux' },
+    },
+    games: {},
+  };
+  const out = toConfig(fromConfig(cfg));
+  assert.deepEqual(out, cfg);
+  assert.ok(!('agent' in out.devices['u-3']));
+  assert.equal(isDirty(fromConfig(cfg), cfg), false);
+});
+
 // --- Appid de Steam por juego ---
 const WITH_APPID = {
   max_versions: 20,
