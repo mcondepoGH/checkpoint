@@ -2,7 +2,7 @@
 
 ## Sin publicar
 
-## 0.2.0 - 2026-11-30 (con el hub 2.8.0-rc.1)
+## 0.2.0 - 2026-11-30 (con el hub 2.8.0)
 
 ### Cambios
 
