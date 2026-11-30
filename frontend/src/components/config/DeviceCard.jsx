@@ -4,8 +4,9 @@ import { LOCAL_DOCKER_MSG, LOCAL_HELP, LOCAL_LABEL, NAME_HINT, NAME_MAX, OS_OPTI
 import IdNote from './IdNote.jsx';
 import DeviceKey from './DeviceKey.jsx';
 import { lockReason } from '#src/lib/devicekey.js';
+import { DEVICE_BADGE_KEY, deviceKind } from '#src/lib/devicekind.js';
 import { fieldErrorText } from '#src/lib/errors.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
+import { errText, rich, useI18n } from '#src/hooks/useI18n.js';
 import { Alert, Badge, Button, Checkbox, Input, Select } from '#src/components/ui/index.js';
 
 // `runtime` ('docker' | 'native') y `platform` vienen de /api/config. «Este equipo» solo se ofrece en modo nativo.
@@ -35,6 +36,7 @@ export default function DeviceCard({
   const set = (k) => (e) => onChange({ [k]: e.target.value });
   const descId = useId();
   const title = dev.name || t('device.new');
+  const kind = deviceKind(dev);
   if (dev.http) {
     // Dispositivo http (alta por solicitud de vinculación): sin SSH ni «Probar conexión»; solo el nombre se edita.
     const osLabel = OS_OPTIONS.find(([v]) => v === dev.os)?.[1] ?? dev.os;
@@ -42,9 +44,10 @@ export default function DeviceCard({
       <fieldset className="card cfg-card">
         <legend className="cfg-title">{title}</legend>
         <div>
-          <Badge>{t('device.http.badge')}</Badge>
+          <Badge>{t(DEVICE_BADGE_KEY[kind])}</Badge>
         </div>
-        <p className="muted device-http-help">{t('device.http.help')}</p>
+        <p className="muted device-http-help">{t(kind === 'client' ? 'device.client.help' : 'device.http.help')}</p>
+        {kind === 'unknown' && <p className="muted device-http-help">{rich(t('device.http.relink'))}</p>}
         <Field label={t('game.name')} hint={t(NAME_HINT, { max: NAME_MAX })} error={localError || errors.name || errors['']}>
           {(p) => <Input {...p} value={dev.name} onChange={set('name')} maxLength={NAME_MAX} placeholder={t('device.namePh')} />}
         </Field>
@@ -65,6 +68,9 @@ export default function DeviceCard({
   return (
     <fieldset className="card cfg-card">
       <legend className="cfg-title">{title}</legend>
+      <div>
+        <Badge>{t(DEVICE_BADGE_KEY[kind])}</Badge>
+      </div>
       <Field label={t('game.name')} hint={t(NAME_HINT, { max: NAME_MAX })} error={localError || errors.name || errors['']}>
         {(p) => <Input {...p} value={dev.name} onChange={set('name')} maxLength={NAME_MAX} placeholder={t('device.namePh')} />}
       </Field>

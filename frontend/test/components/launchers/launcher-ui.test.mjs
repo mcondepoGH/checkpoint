@@ -198,7 +198,7 @@ test('Una fila por juego guardado: nombre, sus dispositivos y su propio comando;
   assert.ok(!has(h, 'for=') || !has(h, '>Juego</label>'), 'sin selector de juego');
   const [first, second] = h.split('class="launcher-row"').slice(1);
   assert.ok(has(first, '/api/hook/juego-1a2b3c4d/opened?device=mi-pc') && !has(first, 'otro-9f8e7d6c'));
-  assert.ok(has(first, '>Deck</option>') && has(first, '>Mi PC</option>'), 'dos dispositivos: selector en la fila');
+  assert.ok(has(first, '>Deck · SSH</option>') && has(first, '>Mi PC · SSH</option>'), 'dos dispositivos: selector en la fila');
   assert.ok(has(second, '/api/hook/otro-9f8e7d6c/opened?device=mi-pc') && !has(second, '<select'), 'un dispositivo: sin selector');
   assert.equal(h.split(KEY).length - 1, 2, 'la key aparece una vez por comando');
 });
@@ -676,20 +676,62 @@ test('Filtro por origen: sin entradas de ese origen, mensaje (es/en) y sin lista
   }
 });
 
-test('Lanzador: los dispositivos http no salen en el selector ni dan comandos (opened daría 400 device_push_only)', { skip }, () => {
-  const mixed = [
-    { id: 'mi-pc', name: 'Mi PC' },
-    { id: 'deck', name: 'Deck', http: true },
-    { id: 'laptop', name: 'Portátil' },
-  ];
-  const h = block(WITH, { game: { devices: mixed } });
-  assert.ok(!has(h, 'device=deck') && !has(h, '>Deck<'), 'sin el http');
-  assert.ok(has(h, 'device=mi-pc') && has(h, '>Portátil<') && has(h, 'Dispositivo del lanzador'), 'quedan dos: selector');
-  const one = block(WITH, { game: { devices: [mixed[0], mixed[1]] } });
-  assert.ok(has(one, 'device=mi-pc') && !has(one, '<select') && !has(one, 'device=deck'), 'queda uno: sin selector');
+const PC = { id: 'mi-pc', name: 'Mi PC' };
+const CLIENT = { id: 'sobremesa', name: 'Sobremesa', http: true, agent: 'client' };
+const DECK = { id: 'deck', name: 'Deck', http: true, agent: 'deck' };
+const UNKNOWN = { id: 'viejo', name: 'Viejo', http: true };
+// Primera fila (el juego de prueba); la segunda es `OTHER`, un SSH que ensuciaría las comprobaciones de «no aparece».
+const firstRow = (h) => h.split('class="launcher-row"')[1];
+const one = (d, o = {}, init = WITH, lang = 'es') => firstRow(block(init, { game: { devices: [d] }, ...o }, lang));
+
+test('Lanzador: dispositivo cliente -> checkpoint-client run, sin Authorization ni URL, con insignia y dónde pegarlo', { skip }, () => {
+  const h = one(CLIENT);
+  assert.ok(has(h, 'checkpoint-client run') && has(h, '%command%'), h);
+  assert.ok(!has(h, 'Authorization') && !has(h, 'Bearer') && !has(h, 'curl') && !has(h, 'device=sobremesa'));
+  assert.ok(has(h, '>Cliente<') && has(h, 'el cliente sube la partida') && !has(h, 'El cierre lo vigila el hub solo'));
+  assert.ok(!has(h, 'role="tablist" aria-label="Dispositivo del lanzador"'), 'sin interruptor');
 });
 
-test('Lanzador: solo dispositivos http -> el estado vacío de siempre', { skip }, () => {
-  const h = block(WITH, { game: { devices: [{ id: 'deck', name: 'Deck', http: true }] } });
-  assert.ok(has(h, 'Elige los dispositivos') && !has(h.split('class="launcher-row"')[1], 'curl') && !has(h, 'device=deck'));
+test('Lanzador: dispositivo SSH muestra curl, insignia SSH y la nota de la API; local, insignia Local', { skip }, () => {
+  const h = one(PC);
+  assert.ok(has(h, 'Authorization') && has(h, 'device=mi-pc') && has(h, '>SSH<') && has(h, 'El cierre lo vigila el hub solo'));
+  assert.ok(has(one({ ...PC, local: true }), '>Local<'));
+});
+
+test('Lanzador: dispositivo http sin agent -> interruptor (cliente por defecto), relink y cambia la orden', { skip }, () => {
+  const h = one(UNKNOWN);
+  assert.ok(has(h, 'Con checkpoint-client') && has(h, 'Con API key') && has(h, 'checkpoint-client link'), h);
+  assert.ok(has(h, 'checkpoint-client run') && !has(h, 'Authorization') && has(h, '>Plugin<'));
+  const api = one(UNKNOWN, { initialVariant: 'api' });
+  assert.ok(has(api, 'Authorization') && has(api, 'device=viejo') && !has(api, 'checkpoint-client run'), api);
+});
+
+test('Lanzador: solo Deck -> deckOnly; Deck más SSH -> solo el SSH y sin selector', { skip }, () => {
+  const h = one(DECK);
+  assert.ok(has(h, 'no necesita órdenes') && !has(h, 'checkpoint-client run') && !has(h, 'Authorization'));
+  assert.ok(has(one(DECK, {}, WITH, 'en'), 'needs no commands'));
+  const m = firstRow(block(WITH, { game: { devices: [PC, DECK] } }));
+  assert.ok(has(m, 'device=mi-pc') && !has(m, '<select') && !has(m, 'device=deck'));
+});
+
+test('Lanzador: con varios dispositivos el selector lleva el tipo como texto', { skip }, () => {
+  const h = firstRow(block(WITH, { game: { devices: [PC, CLIENT] } }));
+  assert.ok(has(h, 'Dispositivo del lanzador') && has(h, 'Mi PC · SSH') && has(h, 'Sobremesa · Cliente'), h);
+});
+
+test('Lanzador: sin API key el cliente tiene órdenes y el SSH muestra noKey', { skip }, () => {
+  const NOKEY = { loaded: true, key: null };
+  const c = one(CLIENT, {}, NOKEY);
+  assert.ok(has(c, 'checkpoint-client run') && !has(c, 'Genera primero la API key'));
+  const s = one(PC, {}, NOKEY);
+  assert.ok(has(s, 'Genera primero la API key') && !has(s, 'Authorization'));
+  assert.ok(has(block(NOKEY), 'URL del hub'));
+});
+
+test('Lanzador: Windows con cliente muestra script previo y posterior', { skip }, () => {
+  const h = one(CLIENT, { initialTab: 'windows' });
+  assert.ok(
+    has(h, 'Script previo') && has(h, 'Script posterior') && has(h, 'checkpoint-client sync') && has(h, 'script previo y la segunda'),
+  );
+  assert.ok(has(one(CLIENT, { initialTab: 'windows' }, WITH, 'en'), 'Pre-start script'));
 });

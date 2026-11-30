@@ -117,3 +117,14 @@ test('accesibilidad: casilla etiquetada y con descripción asociada', { skip }, 
   assert.ok(h.includes(`id="${m[1]}"`));
   assert.ok(/<label class="check"><input type="checkbox"/.test(h));
 });
+
+test('insignia por tipo: Cliente, Steam Deck: plugin, Plugin (sin agent), SSH y Local', { skip }, () => {
+  const c = render({ dev: dev({ http: true, agent: 'client' }) });
+  assert.ok(has(c, '>Cliente<') && has(c, 'usa checkpoint-client') && !has(c, 'checkpoint-client link'));
+  const d = render({ dev: dev({ http: true, agent: 'deck' }) });
+  assert.ok(has(d, '>Steam Deck: plugin<') && has(d, 'no hace falta SSH') && !has(d, 'checkpoint-client link'));
+  const u = render({ dev: dev({ http: true }) });
+  assert.ok(has(u, '>Plugin<') && has(u, 'no hace falta SSH') && has(u, '<code>checkpoint-client link &lt;URL&gt; --force</code>'), u);
+  assert.ok(has(render({}), '>SSH<'));
+  assert.ok(has(render({ dev: dev({ local: true }) }), '>Local<'));
+});

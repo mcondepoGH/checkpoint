@@ -343,7 +343,7 @@
     "copyWhatCmd": "comando de {launcher} ({cmd}) de {game}",
     "copyWhatScript": "script de {launcher} de {game}",
     "scriptKeyNote": "El script contiene tu clave de API; por eso el chmod 700.",
-    "hint": "Un bloque por juego guardado, con los comandos para que el lanzador avise al hub antes de abrir el juego. Elige tu lanzador y copia el de cada juego. El cierre lo vigila el hub solo: no hace falta hook de cierre.",
+    "hint": "Un bloque por juego guardado. En equipos con cliente, la orden baja la partida antes de jugar y la sube al cerrar. En el resto, avisa al hub antes de abrir el juego y el hub vigila el cierre.",
     "saveFirst": "Guarda el juego para obtener sus comandos.",
     "noDevices": "Elige los dispositivos del juego para obtener sus comandos.",
     "noKey": "Genera primero la API key en tu perfil.",
@@ -361,7 +361,16 @@
       "windows": "Pégalo en Playnite → Editar juego → Scripts → script previo (PowerShell 5.1)."
     },
     "closeNote": "El cierre lo vigila el hub solo.",
-    "cmd": { "main": "Comando", "powershell": "PowerShell", "curl": "Alternativa con curl.exe" },
+    "deckOnly": "La Steam Deck con plugin no necesita órdenes: el plugin sincroniza solo.",
+    "variant": { "client": "Con checkpoint-client", "api": "Con API key" },
+    "whereClient": {
+      "steam": "Pégalo en Propiedades del juego → Opciones de lanzamiento (una sola línea).",
+      "lutris": "Pégalo en Configurar → Opciones del sistema → Command prefix.",
+      "heroic": "Pégalo en los ajustes del juego → Avanzado → Wrapper command.",
+      "windows": "En Playnite → Editar juego → Scripts, pega la primera orden en el script previo y la segunda en el posterior."
+    },
+    "closeNoteClient": "Al cerrar el juego, el cliente sube la partida.",
+    "cmd": { "main": "Comando", "powershell": "PowerShell", "curl": "Alternativa con curl.exe", "pre": "Script previo", "post": "Script posterior" },
     "cmdAria": "Comando de {launcher} para {game}",
     "lastTitle": "Último aviso",
     "lastNone": "{device}: sin avisos todavía",
@@ -383,7 +392,12 @@
     "checkFolder": "Comprobar carpeta",
     "test": "Probar conexión",
     "deleteAria": "Eliminar dispositivo {title}",
+    "agent": { "client": "Cliente", "deck": "Steam Deck: plugin" },
+    "ssh": { "badge": "SSH" },
+    "local": { "badge": "Local" },
+    "client": { "help": "Este equipo usa checkpoint-client: se conecta él solo al hub, sin SSH." },
     "http": {
+      "relink": "Si usa el cliente, vuelve a vincularlo con <code>checkpoint-client link <URL> --force</code> para ver sus órdenes.",
       "badge": "Plugin",
       "help": "Este dispositivo se conecta él solo al hub; no hace falta SSH."
     }

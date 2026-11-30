@@ -4,11 +4,12 @@ import { getApiKey } from '#src/lib/api/profile.js';
 import { hookStatus } from '#src/lib/api/sync.js';
 import { isInsecure } from '#src/lib/apikey.js';
 import { RESULT_TEXT, resultText } from '#src/lib/format.js';
-import { LAUNCHERS, ago, commandsFor, loadHubUrl, normalizeHubUrl, safeUrl, saveHubUrl } from './launchers.js';
+import { LAUNCHERS, ago, clientCommandsFor, commandsFor, loadHubUrl, normalizeHubUrl, safeUrl, saveHubUrl } from './launchers.js';
 import { errText, rich, useI18n } from '#src/hooks/useI18n.js';
 import Field from '#src/components/ui/Field.jsx';
 import Icon from '#src/components/ui/Icon.jsx';
 import { Alert, Badge, CopyBox, Input, Select, Tabs } from '#src/components/ui/index.js';
+import { DEVICE_BADGE_KEY, deviceKind } from '#src/lib/devicekind.js';
 
 const POLL_MS = 15000;
 const storage = () => {
@@ -22,13 +23,22 @@ const defaultUrl = () => (typeof window !== 'undefined' ? window.location.origin
 
 // Subpestaña «Lanzadores»: una fila por juego guardado con los comandos de la plataforma elegida (pestañas Steam/Lutris/Heroic/Windows,
 // comunes a todas las filas) listos para copiar con la API key del usuario, más el último aviso por dispositivo de ese juego.
-// `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http? }] }] (`id` vacío = sin guardar: su fila no da comandos).
+// `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http?, agent?, local? }] }] (`id` vacío = sin guardar: su fila no da comandos).
 // `active`: panel abierto (solo entonces pide la key y consulta el estado de cada juego, cada 15 s).
 // `defaultHub`: URL por defecto (si no, el origen de la página). `initial` ({ key, loaded, status: { [idJuego]: estado }, error }) y `api`
-// permiten pintar cada estado en pruebas sin red; `now` fija la hora; `initialTab` abre otra pestaña de plataforma (pruebas).
-export default function LauncherBlock({ games, active, initial = null, api = realApi, now, defaultHub, initialTab = LAUNCHERS[0] }) {
+// permiten pintar cada estado en pruebas sin red; `now` fija la hora; `initialTab` abre otra pestaña de plataforma e `initialVariant` la variante
+// de los dispositivos http sin tipo conocido (pruebas).
+export default function LauncherBlock({
+  games,
+  active,
+  initial = null,
+  api = realApi,
+  now,
+  defaultHub,
+  initialTab = LAUNCHERS[0],
+  initialVariant = 'client',
+}) {
   const { t } = useI18n();
-  const uid = useId();
   const [keyState, setKeyState] = useState(
     initial
       ? { loaded: !!initial.loaded, key: initial.key ?? null, error: initial.error ?? null }
@@ -55,7 +65,6 @@ export default function LauncherBlock({ games, active, initial = null, api = rea
   };
   const url = normalizeHubUrl(hubUrl);
   const insecure = url ? isInsecure(safeUrl(url)) : false;
-  const hintId = `${uid}-hint`;
 
   let body;
   if (!games.length) body = <Alert variant="info">{t('launcher.noGames')}</Alert>;
@@ -71,7 +80,6 @@ export default function LauncherBlock({ games, active, initial = null, api = rea
         {t('common.loading')}
       </small>
     );
-  else if (!keyState.key) body = <Alert variant="info">{t('launcher.noKey')}</Alert>;
   else {
     body = (
       <>
@@ -90,9 +98,6 @@ export default function LauncherBlock({ games, active, initial = null, api = rea
           onChange={setTab}
           tabs={LAUNCHERS.map((id) => ({ id, label: t(`launcher.tab.${id}`) }))}
         >
-          <small className="muted launcher-note" id={hintId}>
-            {t(`launcher.where.${tab}`)} {t('launcher.closeNote')}
-          </small>
           <ul className="launcher-rows">
             {games.map((g) => (
               <GameRow
@@ -101,11 +106,11 @@ export default function LauncherBlock({ games, active, initial = null, api = rea
                 tab={tab}
                 url={url}
                 apiKey={keyState.key}
-                hintId={hintId}
                 active={active}
                 initial={initial}
                 api={api}
                 now={now}
+                initialVariant={initialVariant}
               />
             ))}
           </ul>
@@ -122,11 +127,13 @@ export default function LauncherBlock({ games, active, initial = null, api = rea
 }
 
 // Una fila: nombre del juego, dispositivo (si tiene más de uno), comandos de la plataforma elegida y último aviso por dispositivo.
-function GameRow({ game, tab, url, apiKey, hintId, active, initial, api, now }) {
+function GameRow({ game, tab, url, apiKey, active, initial, api, now, initialVariant }) {
   const { t, locale } = useI18n();
   const uid = useId();
-  // Los dispositivos `http` no usan `opened` (400 `err.hook.device_push_only`): fuera hasta que exista su UI propia.
-  const devices = (game.devices || []).filter((d) => !d.http);
+  // La Deck con plugin sincroniza sola (el hub responde 400 `err.hook.device_push_only` a `opened`): sin órdenes.
+  const allDevices = game.devices || [];
+  const devices = allDevices.filter((d) => d.agent !== 'deck');
+  const [apiVariant, setApiVariant] = useState(initialVariant); // solo para dispositivos http sin `agent` conocido
   const gameId = game.id || '';
   const [device, setDevice] = useState(devices[0]?.id || '');
   const [status, setStatus] = useState(initial?.status?.[gameId] ?? null);
@@ -182,24 +189,28 @@ function GameRow({ game, tab, url, apiKey, hintId, active, initial, api, now }) 
 
   let cmdsView = null;
   if (!gameId) cmdsView = <Alert variant="info">{t('launcher.saveFirst')}</Alert>;
-  else if (!devices.length) cmdsView = <Alert variant="info">{t('launcher.noDevices')}</Alert>;
+  else if (!allDevices.length) cmdsView = <Alert variant="info">{t('launcher.noDevices')}</Alert>;
+  else if (!devices.length) cmdsView = <Alert variant="info">{t('launcher.deckOnly')}</Alert>;
   else {
-    const cmds = url ? commandsFor(tab, { url, key: apiKey, game: gameId, device }) : null;
+    const current = devices.find((d) => d.id === device) || devices[0];
+    const kind = deviceKind(current);
+    // Cliente: órdenes de checkpoint-client; SSH o local: llamada a la API; http sin `agent` (desconocido): lo elige el interruptor.
+    const variant = kind === 'client' ? 'client' : kind === 'unknown' ? apiVariant : 'api';
+    const cmds =
+      variant === 'client'
+        ? clientCommandsFor(tab, { game: gameId })
+        : url && apiKey
+          ? commandsFor(tab, { url, key: apiKey, game: gameId, device })
+          : null;
     const platform = t(`launcher.tab.${tab}`);
-    cmdsView = (
+    const whereId = `${uid}-where`;
+    const where =
+      variant === 'client'
+        ? `${t(`launcher.whereClient.${tab}`)} ${t('launcher.closeNoteClient')}`
+        : `${t(`launcher.where.${tab}`)} ${t('launcher.closeNote')}`;
+    const commands = (
       <>
-        {devices.length > 1 && (
-          <Field label={t('launcher.device')}>
-            {(p) => (
-              <Select
-                {...p}
-                value={device}
-                onChange={(e) => setDevice(e.target.value)}
-                options={devices.map((d) => ({ value: d.id, label: d.name }))}
-              />
-            )}
-          </Field>
-        )}
+        {variant === 'api' && !apiKey && <Alert variant="info">{t('launcher.noKey')}</Alert>}
         {cmds &&
           cmds.map((c) => (
             <div key={`${tab}-${c.id}`} className="launcher-cmd">
@@ -207,7 +218,7 @@ function GameRow({ game, tab, url, apiKey, hintId, active, initial, api, now }) 
               <CopyBox
                 value={c.text}
                 label={t('launcher.cmdAria', { launcher: platform, game: name })}
-                describedBy={hintId}
+                describedBy={whereId}
                 what={t(c.script ? 'launcher.copyWhatScript' : cmds.length > 1 ? 'launcher.copyWhatCmd' : 'launcher.copyWhat', {
                   launcher: platform,
                   cmd: t(`launcher.cmd.${c.id}`),
@@ -216,7 +227,45 @@ function GameRow({ game, tab, url, apiKey, hintId, active, initial, api, now }) 
               />
             </div>
           ))}
-        {cmds?.some((c) => c.script) && <small className="muted">{t('launcher.scriptKeyNote')}</small>}
+        {variant === 'api' && cmds?.some((c) => c.script) && <small className="muted">{t('launcher.scriptKeyNote')}</small>}
+        {cmds && (
+          <small className="muted launcher-note" id={whereId}>
+            {where}
+          </small>
+        )}
+      </>
+    );
+    cmdsView = (
+      <>
+        {devices.length > 1 && (
+          <Field label={t('launcher.device')}>
+            {(p) => (
+              <Select
+                {...p}
+                value={current.id}
+                onChange={(e) => setDevice(e.target.value)}
+                options={devices.map((d) => ({ value: d.id, label: `${d.name} · ${t(DEVICE_BADGE_KEY[deviceKind(d)])}` }))}
+              />
+            )}
+          </Field>
+        )}
+        <div>
+          <Badge>{t(DEVICE_BADGE_KEY[kind])}</Badge>
+        </div>
+        {kind === 'unknown' && (
+          <>
+            <Tabs
+              label={t('launcher.device')}
+              value={apiVariant}
+              onChange={setApiVariant}
+              tabs={['client', 'api'].map((id) => ({ id, label: t(`launcher.variant.${id}`) }))}
+            >
+              {commands}
+            </Tabs>
+            <small className="muted">{rich(t('device.http.relink'))}</small>
+          </>
+        )}
+        {kind !== 'unknown' && commands}
         {!game.process?.trim() && (
           <Alert variant="warn" compact>
             <Icon name="alert" />

@@ -61,7 +61,10 @@ export default function Settings({
         process: g.process,
         enabled: g.enabled !== false,
         devices: [g.a, g.b]
-          .map((k) => ({ id: deviceId(draft, k), name: nameOf(draft, k), http: draft.devices.find((d) => d.key === k)?.http === true }))
+          .map((k) => {
+            const dv = draft.devices.find((d) => d.key === k);
+            return { id: deviceId(draft, k), name: nameOf(draft, k), http: dv?.http === true, agent: dv?.agent, local: dv?.local === true };
+          })
           .filter((d) => d.id && d.name),
       })),
     [draft],

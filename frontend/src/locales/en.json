@@ -343,7 +343,7 @@
     "copyWhatCmd": "{launcher} command ({cmd}) for {game}",
     "copyWhatScript": "{launcher} script for {game}",
     "scriptKeyNote": "The script contains your API key; that is why chmod 700.",
-    "hint": "One block per saved game, with the commands for the launcher to notify the hub before the game starts. Pick your launcher and copy the one for each game. The hub watches for the close on its own: no close hook needed.",
+    "hint": "One block per saved game. On computers with the client, the command downloads the save before playing and uploads it on close. On the rest, it notifies the hub before the game starts and the hub watches for the close.",
     "saveFirst": "Save the game to get its commands.",
     "noDevices": "Choose the game's devices to get its commands.",
     "noKey": "Generate the API key in your profile first.",
@@ -361,7 +361,16 @@
       "windows": "Paste it in Playnite → Edit game → Scripts → pre-start script (PowerShell 5.1)."
     },
     "closeNote": "The hub watches for the close on its own.",
-    "cmd": { "main": "Command", "powershell": "PowerShell", "curl": "Alternative with curl.exe" },
+    "deckOnly": "The Steam Deck with the plugin needs no commands: the plugin syncs on its own.",
+    "variant": { "client": "With checkpoint-client", "api": "With API key" },
+    "whereClient": {
+      "steam": "Paste it in the game's Properties → Launch Options (a single line).",
+      "lutris": "Paste it in Configure → System options → Command prefix.",
+      "heroic": "Paste it in the game's settings → Advanced → Wrapper command.",
+      "windows": "In Playnite → Edit game → Scripts, paste the first command in the pre-start script and the second in the post-exit script."
+    },
+    "closeNoteClient": "When the game closes, the client uploads the save.",
+    "cmd": { "main": "Command", "powershell": "PowerShell", "curl": "Alternative with curl.exe", "pre": "Pre-start script", "post": "Post-exit script" },
     "cmdAria": "{launcher} command for {game}",
     "lastTitle": "Last notice",
     "lastNone": "{device}: no notices yet",
@@ -383,7 +392,12 @@
     "checkFolder": "Check folder",
     "test": "Test connection",
     "deleteAria": "Delete device {title}",
+    "agent": { "client": "Client", "deck": "Steam Deck: plugin" },
+    "ssh": { "badge": "SSH" },
+    "local": { "badge": "Local" },
+    "client": { "help": "This computer uses checkpoint-client: it connects to the hub by itself, without SSH." },
     "http": {
+      "relink": "If it uses the client, link it again with <code>checkpoint-client link <URL> --force</code> to see its commands.",
       "badge": "Plugin",
       "help": "This device connects to the hub by itself; SSH is not needed."
     }
