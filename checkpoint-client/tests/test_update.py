@@ -255,7 +255,8 @@ def test_fetch_timeout(fakegithub):
 def test_fetch_connection_refused():
     with pytest.raises(update.UpdateError) as e:
         update.fetch_latest("http://127.0.0.1:1/releases/latest", 1)
-    assert e.value.reason == "network"
+    # Windows reintenta la conexión a un puerto cerrado (~2 s): con 1 s de plazo vence antes de recibir el rechazo
+    assert e.value.reason in (("network", "timeout") if sys.platform == "win32" else ("network",))
 
 
 def test_check_end_to_end_against_the_fake_api(fakegithub, settings_dir):

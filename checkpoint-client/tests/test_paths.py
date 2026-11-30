@@ -1,6 +1,7 @@
 """Validación de rutas Linux: la ruta y el manifiesto que da el hub son DATOS NO CONFIABLES."""
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,10 @@ from checkpoint_client import paths
 
 @pytest.fixture
 def h(home):
+    """Directorio personal falso. Los tests que lo usan son del validador POSIX (`/home/...`, enlaces, `/etc`): en
+    Windows no tienen sentido (sus rutas son `C:\\...`, que se prueban más abajo) y se saltan."""
+    if sys.platform == "win32":
+        pytest.skip("validador POSIX: en Windows se prueba el de Windows")
     return home
 
 
@@ -255,6 +260,7 @@ def test_selector_windows_accepts_real_path_with_device_prefix(win_fs, monkeypat
     assert str(_win("D:\\Juegos\\X")).replace("\\", "/") == "D:/Juegos/X"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="rutas POSIX reales: en Windows no existen")
 def test_selector_posix_unchanged(tmp_path):
     ok = tmp_path / "home" / "Games" / "x"
     ok.mkdir(parents=True)

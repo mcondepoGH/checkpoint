@@ -200,6 +200,13 @@ def test_default_runner_uses_no_shell_and_utf8(monkeypatch):
 
 
 # ---------------------------------------------------------------- CLI
+@pytest.fixture(autouse=True)
+def _linux_branch(monkeypatch):
+    """Estos tests cubren la rama Linux de `install`/`uninstall`: en Windows `cli` iría por la rama de la tarea
+    programada. (Los tests de otros SO fijan su propia plataforma después.)"""
+    monkeypatch.setattr(sys, "platform", "linux")
+
+
 @pytest.fixture
 def systemctl(monkeypatch):
     run = Systemctl()
