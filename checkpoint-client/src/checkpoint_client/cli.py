@@ -6,6 +6,7 @@ texto visible sale de `texts`. Nunca se imprime ni se registra la clave (`redact
 
 import argparse
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -20,7 +21,7 @@ from checkpoint_core.urls import HubUrlError, normalize_hub_url
 from . import PROTOCOL, __version__, hub, locks, keystore, settings, texts, update, watcher, windows_task
 from .hubclient import HubApiError
 from .hub import HubNetworkError
-from .install import pipx, systemd
+from .install import pipx, systemd, windows_setup
 from .sync import SyncEngine, hub_result
 
 OK, ERROR, USAGE, CONFLICT = 0, 1, 2, 3
@@ -609,12 +610,50 @@ def _update_failure(reason: str) -> "_Exit":
 
 
 def cmd_update(a: argparse.Namespace) -> int:
-    """Actualiza el cliente a mano: una función por plataforma (Windows: la subtarea siguiente)."""
+    """Actualiza el cliente a mano: una función por plataforma (Linux: pipx; Windows: el Setup de la Release)."""
     if sys.platform == "win32":
-        raise _fail(texts.UPDATE_WINDOWS_UNAVAILABLE)
+        return _update_windows(a)
     if not sys.platform.startswith("linux"):
         raise _fail(texts.UPDATE_UNSUPPORTED_OS)
     return _update_linux(a)
+
+
+def _update_windows(a: argparse.Namespace) -> int:
+    """Como en Linux (consulta fresca, confirmación, descarga con SHA-256), pero lo que se instala es el Setup de la
+    misma Release, lanzado DESACOPLADO con `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /MODE=client`; `update` sale con 0
+    y el instalador mata este proceso, copia los ficheros y relanza la tarea (no se hace aquí). Solo vale para el
+    cliente congelado (el instalado con el Setup). El Setup queda en una carpeta temporal que no se borra al salir.
+    No toca la configuración ni la vinculación."""
+    r = update.find_latest(__version__)
+    if r["state"] == "error":
+        raise _fail(
+            texts.UPDATE_FAILED.format(reason=texts.UPDATE_REASONS.get(r["reason"], texts.UPDATE_REASONS["http"]))
+        )
+    if r["state"] != "available":
+        _out(texts.UPDATE_UP_TO_DATE.format(v=r["current"]))
+        return OK
+    _out(texts.UPDATE_AVAILABLE.format(v=r["latest"], c=r["current"]))
+    if not getattr(sys, "frozen", False):
+        raise _fail(texts.UPDATE_NOT_FROZEN)
+    if not r["setup_url"]:
+        raise _fail(texts.UPDATE_NO_SETUP)
+    if not r["setup_sha_url"]:
+        raise _fail(texts.UPDATE_NO_SHA256)
+    if not a.yes and not _confirm():
+        _out(texts.UPDATE_CANCELLED)
+        return OK
+    tmp = tempfile.mkdtemp(prefix="checkpoint-client-update-")  # NO se borra al salir: el instalador arranca desde aquí
+    try:
+        setup = update.download_verified(r["setup_url"], r["setup_sha_url"], tmp, kind="setup")
+        windows_setup.launch(setup)
+    except update.UpdateError as e:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise _update_failure(e.reason) from None
+    except windows_setup.SetupError as e:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise _fail(texts.UPDATE_SETUP_LAUNCH_FAILED.format(reason=e.reason)) from None
+    _out(texts.UPDATE_SETUP_LAUNCHED)
+    return OK
 
 
 def _update_linux(a: argparse.Namespace) -> int:

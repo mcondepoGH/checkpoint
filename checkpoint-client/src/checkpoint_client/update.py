@@ -40,10 +40,13 @@ CACHE_TTL = 6 * 3600  # s de validez de una consulta correcta (como el hub)
 TIMEOUT = 5.0  # s por consulta
 MAX_BODY = 1_000_000  # bytes máximos de respuesta
 MAX_WHEEL = 50_000_000  # bytes máximos del wheel descargado
+MAX_SETUP = 400_000_000  # bytes máximos del Setup de Windows descargado (el real pesa unas decenas de MB)
 MAX_SHA = 4096  # bytes máximos del .sha256
 CHUNK = 64 * 1024
 _HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 _WHEEL = re.compile(r"^checkpoint_client-(\d+\.\d+\.\d+)-[^/\\\s]+\.whl$")
+# Setup del hub en la misma Release (`Checkpoint-Setup-<versión del HUB>.exe`, como `pick_installer` del backend).
+_SETUP = re.compile(r"^Checkpoint-Setup-(\d+\.\d+\.\d+)\.exe$")
 
 
 def releases_url() -> str:
@@ -146,6 +149,33 @@ def pick_assets(release: Any) -> Optional[Tuple[str, str, Optional[str]]]:
     return version, url, sha_url
 
 
+def _https_asset(release: Dict[str, Any], name: str) -> Optional[str]:
+    for a in release.get("assets") or []:
+        u = a.get("browser_download_url") if isinstance(a, dict) else None
+        if isinstance(a, dict) and a.get("name") == name and isinstance(u, str) and u.startswith("https://"):
+            return u
+    return None
+
+
+def pick_setup(release: Any) -> Optional[Tuple[str, str, Optional[str]]]:
+    """(versión del hub, url https del Setup, url https de su `.sha256` o None) del `Checkpoint-Setup-X.Y.Z.exe` más
+    alto de una Release estable; nombre estricto. La versión es la del HUB, no la del cliente."""
+    if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
+        return None
+    assets = release.get("assets")
+    best: Optional[Tuple[str, str]] = None
+    for a in assets if isinstance(assets, list) else []:
+        m = _SETUP.match(a.get("name")) if isinstance(a, dict) and isinstance(a.get("name"), str) else None
+        url = a.get("browser_download_url") if m else None
+        if not (m and parse_semver(m.group(1)) and isinstance(url, str) and url.startswith("https://")):
+            continue
+        if best is None or is_newer(m.group(1), best[0]):
+            best = (m.group(1), url)
+    if best is None:
+        return None
+    return best[0], best[1], _https_asset(release, f"Checkpoint-Setup-{best[0]}.exe.sha256")
+
+
 # ---------------------------------------------------------------- caché
 def _read_cache(cfg: str, source: str, now: float) -> Optional[Dict[str, Any]]:
     c = settings.load_settings(cfg, CACHE_FILE)
@@ -204,22 +234,29 @@ def find_latest(
     url: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Como `check` pero SIEMPRE con consulta fresca (sin leer ni escribir la caché) y con `sha_url`:
-    `{state, current, latest, wheel_url, sha_url, reason}`."""
+    `{state, current, latest, wheel_url, sha_url, setup_url, setup_sha_url, reason}` (los `setup_*` son el Setup de
+    Windows de la misma Release, o None)."""
     out: Dict[str, Any] = {
         "state": "up_to_date",
         "current": current,
         "latest": None,
         "wheel_url": None,
         "sha_url": None,
+        "setup_url": None,
+        "setup_sha_url": None,
         "reason": None,
     }
     try:
-        found = pick_assets((fetch or fetch_latest)(url or releases_url(), TIMEOUT))
+        release = (fetch or fetch_latest)(url or releases_url(), TIMEOUT)
+        found = pick_assets(release)
+        setup = pick_setup(release)
     except UpdateError as e:
         out.update(state="error", reason=e.reason)
         return out
     if found:
         out.update(latest=found[0], wheel_url=found[1], sha_url=found[2])
+        if setup:
+            out.update(setup_url=setup[1], setup_sha_url=setup[2])
         if is_newer(found[0], current):
             out["state"] = "available"
     return out
@@ -259,16 +296,20 @@ def _guard(fn: Callable[[], Any]) -> Any:
         raise UpdateError("network") from None
 
 
-def download_verified(wheel_url: str, sha_url: Optional[str], dest_dir: str, *, opener: Any = None) -> str:
-    """Baja el wheel a `dest_dir` y devuelve su ruta SOLO si su SHA-256 coincide con el del `.sha256`. Lanza
+def download_verified(
+    wheel_url: str, sha_url: Optional[str], dest_dir: str, *, opener: Any = None, kind: str = "wheel"
+) -> str:
+    """Baja el wheel (o, con `kind="setup"`, el Setup de Windows) a `dest_dir` y devuelve su ruta SOLO si su SHA-256 coincide con el del `.sha256`. Lanza
     UpdateError (`no_sha256`, `not_https`, `sha_mismatch`, `too_large`, `invalid` o de red); nunca deja el fichero."""
     if not sha_url:
         raise UpdateError("no_sha256")
     if not (wheel_url.lower().startswith("https://") and sha_url.lower().startswith("https://")):
         raise UpdateError("not_https")
     name = urllib.parse.unquote(urllib.parse.urlsplit(wheel_url).path.rsplit("/", 1)[-1])
-    if parse_wheel_version(name) is None:
+    ok = _SETUP.match(name) if kind == "setup" else parse_wheel_version(name)
+    if not ok:
         raise UpdateError("invalid")
+    limit = MAX_SETUP if kind == "setup" else MAX_WHEEL
     op = opener or _DOWNLOADER
 
     def read_sha() -> str:
@@ -288,7 +329,7 @@ def download_verified(wheel_url: str, sha_url: Optional[str], dest_dir: str, *, 
                 if not chunk:
                     break
                 total += len(chunk)
-                if total > MAX_WHEEL:
+                if total > limit:
                     raise UpdateError("too_large")
                 h.update(chunk)
                 out.write(chunk)

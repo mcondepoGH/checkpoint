@@ -152,3 +152,18 @@ def test_install_wheel_timeout_and_missing_binary():
         pipx.install_wheel("/x.whl", which=WHICH, runner=slow)
     with pytest.raises(pipx.PipxError):
         pipx.install_wheel("/x.whl", which=NO_PIPX, runner=fake_runner())
+
+
+def test_run_command_gives_pipx_a_wide_terminal_so_errors_are_not_split(monkeypatch):
+    seen = {}
+
+    def fake_run(argv, **kw):
+        seen.update(kw)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setenv("COLUMNS", "80")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    pipx.run_command(["pipx", "list"])
+    assert seen["env"]["COLUMNS"] == "10000"
+    assert seen["env"]["PATH"] == __import__("os").environ["PATH"]  # copia del entorno, no lo sustituye
+    assert __import__("os").environ["COLUMNS"] == "80"  # no toca el entorno del proceso

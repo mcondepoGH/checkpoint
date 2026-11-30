@@ -1084,13 +1084,6 @@ def test_update_restart_failure_is_reported_after_installing(upd, run):
     assert texts.UPDATE_DONE.format(v="1.2.0") in out
 
 
-def test_update_on_windows_is_not_available_yet(upd, run, monkeypatch):
-    monkeypatch.setattr(sys, "platform", "win32")
-    code, out, err = run("update", "--yes")
-    assert code == 1 and err.strip() == texts.UPDATE_WINDOWS_UNAVAILABLE
-    assert upd.net.urls == [] and upd.pipx_calls == []
-
-
 def test_update_on_other_os_is_unsupported(upd, run, monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     code, out, err = run("update", "--yes")

@@ -14,6 +14,7 @@ from typing import Callable, List, Mapping, Optional
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 ENV_TIMEOUT_S = 15
 INSTALL_TIMEOUT_S = 300
+WIDE_TERMINAL = "10000"
 
 
 class PipxError(Exception):
@@ -23,7 +24,9 @@ class PipxError(Exception):
 
 
 def run_command(argv: List[str], timeout: float = INSTALL_TIMEOUT_S) -> "subprocess.CompletedProcess[str]":
-    return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", timeout=timeout, check=False)
+    # pipx parte sus mensajes de error según el ancho del terminal; con un ancho enorme cada error va en una línea.
+    env = {**os.environ, "COLUMNS": WIDE_TERMINAL}
+    return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", timeout=timeout, check=False, env=env)
 
 
 def _real(path: str) -> str:

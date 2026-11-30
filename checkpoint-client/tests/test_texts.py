@@ -1,6 +1,7 @@
 """Los textos aprobados de la tarjeta, tal cual (y nada de literales sueltos en `cli.py`)."""
 
 import string
+from pathlib import Path
 
 from checkpoint_client import texts
 
@@ -114,3 +115,23 @@ def test_update_texts_approved_by_the_user():
         "too_large": "la descarga es demasiado grande",
         "invalid": "el nombre del fichero descargado no es válido",
     }
+
+
+def test_update_windows_texts_approved_by_the_user():
+    assert texts.UPDATE_NOT_FROZEN == (
+        "Este cliente no está instalado con el instalador de Windows, así que no se puede actualizar desde aquí. "
+        "No se ha cambiado nada."
+    )
+    assert texts.UPDATE_NO_SETUP == "No se encuentra el instalador de Windows en la Release. No se ha cambiado nada."
+    assert texts.UPDATE_SETUP_LAUNCHED == (
+        "Se ha lanzado el instalador de la versión nueva. Termina en segundo plano en unos segundos; "
+        "si el vigilante arranca al iniciar sesión, se reinicia solo."
+    )
+    assert texts.UPDATE_SETUP_LAUNCH_FAILED.format(reason="r") == (
+        "No se pudo lanzar el instalador: r. No se ha cambiado nada."
+    )
+
+
+def test_no_update_text_is_pending_approval():
+    source = Path(texts.__file__).read_text(encoding="utf-8")
+    assert "PENDIENTES DE APROBAR" not in source

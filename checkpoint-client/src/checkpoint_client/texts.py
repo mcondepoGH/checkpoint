@@ -94,8 +94,7 @@ UPDATE_COMMAND = "pipx install --force {url}"
 UPDATE_FAILED = "No se pudo comprobar la versión nueva: {reason}."
 
 # ---------------------------------------------------------------- actualizar el cliente (`update`)
-# Aprobados por el usuario (tabla «hoy -> propuesta» de la tarjeta), salvo los dos de Windows/SO, provisionales
-# hasta la subtarea de Windows.
+# Aprobados por el usuario (tabla «hoy -> propuesta» de la tarjeta). Ninguno pendiente.
 UPDATE_ASK = "¿Actualizar? [s/N] "
 UPDATE_CANCELLED = "No se ha cambiado nada."
 UPDATE_DONE = "Cliente actualizado a la versión {v}."
@@ -116,13 +115,17 @@ UPDATE_RESTART_FAILED = (
     "El cliente se actualizó, pero no se pudo reiniciar el vigilante: {reason}. "
     "Reinícialo con: systemctl --user restart checkpoint-client.service."
 )
-# PROVISIONALES (hasta la subtarea de Windows):
-UPDATE_WINDOWS_UNAVAILABLE = (
-    "Actualizar desde el cliente aún no está disponible en Windows. Ejecuta el instalador nuevo de la Release."
+UPDATE_UNSUPPORTED_OS = "Actualizar desde el cliente solo está disponible en Linux (con pipx) y en Windows."
+UPDATE_NOT_FROZEN = (
+    "Este cliente no está instalado con el instalador de Windows, así que no se puede actualizar desde aquí. "
+    "No se ha cambiado nada."
 )
-UPDATE_UNSUPPORTED_OS = (
-    "Actualizar desde el cliente solo está disponible en Linux (con pipx) y, más adelante, en Windows."
+UPDATE_NO_SETUP = "No se encuentra el instalador de Windows en la Release. No se ha cambiado nada."
+UPDATE_SETUP_LAUNCHED = (
+    "Se ha lanzado el instalador de la versión nueva. Termina en segundo plano en unos segundos; "
+    "si el vigilante arranca al iniciar sesión, se reinicia solo."
 )
+UPDATE_SETUP_LAUNCH_FAILED = "No se pudo lanzar el instalador: {reason}. No se ha cambiado nada."
 
 # ---------------------------------------------------------------- errores
 ERR_CONNECTION = "No se pudo conectar con el hub. Revisa la dirección y la red. Hub: {url}."
