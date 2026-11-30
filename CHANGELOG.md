@@ -2,61 +2,33 @@
 
 ## Sin publicar
 
-## 2.6.0-rc.5 (2026-11-30)
+## 2.6.0 (2026-11-30)
+
+Consolida las cinco versiones preliminares 2.6.0-rc.1 a rc.5.
 
 ### Novedades
 
-- Instalador de Windows (modo «Solo cliente»): antes de avanzar comprueba que la URL del hub es de verdad un hub de Checkpoint (`GET /api/session`, 5 s como máximo). Si no responde como tal, avisa y deja corregirla o continuar de todos modos (hub apagado, https con certificado propio…).
-
-### Correcciones
-
-- Cliente de Windows (modo «Solo cliente» del instalador): `checkpoint-client` no se reconocía en PowerShell ni en cmd porque la carpeta de instalación no estaba en el PATH. Ahora el instalador la añade al PATH del usuario (sin Administrador ni tocar el del sistema) y el desinstalador la quita; hay que abrir una consola nueva para que surta efecto.
-- Instalador de Windows (modo «Solo cliente»): si el equipo no se vincula (casilla desmarcada o `link` fallido), el texto final ya no promete un hub en `127.0.0.1:8088`; indica que el cliente está instalado y cómo vincularlo con `checkpoint-client link <URL del hub>`.
-
-## 2.6.0-rc.4 (2026-11-30)
-
-### Correcciones
-
-- Cliente de Windows (modo «Solo cliente» del instalador): `checkpoint-client.exe` no arrancaba con ningún comando (importación relativa en el punto de entrada congelado con PyInstaller). El instalador de 2.6.0-rc.3 lleva este cliente roto; usa esta versión.
-- Cliente de Windows: el CLI fallaba al cargar porque los locks entre procesos usaban `fcntl`, que no existe en Windows; ahora usan `msvcrt`. Guardar la configuración tampoco funcionaba (`os.fchmod` no existe en Windows con Python anterior a 3.13).
-- Cliente de Windows: la sincronización rechazaba toda carpeta de juego `C:\…` (`path_forbidden`) porque validaba con las reglas de Linux. Ahora usa las de Windows: rechaza UNC y prefijos de dispositivo, `..`, las carpetas del sistema, el perfil del usuario a secas y `AppData`/`AppData\Local`, enlaces y uniones, y vuelve a validar la ruta real (nombres cortos 8.3 incluidos). En Linux no cambia nada.
-- CI: el job `client-windows` vuelve a pasar (sus pruebas ya respetan la plataforma) y el `.exe` congelado pasa su smoke test.
-
-## 2.6.0-rc.3 (2026-11-29)
-
-### Novedades
-
-- Instalador de Windows: modo «Solo cliente». El asistente pregunta «Hub completo» o «Solo cliente»; el segundo instala solo `checkpoint-client.exe`, pide la URL del hub, puede vincular el equipo al terminar y lo arranca al iniciar sesión. La instalación silenciosa (actualización con un clic) sigue siendo el hub completo. La clave del equipo solo se guarda en el Credential Manager de Windows, y el desinstalador desvincula el equipo, borra la Tarea Programada y pregunta si borrar la configuración del cliente. Aún sin probar en un Windows real; la guía está en `checkpoint-client/README.md`.
-
-### Correcciones
-
-- Lutris y Heroic: el `curl` suelto no se ejecutaba como script previo; ahora la interfaz muestra un script ejecutable y la ruta a pegar.
-
-## 2.6.0-rc.2 (2026-11-27)
-
-### Correcciones
-
-- Lutris y Heroic: el `curl` suelto no se ejecutaba como script previo; ahora la interfaz muestra un script ejecutable y la ruta a pegar.
-
-## 2.6.0-rc.1 (2026-11-25)
-
-### Novedades
-
-- `install.sh` del paquete de Linux: instala y arranca Checkpoint como servicio de usuario de systemd, sin root. Código por versión en `~/.local/share/checkpoint-app/<versión>/` (enlace `current`, con venv propio con el Python del sistema, 3.12 o superior; si falta avisa y no instala nada), entorno en `~/.config/checkpoint/checkpoint.env` (0600) y unidad `checkpoint.service` con `CHECKPOINT_RUNTIME=native`. Credenciales: pregunta usuario y contraseña (8 caracteres como mínimo y 72 bytes como máximo; Intro vacío genera una segura y la muestra una vez), `--user` con `--password-file`, `CHECKPOINT_USER` y `CHECKPOINT_PASSWORD`, o `--no-login` (solo 127.0.0.1); la contraseña nunca va en la línea de comandos. Opciones `--host`, `--port`, `--no-start`, `--enable-linger` (si no, solo avisa) y `--dry-run`. `--upgrade` conserva el `.env`, cambia el enlace, reinicia el servicio y vuelve a la versión anterior si no arranca; `--uninstall` quita el código y la unidad sin tocar datos ni credenciales (`--purge` los borra tras pedir escribir BORRAR).
-
-- Paquete de Linux (tarball `checkpoint-<versión>-linux.tar.gz` con su `.sha256`) construido en CI y comprobado con un smoke test. Cada Release incluirá el tarball de Linux y su `.sha256` (job `linux` de `release.yml`: comprueba VERSION contra el tag, construye con el plugin de Deck, pasa el smoke test y sube con `--clobber`; si falla no bloquea el resto de la Release y se puede reintentar).
-
-- Actualización con un clic en la instalación nativa de Linux: con una versión nueva y el tarball `checkpoint-<versión>-linux.tar.gz` (con su `.sha256`) en la Release, «Actualizar ahora» descarga el paquete, comprueba su SHA-256, lo extrae con seguridad (sin rutas absolutas ni `..`, sin enlaces ni ficheros especiales, con tope de tamaño) en `<datos>/update/<versión>/` y lanza `install.sh --upgrade` desacoplado del hub (`systemd-run --user` si existe, o una sesión nueva), que conserva datos y credenciales, cambia el enlace `current` y reinicia la unidad (`systemctl --user restart checkpoint`; vuelve a la versión anterior si el reinicio falla). Solo con una instalación hecha por `install.sh` (carpeta con `.instalado`, enlace `current` y `systemctl`); Docker, repositorio clonado y macOS siguen con la actualización manual. El registro de `install.sh` queda en `<datos>/update/upgrade-<versión>.log`. La espera del reinicio en la interfaz depende de la plataforma: 120 s en Windows y 300 s en Linux (se instalan las dependencias antes de reiniciar); el backend la publica como `espera_reinicio` (s) en `GET /api/updates` y, si falta, la interfaz usa 120 s. Textos de `err.main.updates.install_not_supported` y `updates.install.timeout` ajustados a las dos plataformas.
-
-- Documentación de la instalación y actualización nativas en Linux: instalación por tarball en el README (verificación, opciones de `install.sh`, rutas, actualización con un clic y con `--upgrade`, `enable-linger`, vuelta atrás manual, `--uninstall` y `--purge`), el ejemplo manual de systemd usa `~/.config/checkpoint/checkpoint.env`, Linux con tarball figura «por probar», y nuevas secciones en `docs/` (job `linux` de `release.yml`, `packaging/linux/`, variables de `install.sh`) y la guía `docs/testing-linux.md` para probarlo con systemd real.
+- Instalación nativa en Linux sin root: el paquete `checkpoint-<versión>-linux.tar.gz` (con su `.sha256`) lleva `install.sh`, que instala y arranca Checkpoint como servicio de usuario de systemd. Código por versión en `~/.local/share/checkpoint-app/<versión>/` (enlace `current`, con entorno propio con el Python del sistema, 3.12 o superior; si falta avisa y no instala nada), entorno en `~/.config/checkpoint/checkpoint.env` (0600) y unidad `checkpoint.service`. Credenciales: pregunta usuario y contraseña (8 caracteres como mínimo y 72 bytes como máximo; Intro vacío genera una segura y la muestra una vez), `--user` con `--password-file`, `CHECKPOINT_USER` y `CHECKPOINT_PASSWORD`, o `--no-login` (solo 127.0.0.1); la contraseña nunca va en la línea de comandos. Opciones `--host`, `--port`, `--no-start`, `--enable-linger` (si no, solo avisa) y `--dry-run`. `--upgrade` conserva el `.env`, cambia el enlace, reinicia el servicio y vuelve a la versión anterior si no arranca; `--uninstall` quita el código y la unidad sin tocar datos ni credenciales (`--purge` los borra tras pedir escribir BORRAR).
+- Actualización con un clic en la instalación nativa de Linux: con una versión nueva y su tarball en la Release, «Actualizar ahora» lo descarga, comprueba su SHA-256, lo extrae con seguridad y lanza `install.sh --upgrade` desacoplado del hub, que conserva datos y credenciales y vuelve a la versión anterior si el reinicio falla. Solo con una instalación hecha por `install.sh`; Docker, repositorio clonado y macOS siguen con la actualización manual. La interfaz espera el reinicio 120 s en Windows y 300 s en Linux. El registro queda en `<datos>/update/upgrade-<versión>.log`.
+- Cada Release incluye el tarball de Linux y su `.sha256`.
+- Instalador de Windows: modo «Solo cliente». El asistente pregunta «Hub completo» o «Solo cliente»; el segundo instala solo `checkpoint-client.exe`, pide la URL del hub, puede vincular el equipo al terminar y lo arranca al iniciar sesión. Antes de avanzar comprueba que la URL es de verdad un hub de Checkpoint (5 s como máximo); si no responde como tal, avisa y deja corregirla o continuar de todos modos (hub apagado, https con certificado propio…). La instalación silenciosa (actualización con un clic) sigue siendo el hub completo. La clave del equipo solo se guarda en el Credential Manager de Windows, y el desinstalador desvincula el equipo, borra la Tarea Programada y pregunta si borrar la configuración del cliente. La guía está en `checkpoint-client/README.md`.
+- Documentación de la instalación y actualización nativas en Linux (verificación, opciones de `install.sh`, rutas, actualización con un clic y con `--upgrade`, `enable-linger`, vuelta atrás manual, `--uninstall` y `--purge`) y guía `docs/testing-linux.md` para probarlo con systemd real.
 
 ### Cambios
 
 - Desarrollo: agentes de proyecto `Explore` (Haiku, solo lectura) e `implementer` (Sonnet) en `.claude/agents/` y sección «Modelos por tarea» en `CLAUDE.md`. No afectan al producto: `.claude` queda fuera del contexto de Docker.
+- Job `linux` de `release.yml`: comprueba `VERSION` contra el tag, construye el tarball con el plugin de Deck, pasa el smoke test y lo sube con `--clobber`; si falla no bloquea el resto de la Release y se puede reintentar.
+- CI: el job `client-windows` vuelve a pasar (sus pruebas ya respetan la plataforma) y el `.exe` congelado pasa su smoke test.
+- Tests del cierre automático deterministas: el vigilante usa un reloj y un `sleep` falsos, así que «proceso no visto» ya no salta por una máquina cargada. Sin cambios en el código de producción.
 
 ### Correcciones
 
-- Tests del cierre automático deterministas: el vigilante usa un reloj y un `sleep` falsos que solo avanzan cuando el test lo pide, así que «proceso no visto» ya no salta por una máquina cargada (`test_second_opened_replaces_watch_single_checkpoint`, `test_checkpoint_error_is_logged_without_message`), y `test_closed_run_game_exception_marks_run_done_and_watcher_survives` espera ya al run del cierre y no solo al de `opened`. Sin cambios en el código de producción.
+- Lutris y Heroic: el `curl` suelto no se ejecutaba como script previo; ahora la interfaz muestra un script ejecutable y la ruta a pegar.
+- Cliente de Windows (modo «Solo cliente»): `checkpoint-client.exe` no arrancaba con ningún comando.
+- Cliente de Windows: el CLI fallaba al cargar porque los bloqueos entre procesos usaban `fcntl`, que no existe en Windows; ahora usan `msvcrt`. Guardar la configuración tampoco funcionaba en Windows con Python anterior a 3.13.
+- Cliente de Windows: la sincronización rechazaba toda carpeta de juego `C:\…` (`path_forbidden`) porque validaba con las reglas de Linux. Ahora usa las de Windows: rechaza UNC y prefijos de dispositivo, `..`, las carpetas del sistema, el perfil del usuario a secas y `AppData`/`AppData\Local`, enlaces y uniones, y vuelve a validar la ruta real (nombres cortos 8.3 incluidos). En Linux no cambia nada.
+- Cliente de Windows (modo «Solo cliente» del instalador): `checkpoint-client` no se reconocía en PowerShell ni en cmd. Ahora el instalador añade su carpeta al PATH del usuario (sin Administrador ni tocar el del sistema) y el desinstalador la quita; hay que abrir una consola nueva para que surta efecto.
+- Instalador de Windows (modo «Solo cliente»): si el equipo no se vincula (casilla desmarcada o `link` fallido), el texto final ya no promete un hub en `127.0.0.1:8088`; indica que el cliente está instalado y cómo vincularlo con `checkpoint-client link <URL del hub>`.
 
 ## 2.5.1 (2026-11-25)
 
