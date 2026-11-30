@@ -188,7 +188,7 @@ Cada Release adjunta `Checkpoint-Setup-<versión>.exe`: instala el hub en modo n
 6. **Actualizar**: con el instalador, el botón «Actualizar ahora» (Configuración > General o el diálogo de la versión nueva) descarga el instalador de la Release, comprueba su SHA-256 contra el `.sha256` publicado y lo ejecuta; no lo hace si hay una sincronización en curso. Tus datos y el `.env` se conservan.
 7. **Desinstalar**: desde «Aplicaciones instaladas»; pregunta si borrar también `%APPDATA%\checkpoint` (por defecto se conserva).
 
-El mismo instalador tiene un modo **Solo cliente** para equipos que solo sincronizan con un hub que corre en otro sitio: instala únicamente `checkpoint-client.exe`, pide la URL del hub, puede vincular el equipo al terminar y registra su arranque al iniciar sesión (detalles, desinstalación y lo aún sin probar en Windows real: [`checkpoint-client/README.md`](checkpoint-client/README.md#windows)). El instalador no está firmado (mismo aviso de SmartScreen) y se construye con `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1`.
+El mismo instalador tiene un modo **Solo cliente** para equipos que solo sincronizan con un hub que corre en otro sitio: instala únicamente `checkpoint-client.exe`, pide la URL del hub, puede vincular el equipo al terminar y registra su arranque al iniciar sesión (guía de uso, desinstalación y limitaciones conocidas, probado en un Windows real con 2.6.0-rc.5: [`checkpoint-client/README.md`](checkpoint-client/README.md#windows)). El instalador no está firmado (mismo aviso de SmartScreen) y se construye con `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1`.
 
 Instalación silenciosa (siempre «Hub completo»): `Checkpoint-Setup-<versión>.exe /VERYSILENT /NOLOGIN=1` (o `/CPUSER=<usuario> /CPPASSWORD=<contraseña>`; sin ninguno conserva el `.env` existente). Limitaciones: los dispositivos remotos por SSH siguen sin soportarse en Windows (falta `rsync`); «Este equipo» y los dispositivos `http` sí.
 
@@ -251,7 +251,7 @@ El `process` de cada juego (para el cierre automático) debe coincidir con el pr
 
 ## Cliente de Linux y Windows
 
-[`checkpoint-client/`](checkpoint-client/README.md) es un cliente de línea de comandos para Linux de escritorio (y para Windows con el modo «Solo cliente» del instalador, aún sin probar en un Windows real), también sin SSH: se vincula con un código de 6 dígitos, sincroniza, lanza juegos (`run`) y vigila su cierre (`watch`, con arranque automático por `systemd --user`). Tiene versión propia, independiente de la del hub. Cada Release del hub lleva adjunto su wheel (`checkpoint_client-X.Y.Z-py3-none-any.whl`), que se instala con `pipx install <url del wheel>`; `checkpoint-client check-update` avisa de una versión nueva y no instala nada.
+[`checkpoint-client/`](checkpoint-client/README.md) es un cliente de línea de comandos para Linux de escritorio (y para Windows con el modo «Solo cliente» del instalador, probado en un Windows real con 2.6.0-rc.5), también sin SSH: se vincula con un código de 6 dígitos, sincroniza, lanza juegos (`run`) y vigila su cierre (`watch`, con arranque automático por `systemd --user`). Tiene versión propia, independiente de la del hub. Cada Release del hub lleva adjunto su wheel (`checkpoint_client-X.Y.Z-py3-none-any.whl`), que se instala con `pipx install <url del wheel>`; `checkpoint-client check-update` avisa de una versión nueva y no instala nada.
 
 ## Seguridad
 

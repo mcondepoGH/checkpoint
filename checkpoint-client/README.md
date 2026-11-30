@@ -2,7 +2,7 @@
 
 Cliente de [Checkpoint](../README.md) para Linux y Windows: sincroniza los guardados de tus juegos con el hub por HTTP, con una clave de dispositivo `ckd_` y **sin SSH**. Es una CLI (sin interfaz gráfica ni bandeja). En Windows se instala con el modo «Solo cliente» del instalador del hub (ver «Windows»); el resto de este documento describe la CLI, igual en ambos sistemas salvo donde se indica.
 
-Estado: núcleo, vigilante, arranque automático, llavero y aviso de versión nueva en Linux (`0.1.0`, sin publicar). En Windows el instalador y el flujo completo están escritos y cubiertos por pruebas y por el CI, pero aún sin probar en un Windows real (ver «Pendiente en Windows»).
+Estado: núcleo, vigilante, arranque automático, llavero y aviso de versión nueva en Linux (`0.1.0`, sin publicar). En Windows, el instalador en modo «Solo cliente» y su flujo están probados en un Windows real con 2.6.0-rc.5 (ver «Windows»).
 
 ## Instalación
 
@@ -22,26 +22,166 @@ Muestra un código de 6 dígitos. Acéptalo en el hub (Configuración > Bibliote
 
 ## Windows
 
-El cliente de Windows se instala con el mismo instalador del hub (`Checkpoint-Setup-<versión>.exe`, adjunto a cada Release), en su modo **Solo cliente**. El instalador es uno solo con dos modos: «Hub completo» (no incluye el cliente) y «Solo cliente» (instala `checkpoint-client.exe` y no el hub). Si no hay Release con el instalador, se construye en un Windows con Python 3.12, Node, Git for Windows (bash) e Inno Setup (`build.ps1` lo instala con choco si falta):
+Esta guía te lleva paso a paso desde descargar el programa hasta sincronizar tus juegos. Está probada en un Windows real con la versión 2.6.0-rc.5.
+
+Antes de empezar, tres palabras que aparecen mucho:
+
+- **Hub**: el programa de Checkpoint que guarda tus partidas y corre en otro equipo (un servidor, un NAS, otro PC). Se abre en el navegador con una dirección como `http://192.168.1.10:8088`.
+- **Vincular**: enlazar este equipo con el hub para que sepa que puede sincronizar. Se hace una sola vez, con un código de 6 dígitos que tú aceptas en la web del hub.
+- **PowerShell**: la ventana negra o azul donde se escriben órdenes. Para abrirla, pulsa la tecla Windows, escribe `PowerShell` y pulsa Intro.
+
+### 1. Instalar
+
+1. Descarga `Checkpoint-Setup-<versión>.exe` desde la página de Releases del repositorio (por ejemplo, `Checkpoint-Setup-2.6.0.exe`) y ábrelo. No hace falta ser Administrador.
+2. Windows puede mostrar «Windows protegió su PC». Es normal: el instalador no está firmado. Pulsa «Más información» y luego «Ejecutar de todos modos».
+3. Cuando el asistente pregunte qué instalar, elige **«Solo cliente (sincroniza con un hub que ya tienes)»**. La otra opción, «Hub completo», instala el servidor y no es lo que buscas aquí.
+4. Escribe la dirección de tu hub, por ejemplo `http://192.168.1.10:8088`, y pulsa «Siguiente». El instalador comprueba durante unos segundos que ahí hay un hub de Checkpoint.
+   - Si lo encuentra, avanza solo.
+   - Si no, verás «No se encontró un hub de Checkpoint en…» y la pregunta «¿Continuar de todos modos?», con «No» marcado. Pulsa «No» y revisa la dirección (IP y puerto, por defecto 8088) y que el hub esté encendido. Si sabes que el hub está apagado ahora y lo encenderás después, pulsa «Sí».
+5. Deja marcada la casilla **«Vincular este equipo con el hub ahora»**. Al terminar de copiar los ficheros se abre una ventana con un código de 6 dígitos y el texto «Esperando aceptación en el hub…».
+6. En la web del hub entra en Configuración > Biblioteca > Solicitudes de vinculación y acepta la solicitud (el código coincide con el de la ventana). Tienes 10 minutos. Cuando el hub la acepte, la ventana dirá «Vinculado a …» y el instalador termina. El cliente queda además listo para arrancar solo cuando inicies sesión en Windows.
+
+Si desmarcas la casilla, o la vinculación falla o la cancelas, el cliente queda instalado pero sin vincular: sigue en la sección 2, «Vincular más tarde».
+
+### 2. Vincular más tarde
+
+Abre una ventana nueva de PowerShell (importante: las que ya estaban abiertas durante la instalación no reconocen el programa) y escribe:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
+checkpoint-client link http://192.168.1.10:8088
 ```
 
-El resultado queda en `packaging\windows\Output\Checkpoint-Setup-<versión>.exe` (con su `.sha256`).
+Esto pide la vinculación y muestra el código. Acéptalo en la web del hub como en el paso 6. Después, para que el programa arranque solo al iniciar sesión:
 
-1. **SmartScreen**: el instalador no está firmado. Pulsa «Más información» y luego «Ejecutar de todos modos».
-2. **Modo**: en el asistente elige «Solo cliente». Se salta el paso de credenciales del hub y pide la URL del hub (`http://` o `https://`, sin espacios ni comillas). Antes de avanzar, el instalador comprueba que esa dirección responde como un hub de Checkpoint; si no, avisa y puedes corregirla o continuar de todos modos (por ejemplo, con el hub apagado). La instalación silenciosa (`/VERYSILENT`) es siempre «Hub completo», porque es la que usa la actualización con un clic del hub.
-3. **PATH**: el instalador añade su carpeta (`%LOCALAPPDATA%\Programs\Checkpoint`) al PATH del usuario (no toca el del sistema ni pide Administrador), para que `checkpoint-client` funcione en PowerShell y cmd. Abre una consola NUEVA después de instalar: las que ya estaban abiertas no ven el cambio.
-4. **Vincular**: la casilla «Vincular este equipo con el hub ahora» ejecuta `checkpoint-client.exe link <url>`, que muestra un código de 6 dígitos para aceptar en el hub (Configuración > Biblioteca > Solicitudes de vinculación). Si `link` falla o se cancela, el instalador avisa y no registra el arranque. Con la casilla desmarcada se instala sin vincular ni registrar el arranque (la pantalla final lo indica y recuerda el comando): vincula después a mano con `checkpoint-client link <url>` y ejecuta `checkpoint-client install`.
-5. **Arranque al iniciar sesión**: tras vincular, el instalador ejecuta `checkpoint-client install`, que crea la Tarea Programada `Checkpoint-Client` (a tu nombre, sin Administrador y sin ventana) que arranca el vigilante (`watch`) al iniciar sesión. `checkpoint-client uninstall` la quita sin tocar la vinculación.
-6. **Dónde se guarda la clave**: solo en el Credential Manager de Windows (servicio `checkpoint-client`, usuario `<dispositivo>@<hub>`). Nunca hay alternativa a fichero (el modo 0600 no protege en Windows): si el Credential Manager no está disponible, `link` se niega a guardar la clave. La configuración (hub, dispositivo, caché) está en `%USERPROFILE%\.config\checkpoint-client`.
-7. **Desinstalar**: desde «Aplicaciones instaladas». El desinstalador ejecuta `checkpoint-client unlink` (borra la clave de este equipo; la revocación real se hace en el hub, en Dispositivos), quita la carpeta del PATH del usuario, elimina la tarea `Checkpoint-Client`, cierra `checkpoint-client.exe` y pregunta si borrar también `%USERPROFILE%\.config\checkpoint-client` (por defecto se conserva).
-8. **Actualizar**: `checkpoint-client check-update` avisa de una versión nueva, pero solo da la URL y el comando `pipx` del wheel (válido para una instalación con pip, no para el `.exe`) y no instala nada. Para actualizar el cliente instalado, descarga el instalador de la Release y vuelve a ejecutarlo en modo «Solo cliente»: reemplaza los ficheros en el sitio y conserva la vinculación y los datos. Un botón de actualización con un clic para el cliente queda como mejora futura.
+```powershell
+checkpoint-client install
+```
 
-### Pendiente en Windows
+Extras opcionales de `link`: `--name "Portátil de Ana"` pone un nombre a este equipo en el hub (por defecto usa el del equipo) y `--force` vincula de nuevo un equipo que ya estaba vinculado.
 
-Aún sin probar en un Windows real: la compilación del instalador y su flujo completo, el `link` interactivo lanzado por el instalador, y que el Credential Manager funcione en el `.exe` congelado (el smoke del CI no ejercita ese backend). Limitaciones conocidas: en modo «Solo cliente» la entrada de «Aplicaciones instaladas» sale sin icono; y si `CHECKPOINT_CLIENT_CONFIG_DIR` apunta a otra carpeta, el desinstalador sigue usando `%USERPROFILE%\.config\checkpoint-client` (no la respeta). En CI, el job `client-windows` ejecuta las pruebas del cliente en Windows, lo congela con PyInstaller y pasa `packaging\windows\smoke-client.ps1` al `.exe` (`version` y `status` sin vincular).
+### 3. Comprobar que funciona
+
+Abre una ventana nueva de PowerShell y escribe:
+
+```powershell
+checkpoint-client status
+```
+
+Muestra el hub, el nombre de este equipo, si hay conexión, si el vigilante está activo y la versión.
+
+Si Windows dice que «checkpoint-client» no se reconoce, mira «Solución de problemas» más abajo: hay una forma de usarlo igualmente.
+
+### 4. Uso del día a día
+
+Cada orden se escribe en PowerShell. `<juego>` es el identificador del juego tal y como lo muestra `checkpoint-client games`.
+
+```powershell
+checkpoint-client games
+```
+
+Lista los juegos que el hub tiene para este equipo y su estado.
+
+```powershell
+checkpoint-client games --check
+```
+
+Igual, pero comparando con el hub para ver qué cambiaría. No modifica nada.
+
+```powershell
+checkpoint-client sync <juego>
+```
+
+Sincroniza un juego: sube o baja su partida según cuál sea más reciente. Para todos a la vez: `checkpoint-client sync --all`. Para probar sin cambiar nada, añade `--dry-run`.
+
+```powershell
+checkpoint-client sync <juego> --resolve hub
+```
+
+Si hay un conflicto (la partida cambió en dos sitios), el programa no toca nada y te lo dice. Con `--resolve hub` te quedas con la del hub; con `--resolve device`, con la de este equipo.
+
+```powershell
+checkpoint-client run <juego> -- "C:\Juegos\Mi Juego\juego.exe"
+```
+
+Baja la última partida, abre el juego y, cuando lo cierras, sube la tuya. Las rutas con espacios van entre comillas, como en el ejemplo.
+
+```powershell
+checkpoint-client watch
+```
+
+Se queda vigilando: cuando cierras un juego del hub, sube su partida solo. Si activaste el arranque al iniciar sesión, ya lo hace por ti y no necesitas escribir esto.
+
+```powershell
+checkpoint-client install
+checkpoint-client uninstall
+```
+
+`install` hace que el vigilante arranque solo al iniciar sesión (sin ventana y sin pedir permisos de Administrador). Exige haber vinculado antes. `uninstall` lo desactiva, pero no deshace la vinculación.
+
+Qué hace falta saber:
+
+- La carpeta de partidas de cada juego (por ejemplo `C:\Users\Ana\Saved Games\Mi Juego`) y el nombre de su programa (`juego.exe`) se configuran en el hub, no aquí.
+- Antes de reemplazar una carpeta con la partida que baja del hub, el programa guarda la anterior al lado, con el nombre `<carpeta>.checkpoint-backup`.
+
+### 5. Dónde queda guardado
+
+- **Tu clave de acceso** (la que prueba que este equipo está vinculado) se guarda en el Administrador de credenciales de Windows, que es el lugar seguro de Windows para contraseñas. Nunca se escribe en un fichero. Si ese servicio no funciona, el programa se niega a vincular en vez de guardarla sin protección.
+- **La configuración** (a qué hub estás vinculado y poco más) está en la carpeta `%USERPROFILE%\.config\checkpoint-client`, es decir, `C:\Users\<tu usuario>\.config\checkpoint-client`.
+
+### 6. Desinstalar
+
+Ve a Configuración de Windows > Aplicaciones > Aplicaciones instaladas, busca Checkpoint y desinstala. El desinstalador:
+
+- desvincula este equipo (borra la clave guardada aquí; para que el hub deje de aceptarlo del todo, bórralo también en la web del hub, en Dispositivos),
+- deja de arrancar el programa al iniciar sesión,
+- deja de ofrecer el comando `checkpoint-client`,
+- y pregunta si quieres borrar también la configuración. Por defecto se conserva.
+
+### 7. Actualizar
+
+Descarga el instalador de la nueva versión desde la página de Releases y ejecútalo otra vez, de nuevo con «Solo cliente». Reemplaza el programa y conserva tu vinculación y tus datos. `checkpoint-client check-update` solo te avisa de que hay una versión nueva; no instala nada.
+
+### Solución de problemas
+
+- **Síntoma: PowerShell dice «checkpoint-client no se reconoce como nombre de un cmdlet…» (o cmd dice «no se reconoce como un comando interno o externo»).** Cierra esa ventana y abre una nueva de PowerShell: las abiertas antes de instalar no ven el programa. Si sigue igual, úsalo con su ruta completa:
+
+  ```powershell
+  & "$env:LOCALAPPDATA\Programs\Checkpoint\checkpoint-client.exe" status
+  ```
+
+  (en cmd: `"%LOCALAPPDATA%\Programs\Checkpoint\checkpoint-client.exe" status`).
+- **Síntoma: el instalador dice «No se encontró un hub de Checkpoint en…».** La dirección no es la del hub o el hub está apagado. Pega la misma dirección en el navegador de este equipo: si no abre Checkpoint, corrige la IP o el puerto (por defecto 8088) y comprueba que el hub está encendido y que ningún cortafuegos lo bloquea.
+- **Síntoma: «Ruta no permitida: el hub indica una carpeta que este equipo no acepta (…). No se toca nada.»** Por seguridad, el programa se niega a sincronizar carpetas delicadas y no toca nada. Cambia en el hub la carpeta del juego por otra normal (por ejemplo `C:\Users\Ana\Saved Games\Mi Juego` o `D:\Juegos\Mi Juego\saves`). Rechaza:
+  - las carpetas del sistema: `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users` y la Papelera;
+  - una unidad entera (`C:\`) o tu carpeta de usuario a secas (`C:\Users\Ana`);
+  - `AppData`, `AppData\Local`, `AppData\Roaming` y `AppData\LocalLow` a secas (las carpetas de dentro, como `AppData\Local\Mi Juego`, sí valen);
+  - la carpeta de configuración del propio cliente;
+  - rutas de red (`\\servidor\recurso`), rutas con `..` o sin letra de unidad;
+  - nombres con caracteres que Windows no admite (`< > : " | ? *`), nombres reservados (`CON`, `NUL`...) o que acaban en punto o espacio;
+  - accesos directos de carpeta (enlaces simbólicos o uniones).
+- **Síntoma: «No se pudo guardar la clave en el Administrador de credenciales de Windows…».** Windows no dejó guardar la clave y el programa no la guarda en otro sitio. Cierra la sesión de Windows, vuelve a entrar e inténtalo de nuevo (`checkpoint-client link <URL>`).
+- **Síntoma: «Este equipo ya está vinculado…».** Ya estaba vinculado. Si quieres vincularlo otra vez, añade `--force`.
+
+### Limitaciones conocidas
+
+- En «Aplicaciones instaladas», el modo «Solo cliente» aparece sin icono. Es solo estético.
+- Si usas la variable de entorno `CHECKPOINT_CLIENT_CONFIG_DIR` para cambiar dónde se guarda la configuración, el desinstalador no la tiene en cuenta: al preguntar si borrar la configuración, mira siempre la carpeta de `%USERPROFILE%\.config\checkpoint-client`.
+- Si desmarcas «Vincular este equipo con el hub ahora», el instalador no deja el arranque al iniciar sesión: después de vincular, ejecuta `checkpoint-client install`.
+- El instalador no está firmado (de ahí el aviso de Windows) y el modo «Solo cliente» solo existe con el asistente, no en instalación silenciosa.
+
+### Detalles técnicos
+
+Para quien necesite depurar o construir el instalador:
+
+- La comprobación del hub pide `<URL>/api/session` y espera un JSON con `noLogin`; el instalador añade su carpeta (`%LOCALAPPDATA%\Programs\Checkpoint`) al PATH del usuario, no al del sistema.
+- El arranque al iniciar sesión es la Tarea Programada `Checkpoint-Client`; se comprueba con `schtasks /Query /TN Checkpoint-Client`.
+- Si no hay Release con el instalador, se construye en un Windows con Python 3.12, Node, Git for Windows (bash) e Inno Setup (`build.ps1` lo instala con choco si falta); queda en `packaging\windows\Output\Checkpoint-Setup-<versión>.exe`, con su `.sha256`:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
+  ```
+
+- Probado a mano en Windows real con 2.6.0-rc.5: modo «Solo cliente», comprobación de la URL, vinculación desde el instalador, `checkpoint-client` en una ventana nueva y desinstalación con limpieza del PATH. En CI, el job `client-windows` ejecuta las pruebas del cliente, lo congela con PyInstaller y pasa `packaging\windows\smoke-client.ps1` al `.exe` (`version` y `status` sin vincular); ese smoke no ejercita el Credential Manager.
 
 ## Uso
 
@@ -52,7 +192,7 @@ checkpoint-client sync <juego> --dry-run    # solo comprueba
 checkpoint-client sync <juego> --resolve hub|device   # resuelve un conflicto
 checkpoint-client run <juego> -- <comando>  # baja, lanza el juego y sube al cerrarlo
 checkpoint-client watch                     # vigila los juegos y sube su guardado al cerrarse
-checkpoint-client install                   # el vigilante arranca solo al iniciar sesión (systemd --user)
+checkpoint-client install                   # el vigilante arranca solo al iniciar sesión (systemd --user; Tarea Programada en Windows)
 checkpoint-client uninstall                 # quita el arranque automático
 checkpoint-client status                    # vinculación, conexión, vigilante y versión
 checkpoint-client version                   # versión instalada
