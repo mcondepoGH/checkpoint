@@ -168,7 +168,11 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" dist/*.whl --clobber
+          # <wheel>.sha256 con «<hash>  <nombre>» (como los del hub): `checkpoint-client update` lo exige y no instala sin él.
+          for w in dist/*.whl; do
+            (cd dist && sha256sum "$(basename "$w")" > "$(basename "$w").sha256")
+          done
+          gh release upload "$TAG" dist/*.whl dist/*.whl.sha256 --clobber
 
   # Instalador .exe del hub para Windows (packaging/windows), adjunto a la Release que acaba de crear `release`, con su
   # hash (<nombre>.exe.sha256) para la actualización con un clic. Sin firma de código (SmartScreen avisará).

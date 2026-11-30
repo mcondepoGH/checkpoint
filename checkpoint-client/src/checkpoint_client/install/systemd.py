@@ -163,6 +163,29 @@ def install(runner: Runner = None, exec_command: Optional[List[str]] = None) -> 
         raise (e if isinstance(e, InstallError) else InstallError(type(e).__name__)) from None
 
 
+def restart(runner: Runner = None) -> bool:  # type: ignore[assignment]
+    """Reinicia la unidad si existe y está activa o habilitada (p. ej. tras actualizar el cliente). Devuelve si lo
+    reinició. Sin unidad, sin `systemd --user` o con la unidad parada y deshabilitada no hace nada ni crea nada.
+    Si `restart` falla, lanza InstallError."""
+    runner = runner or run_command
+    if not unit_path().exists():
+        return False
+    try:
+        _require_user_manager(runner)
+        active = _systemctl(runner, "is-active", UNIT_NAME).returncode == 0
+        enabled = _systemctl(runner, "is-enabled", UNIT_NAME).returncode == 0
+        if not (active or enabled):
+            return False
+        res = _systemctl(runner, "restart", UNIT_NAME)
+    except Unavailable:
+        return False
+    except subprocess.SubprocessError as e:
+        raise InstallError(type(e).__name__) from None
+    if res.returncode != 0:
+        raise InstallError(_reason(res))
+    return True
+
+
 def uninstall(runner: Runner = None) -> None:  # type: ignore[assignment]
     runner = runner or run_command
     _require_user_manager(runner)

@@ -306,3 +306,50 @@ def test_watch_stops_cleanly_on_sigterm(home, fakehub, monkeypatch, capsys):
     assert code == 0 and out[-1] == texts.WATCH_STOPPED
     assert not locks.is_locked(os.path.join(settings.config_dir(), "locks"), locks.WATCH)  # soltó el lock
     assert signal.getsignal(signal.SIGTERM) == before  # y dejó el manejador como estaba
+
+
+# ---------------------------------------------------------------- reinicio tras actualizar el cliente
+def _write_unit(home):
+    p = unit_path(home)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("[Service]\n", encoding="utf-8")
+
+
+def test_restart_without_unit_does_nothing_and_creates_nothing(home):
+    run = Systemctl()
+    assert systemd.restart(run) is False
+    assert run.verbs == [] and not unit_path(home).exists()
+
+
+def test_restart_with_active_unit_restarts_it(home):
+    _write_unit(home)
+    run = Systemctl()
+    assert systemd.restart(run) is True
+    assert run.verbs[-1] == "restart checkpoint-client.service"
+
+
+def test_restart_skips_a_unit_that_is_neither_active_nor_enabled(home):
+    _write_unit(home)
+    run = Systemctl(**{"is-active checkpoint-client.service": (3, ""), "is-enabled checkpoint-client.service": (1, "")})
+    assert systemd.restart(run) is False
+    assert not any(v.startswith("restart") for v in run.verbs)
+
+
+def test_restart_enabled_but_stopped_unit_is_restarted(home):
+    _write_unit(home)
+    run = Systemctl(**{"is-active checkpoint-client.service": (3, "")})
+    assert systemd.restart(run) is True
+
+
+def test_restart_without_user_bus_does_nothing(home):
+    _write_unit(home)
+    run = Systemctl(**{"show-environment": (1, "no bus")})
+    assert systemd.restart(run) is False
+
+
+def test_restart_failure_is_an_install_error(home):
+    _write_unit(home)
+    run = Systemctl(**{"restart checkpoint-client.service": (1, "Job failed")})
+    with pytest.raises(systemd.InstallError) as e:
+        systemd.restart(run)
+    assert e.value.reason == "Job failed"

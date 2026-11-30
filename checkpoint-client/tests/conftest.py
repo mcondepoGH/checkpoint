@@ -260,10 +260,13 @@ class FakeGitHub:
         self.server.server_close()
 
 
-def release(tag="v1.4.0", wheels=("checkpoint_client-1.2.0-py3-none-any.whl",), prerelease=False):
-    """Cuerpo de una Release de GitHub con sus assets (los del hub, sin wheel, si `wheels` está vacío)."""
+def release(tag="v1.4.0", wheels=("checkpoint_client-1.2.0-py3-none-any.whl",), prerelease=False, sha256=False):
+    """Cuerpo de una Release de GitHub con sus assets (los del hub, sin wheel, si `wheels` está vacío). Con
+    `sha256=True` cada wheel trae también su `<wheel>.sha256`."""
     base = "https://github.com/mcondepoGH/checkpoint/releases/download/" + tag
     assets = [{"name": n, "browser_download_url": f"{base}/{n}"} for n in wheels]
+    if sha256:
+        assets += [{"name": n + ".sha256", "browser_download_url": f"{base}/{n}.sha256"} for n in wheels]
     assets.append({"name": "Checkpoint.zip", "browser_download_url": f"{base}/Checkpoint.zip"})
     return {"tag_name": tag, "draft": False, "prerelease": prerelease, "assets": assets}
 

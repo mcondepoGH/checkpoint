@@ -279,3 +279,187 @@ def test_module_has_no_shell_tokens_nor_access_to_the_device_key():
         assert bad not in src
     imported = {a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom) for a in n.names}
     assert not imported & {"hub", "hubclient", "keystore"}  # el módulo no puede ni leer la clave
+
+
+# ================================================================ update (descarga verificada)
+import hashlib  # noqa: E402
+import io  # noqa: E402
+import urllib.error  # noqa: E402
+
+BASE = "https://github.com/mcondepoGH/checkpoint/releases/download/v1.4.0/"
+WHEEL_URL = BASE + WHEEL
+SHA_URL = WHEEL_URL + ".sha256"
+BODY = b"contenido del wheel"
+DIGEST = hashlib.sha256(BODY).hexdigest()
+
+
+class FakeOpener:
+    """Sustituye al opener https: `files` = {url: bytes | Exception}. Guarda las URL pedidas."""
+
+    def __init__(self, files):
+        self.files = files
+        self.urls = []
+
+    def open(self, req, timeout=None):
+        url = req.full_url if hasattr(req, "full_url") else req
+        self.urls.append(url)
+        item = self.files[url]
+        if isinstance(item, Exception):
+            raise item
+        return io.BytesIO(item)
+
+
+def good_files(**over):
+    files = {WHEEL_URL: BODY, SHA_URL: f"{DIGEST}  {WHEEL}\n".encode()}
+    files.update(over)
+    return files
+
+
+# ---------------------------------------------------------------- assets (wheel + sha256)
+def test_pick_assets_returns_the_sha256_url_of_the_same_wheel():
+    assert update.pick_assets(release(sha256=True)) == ("1.2.0", WHEEL_URL, SHA_URL)
+
+
+def test_pick_assets_without_sha256_has_none():
+    assert update.pick_assets(release()) == ("1.2.0", WHEEL_URL, None)
+
+
+def test_pick_assets_ignores_the_sha256_of_another_file_and_non_https():
+    rel = release()
+    rel["assets"].append({"name": "otro.whl.sha256", "browser_download_url": BASE + "otro.whl.sha256"})
+    rel["assets"].append({"name": WHEEL + ".sha256", "browser_download_url": "http://x/" + WHEEL + ".sha256"})
+    assert update.pick_assets(rel) == ("1.2.0", WHEEL_URL, None)
+
+
+def test_pick_assets_none_for_prerelease_or_no_wheel():
+    assert update.pick_assets(release(prerelease=True, sha256=True)) is None
+    assert update.pick_assets(release(wheels=(), sha256=True)) is None
+
+
+# ---------------------------------------------------------------- parse_sha256
+@pytest.mark.parametrize(
+    "text",
+    [f"{DIGEST}  {WHEEL}\n", f"{DIGEST} *{WHEEL}\n", f"{DIGEST}\n", f"\n{DIGEST.upper()}  {WHEEL}"],
+)
+def test_parse_sha256_accepts_sha256sum_formats(text):
+    assert update.parse_sha256(text, WHEEL) == DIGEST
+
+
+@pytest.mark.parametrize("text", ["", "nada", "abc  " + WHEEL, f"{DIGEST}  otro.whl\n", f"{DIGEST[:-1]}  {WHEEL}"])
+def test_parse_sha256_rejects_bad_or_foreign_lines(text):
+    assert update.parse_sha256(text, WHEEL) is None
+
+
+# ---------------------------------------------------------------- find_latest (consulta fresca)
+def test_find_latest_available_with_sha_url(settings_dir):
+    r = update.find_latest(CUR, fetch=lambda u, t: release(sha256=True), url="https://x/api")
+    assert r["state"] == "available" and r["latest"] == "1.2.0"
+    assert r["wheel_url"] == WHEEL_URL and r["sha_url"] == SHA_URL and r["reason"] is None
+
+
+def test_find_latest_same_or_older_version_is_up_to_date():
+    for cur in ("1.2.0", "1.3.0"):
+        r = update.find_latest(cur, fetch=lambda u, t: release(sha256=True), url="https://x/api")
+        assert r["state"] == "up_to_date" and r["latest"] == "1.2.0"
+
+
+def test_find_latest_ignores_prerelease_and_missing_wheel():
+    assert (
+        update.find_latest(CUR, fetch=lambda u, t: release(prerelease=True), url="https://x")["state"] == "up_to_date"
+    )
+    assert update.find_latest(CUR, fetch=lambda u, t: release(wheels=()), url="https://x")["latest"] is None
+
+
+def test_find_latest_never_uses_or_writes_the_cache(home):
+    calls = []
+
+    def fetch(u, t):
+        calls.append(u)
+        return release(sha256=True)
+
+    update.find_latest(CUR, fetch=fetch, url="https://x/api")
+    update.find_latest(CUR, fetch=fetch, url="https://x/api")
+    assert len(calls) == 2
+    assert not (home / ".config" / "checkpoint-client" / update.CACHE_FILE).exists()
+
+
+def test_find_latest_network_error():
+    def fetch(u, t):
+        raise update.UpdateError("network")
+
+    r = update.find_latest(CUR, fetch=fetch, url="https://x")
+    assert r["state"] == "error" and r["reason"] == "network"
+
+
+# ---------------------------------------------------------------- download_verified
+def test_download_verified_returns_the_local_wheel(tmp_path):
+    op = FakeOpener(good_files())
+    path = update.download_verified(WHEEL_URL, SHA_URL, str(tmp_path), opener=op)
+    assert path == str(tmp_path / WHEEL) and Path(path).read_bytes() == BODY
+    assert op.urls == [SHA_URL, WHEEL_URL]
+
+
+def test_download_verified_wrong_hash_deletes_the_file(tmp_path):
+    op = FakeOpener(good_files(**{SHA_URL: f"{'0' * 64}  {WHEEL}\n".encode()}))
+    with pytest.raises(update.UpdateError) as e:
+        update.download_verified(WHEEL_URL, SHA_URL, str(tmp_path), opener=op)
+    assert e.value.reason == "sha_mismatch" and not (tmp_path / WHEEL).exists()
+
+
+def test_download_verified_missing_sha_url_downloads_nothing(tmp_path):
+    op = FakeOpener(good_files())
+    with pytest.raises(update.UpdateError) as e:
+        update.download_verified(WHEEL_URL, None, str(tmp_path), opener=op)
+    assert e.value.reason == "no_sha256" and op.urls == [] and list(tmp_path.iterdir()) == []
+
+
+def test_download_verified_unparsable_sha_file_is_missing_sha(tmp_path):
+    op = FakeOpener(good_files(**{SHA_URL: b"basura"}))
+    with pytest.raises(update.UpdateError) as e:
+        update.download_verified(WHEEL_URL, SHA_URL, str(tmp_path), opener=op)
+    assert e.value.reason == "no_sha256" and not (tmp_path / WHEEL).exists()
+
+
+@pytest.mark.parametrize(
+    ("wheel_url", "sha_url"),
+    [("http://x/" + WHEEL, SHA_URL), (WHEEL_URL, "http://x/" + WHEEL + ".sha256"), ("ftp://x/" + WHEEL, SHA_URL)],
+)
+def test_download_verified_refuses_non_https(tmp_path, wheel_url, sha_url):
+    op = FakeOpener(good_files())
+    with pytest.raises(update.UpdateError) as e:
+        update.download_verified(wheel_url, sha_url, str(tmp_path), opener=op)
+    assert e.value.reason == "not_https" and op.urls == []
+
+
+def test_download_verified_bad_wheel_name_is_invalid(tmp_path):
+    with pytest.raises(update.UpdateError) as e:
+        update.download_verified(BASE + "evil.whl", SHA_URL, str(tmp_path), opener=FakeOpener({}))
+    assert e.value.reason == "invalid"
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (urllib.error.URLError("sin red"), "network"),
+        (urllib.error.HTTPError(WHEEL_URL, 404, "x", {}, None), "http"),
+        (TimeoutError(), "timeout"),
+        (OSError("roto"), "network"),
+    ],
+)
+def test_download_verified_network_errors(tmp_path, error, reason):
+    op = FakeOpener(good_files(**{WHEEL_URL: error}))
+    with pytest.raises(update.UpdateError) as e:
+        update.download_verified(WHEEL_URL, SHA_URL, str(tmp_path), opener=op)
+    assert e.value.reason == reason and not (tmp_path / WHEEL).exists()
+
+
+def test_download_verified_size_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(update, "MAX_WHEEL", 5)
+    with pytest.raises(update.UpdateError) as e:
+        update.download_verified(WHEEL_URL, SHA_URL, str(tmp_path), opener=FakeOpener(good_files()))
+    assert e.value.reason == "too_large" and not (tmp_path / WHEEL).exists()
+
+
+def test_https_only_opener_refuses_redirect_to_http():
+    h = update._HttpsRedirects()
+    assert h.redirect_request(None, None, 302, "x", {}, "http://evil/x") is None

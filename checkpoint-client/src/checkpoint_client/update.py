@@ -1,4 +1,4 @@
-"""Aviso de versión nueva del cliente (SOLO LECTURA: no descarga ni instala nada).
+"""Versión nueva del cliente: aviso (`check`, solo lectura) y descarga verificada para `update`.
 
 - Fuente: la última Release estable del repositorio en GitHub (API pública `releases/latest`, sin autenticación, sin
   token y sin enviar nunca la clave `ckd_`). `releases/latest` ya excluye borradores y pre-releases: solo hay canal estable.
@@ -11,15 +11,21 @@
 - Tolerante a fallos: tiempo máximo corto, respuesta limitada y cualquier error se devuelve como `state: error` con un
   `reason` (nunca una traza). Solo biblioteca estándar; sin shell.
 
+- `update`: `find_latest` hace una consulta fresca (sin caché) y `download_verified` baja el wheel y su `.sha256`
+  (solo https, con tope de tamaño) y comprueba el SHA-256: sin `.sha256` o con otro hash no deja ningún fichero. Quién
+  instala el wheel verificado es cada plataforma (`install/pipx.py` en Linux).
+
 Para probar sin red real, `CHECKPOINT_CLIENT_RELEASES_URL` sustituye la URL de la API (la caché es por URL).
 """
 
+import hashlib
 import json
 import os
 import re
 import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -33,6 +39,10 @@ CACHE_FILE = "update_cache.json"
 CACHE_TTL = 6 * 3600  # s de validez de una consulta correcta (como el hub)
 TIMEOUT = 5.0  # s por consulta
 MAX_BODY = 1_000_000  # bytes máximos de respuesta
+MAX_WHEEL = 50_000_000  # bytes máximos del wheel descargado
+MAX_SHA = 4096  # bytes máximos del .sha256
+CHUNK = 64 * 1024
+_HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
 _WHEEL = re.compile(r"^checkpoint_client-(\d+\.\d+\.\d+)-[^/\\\s]+\.whl$")
 
 
@@ -41,7 +51,8 @@ def releases_url() -> str:
 
 
 class UpdateError(Exception):
-    """`reason`: rate_limited | timeout | network | http | invalid."""
+    """`reason`: rate_limited | timeout | network | http | invalid (consulta y descarga) y, solo al descargar,
+    not_https | too_large | no_sha256 | sha_mismatch."""
 
     def __init__(self, reason: str):
         super().__init__(reason)
@@ -57,6 +68,7 @@ class _HttpsRedirects(urllib.request.HTTPRedirectHandler):
 
 
 _OPENER = urllib.request.build_opener(_HttpsRedirects)
+_DOWNLOADER = _OPENER  # el de las descargas (los tests lo sustituyen sin tocar la consulta)
 
 
 def fetch_latest(url: str, timeout: float = TIMEOUT) -> Dict[str, Any]:
@@ -113,6 +125,27 @@ def pick_wheel(release: Any) -> Optional[Tuple[str, str]]:
     return best
 
 
+def pick_assets(release: Any) -> Optional[Tuple[str, str, Optional[str]]]:
+    """(versión, url del wheel, url de su `<wheel>.sha256` o None) del wheel más alto de una Release estable."""
+    picked = pick_wheel(release)
+    if picked is None:
+        return None
+    version, url = picked
+    name = url.rsplit("/", 1)[-1]
+    sha_url: Optional[str] = None
+    for a in release["assets"]:
+        u = a.get("browser_download_url") if isinstance(a, dict) else None
+        if (
+            isinstance(a, dict)
+            and a.get("name") == name + ".sha256"
+            and isinstance(u, str)
+            and u.startswith("https://")
+        ):
+            sha_url = u
+            break
+    return version, url, sha_url
+
+
 # ---------------------------------------------------------------- caché
 def _read_cache(cfg: str, source: str, now: float) -> Optional[Dict[str, Any]]:
     c = settings.load_settings(cfg, CACHE_FILE)
@@ -162,3 +195,113 @@ def check(
     if found["latest"] and is_newer(found["latest"], current):
         out["state"] = "available"
     return out
+
+
+def find_latest(
+    current: str,
+    *,
+    fetch: Optional[Callable[[str, float], Dict[str, Any]]] = None,
+    url: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Como `check` pero SIEMPRE con consulta fresca (sin leer ni escribir la caché) y con `sha_url`:
+    `{state, current, latest, wheel_url, sha_url, reason}`."""
+    out: Dict[str, Any] = {
+        "state": "up_to_date",
+        "current": current,
+        "latest": None,
+        "wheel_url": None,
+        "sha_url": None,
+        "reason": None,
+    }
+    try:
+        found = pick_assets((fetch or fetch_latest)(url or releases_url(), TIMEOUT))
+    except UpdateError as e:
+        out.update(state="error", reason=e.reason)
+        return out
+    if found:
+        out.update(latest=found[0], wheel_url=found[1], sha_url=found[2])
+        if is_newer(found[0], current):
+            out["state"] = "available"
+    return out
+
+
+# ---------------------------------------------------------------- descarga verificada
+def parse_sha256(text: str, name: str) -> Optional[str]:
+    """Hash (minúsculas) de un `.sha256` de `sha256sum`/`Get-FileHash`: «<hex>  <nombre>» o solo el hex. Si trae un
+    nombre y no es el del wheel, None."""
+    for line in (text or "").splitlines():
+        parts = line.strip().split(None, 1)
+        if not parts or not _HEX64.match(parts[0]):
+            continue
+        if len(parts) == 2 and parts[1].lstrip("*").strip() != name:
+            continue
+        return parts[0].lower()
+    return None
+
+
+def _open(opener: Any, url: str):
+    req = urllib.request.Request(url, headers={"User-Agent": f"checkpoint-client/{__version__}"})
+    return opener.open(req, timeout=TIMEOUT)
+
+
+def _guard(fn: Callable[[], Any]) -> Any:
+    try:
+        return fn()
+    except UpdateError:
+        raise
+    except urllib.error.HTTPError as e:
+        raise UpdateError("rate_limited" if e.code in (403, 429) else "http") from None
+    except (socket.timeout, TimeoutError):
+        raise UpdateError("timeout") from None
+    except urllib.error.URLError as e:
+        raise UpdateError("timeout" if isinstance(e.reason, (socket.timeout, TimeoutError)) else "network") from None
+    except OSError:
+        raise UpdateError("network") from None
+
+
+def download_verified(wheel_url: str, sha_url: Optional[str], dest_dir: str, *, opener: Any = None) -> str:
+    """Baja el wheel a `dest_dir` y devuelve su ruta SOLO si su SHA-256 coincide con el del `.sha256`. Lanza
+    UpdateError (`no_sha256`, `not_https`, `sha_mismatch`, `too_large`, `invalid` o de red); nunca deja el fichero."""
+    if not sha_url:
+        raise UpdateError("no_sha256")
+    if not (wheel_url.lower().startswith("https://") and sha_url.lower().startswith("https://")):
+        raise UpdateError("not_https")
+    name = urllib.parse.unquote(urllib.parse.urlsplit(wheel_url).path.rsplit("/", 1)[-1])
+    if parse_wheel_version(name) is None:
+        raise UpdateError("invalid")
+    op = opener or _DOWNLOADER
+
+    def read_sha() -> str:
+        with _open(op, sha_url) as r:
+            return r.read(MAX_SHA).decode("utf-8", "replace")
+
+    expected = parse_sha256(_guard(read_sha), name)
+    if expected is None:
+        raise UpdateError("no_sha256")
+    dest = os.path.join(dest_dir, name)
+
+    def download() -> str:
+        h, total = hashlib.sha256(), 0
+        with _open(op, wheel_url) as r, open(dest, "wb") as out:
+            while True:
+                chunk = r.read(CHUNK)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_WHEEL:
+                    raise UpdateError("too_large")
+                h.update(chunk)
+                out.write(chunk)
+        return h.hexdigest()
+
+    try:
+        got = _guard(download)
+        if got != expected:
+            raise UpdateError("sha_mismatch")
+    except BaseException:
+        try:
+            os.unlink(dest)
+        except OSError:
+            pass
+        raise
+    return dest

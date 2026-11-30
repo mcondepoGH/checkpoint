@@ -856,3 +856,242 @@ def test_client_protocol_is_the_integer_documented():
     from checkpoint_client import PROTOCOL
 
     assert PROTOCOL == 1 and isinstance(PROTOCOL, int) and not isinstance(PROTOCOL, bool)
+
+
+# ---------------------------------------------------------------- update (Linux: pipx)
+import hashlib  # noqa: E402
+import io  # noqa: E402
+import urllib.error  # noqa: E402
+
+from checkpoint_client.install import pipx as pipx_mod  # noqa: E402
+from checkpoint_client.install import systemd  # noqa: E402
+
+NEW_WHEEL = "checkpoint_client-1.2.0-py3-none-any.whl"
+NEW_BODY = b"wheel nuevo"
+NEW_SHA = hashlib.sha256(NEW_BODY).hexdigest()
+REL = "https://github.com/mcondepoGH/checkpoint/releases/download/v1.4.0/"
+
+
+class Net:
+    """Sustituye al opener https de descargas y registra lo pedido."""
+
+    def __init__(self, files):
+        self.files, self.urls = files, []
+
+    def open(self, req, timeout=None):
+        self.urls.append(req.full_url)
+        item = self.files[req.full_url]
+        if isinstance(item, Exception):
+            raise item
+        return io.BytesIO(item)
+
+
+class Env:
+    def __init__(self):
+        self.pipx_calls, self.restarts, self.asked = [], [], []
+        self.pipx_error = None
+        self.restart_result = True
+        self.restart_error = None
+        self.installed_files = None
+
+
+@pytest.fixture
+def upd(fakegithub, home, monkeypatch):
+    """Escenario feliz: Release con wheel 1.2.0 + .sha256, cliente 1.0.0 con pipx, unidad activa, usuario dice «s»."""
+    fakegithub.response = (200, __import__("conftest").release(sha256=True), {})
+    e = Env()
+    e.net = Net({REL + NEW_WHEEL: NEW_BODY, REL + NEW_WHEEL + ".sha256": f"{NEW_SHA}  {NEW_WHEEL}\n".encode()})
+    monkeypatch.setattr(update, "_DOWNLOADER", e.net)
+    monkeypatch.setattr(cli, "__version__", "1.0.0")
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(pipx_mod, "is_pipx_install", lambda *a, **k: True)
+
+    def fake_install(wheel, **k):
+        e.pipx_calls.append(wheel)
+        e.installed_files = Path(wheel).read_bytes()  # el wheel existe y es el verificado
+        if e.pipx_error:
+            raise pipx_mod.PipxError(e.pipx_error)
+
+    def fake_restart(*a, **k):
+        e.restarts.append(1)
+        if e.restart_error:
+            raise systemd.InstallError(e.restart_error)
+        return e.restart_result
+
+    monkeypatch.setattr(pipx_mod, "install_wheel", fake_install)
+    monkeypatch.setattr(systemd, "restart", fake_restart)
+
+    def fake_input(prompt=""):
+        e.asked.append(prompt)
+        return e.answer
+
+    e.answer = "s"
+    monkeypatch.setattr("builtins.input", fake_input)
+    return e
+
+
+def test_update_has_the_approved_help(run, capsys):
+    cli.main(["--help"])
+    assert "update" in capsys.readouterr().out
+    cli.main(["update", "--help"])
+    assert texts.HELP_UPDATE_YES in capsys.readouterr().out
+
+
+def test_update_confirms_with_s_downloads_verifies_installs_and_restarts(upd, fakegithub, run):
+    code, out, err = run("update")
+    assert code == 0 and err == ""
+    assert upd.asked == [texts.UPDATE_ASK]
+    assert upd.pipx_calls and upd.pipx_calls[0].endswith(NEW_WHEEL) and upd.installed_files == NEW_BODY
+    assert upd.restarts == [1]
+    lines = out.splitlines()
+    assert texts.UPDATE_AVAILABLE.format(v="1.2.0", c="1.0.0") in lines
+    assert texts.UPDATE_DONE.format(v="1.2.0") in lines and texts.UPDATE_RESTARTED in lines
+    assert not Path(upd.pipx_calls[0]).exists()  # el temporal se borra
+
+
+@pytest.mark.parametrize("answer", ["", "n", "N", "no", "x", "quizá"])
+def test_update_anything_but_yes_cancels_and_changes_nothing(upd, run, answer):
+    upd.answer = answer
+    code, out, err = run("update")
+    assert code == 0 and texts.UPDATE_CANCELLED in out
+    assert upd.pipx_calls == [] and upd.restarts == [] and upd.net.urls == []
+
+
+@pytest.mark.parametrize("answer", ["s", "S", "sí", "si", "y", "yes", " s "])
+def test_update_accepts_the_yes_answers(upd, run, answer):
+    upd.answer = answer
+    assert run("update")[0] == 0 and len(upd.pipx_calls) == 1
+
+
+def test_update_closed_stdin_cancels(upd, run, monkeypatch):
+    def eof(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof)
+    code, out, _ = run("update")
+    assert code == 0 and texts.UPDATE_CANCELLED in out and upd.pipx_calls == []
+
+
+def test_update_yes_does_not_ask(upd, run):
+    code, out, err = run("update", "--yes")
+    assert code == 0 and upd.asked == [] and len(upd.pipx_calls) == 1
+
+
+def test_update_without_new_version_says_so_and_exits_0(upd, run, monkeypatch):
+    monkeypatch.setattr(cli, "__version__", "1.2.0")
+    code, out, err = run("update")
+    assert code == 0 and out.strip() == texts.UPDATE_UP_TO_DATE.format(v="1.2.0")
+    assert upd.asked == [] and upd.pipx_calls == [] and upd.net.urls == []
+
+
+def test_update_ignores_a_prerelease(upd, fakegithub, run):
+    fakegithub.response = (200, __import__("conftest").release(prerelease=True, sha256=True), {})
+    code, out, _ = run("update", "--yes")
+    assert code == 0 and texts.UPDATE_UP_TO_DATE.format(v="1.0.0") in out and upd.pipx_calls == []
+
+
+def test_update_always_queries_fresh_not_the_cache(upd, fakegithub, run):
+    run("check-update")  # llena la caché
+    run("update", "--yes")
+    assert len(fakegithub.requests) == 2
+
+
+def test_update_does_not_touch_config_or_link(upd, linked, run):
+    before = {n: (Path(settings.config_dir()) / n).read_bytes() for n in os.listdir(settings.config_dir())}
+    run("update", "--yes")
+    after = {n: (Path(settings.config_dir()) / n).read_bytes() for n in before}
+    assert after == before and linked.requests == []
+
+
+def test_update_missing_sha256_installs_nothing(upd, fakegithub, run):
+    fakegithub.response = (200, __import__("conftest").release(sha256=False), {})
+    code, out, err = run("update", "--yes")
+    assert code == 1 and err.strip() == texts.UPDATE_NO_SHA256
+    assert upd.pipx_calls == [] and upd.restarts == [] and upd.net.urls == []
+
+
+def test_update_sha256_mismatch_installs_nothing(upd, run):
+    upd.net.files[REL + NEW_WHEEL + ".sha256"] = f"{'0' * 64}  {NEW_WHEEL}\n".encode()
+    code, out, err = run("update", "--yes")
+    assert code == 1 and err.strip() == texts.UPDATE_SHA_MISMATCH
+    assert upd.pipx_calls == [] and upd.restarts == []
+
+
+def test_update_non_https_wheel_is_not_an_update_and_is_never_downloaded(upd, fakegithub, run):
+    rel = __import__("conftest").release(sha256=True)
+    for a in rel["assets"]:
+        if a["name"] == NEW_WHEEL:
+            a["browser_download_url"] = "http://evil/" + NEW_WHEEL
+    fakegithub.response = (200, rel, {})
+    code, out, err = run("update", "--yes")
+    assert code == 0 and texts.UPDATE_UP_TO_DATE.format(v="1.0.0") in out
+    assert upd.net.urls == [] and upd.pipx_calls == []
+
+
+def test_update_non_https_sha256_counts_as_missing(upd, fakegithub, run):
+    rel = __import__("conftest").release(sha256=True)
+    for a in rel["assets"]:
+        if a["name"].endswith(".sha256"):
+            a["browser_download_url"] = "http://evil/x.sha256"
+    fakegithub.response = (200, rel, {})
+    code, out, err = run("update", "--yes")
+    assert code == 1 and err.strip() == texts.UPDATE_NO_SHA256 and upd.net.urls == []
+
+
+def test_update_download_network_error(upd, run):
+    upd.net.files[REL + NEW_WHEEL] = urllib.error.URLError("sin red")
+    code, out, err = run("update", "--yes")
+    assert code == 1 and out.count("\n") >= 1
+    assert err.strip() == texts.UPDATE_DOWNLOAD_FAILED.format(reason=texts.UPDATE_REASONS["network"])
+    assert upd.pipx_calls == [] and upd.restarts == []
+
+
+def test_update_query_error_exits_1(upd, fakegithub, run):
+    fakegithub.response = (500, {}, {})
+    code, out, err = run("update", "--yes")
+    assert code == 1 and err.strip() == texts.UPDATE_FAILED.format(reason=texts.UPDATE_REASONS["http"])
+    assert upd.pipx_calls == []
+
+
+def test_update_not_pipx_warns_with_the_manual_command_and_touches_nothing(upd, run, monkeypatch):
+    monkeypatch.setattr(pipx_mod, "is_pipx_install", lambda *a, **k: False)
+    code, out, err = run("update", "--yes")
+    cmd = texts.UPDATE_COMMAND.format(url=REL + NEW_WHEEL)
+    assert code == 1 and err.strip() == texts.UPDATE_NOT_PIPX.format(command=cmd)
+    assert upd.asked == [] and upd.net.urls == [] and upd.pipx_calls == [] and upd.restarts == []
+
+
+def test_update_pipx_failure_reports_exits_1_and_does_not_restart(upd, run):
+    upd.pipx_error = "boom"
+    code, out, err = run("update", "--yes")
+    cmd = texts.UPDATE_COMMAND.format(url=REL + NEW_WHEEL)
+    assert code == 1 and err.strip() == texts.UPDATE_PIPX_FAILED.format(reason="boom", command=cmd)
+    assert cmd in err
+    assert upd.restarts == [] and texts.UPDATE_DONE.format(v="1.2.0") not in out
+
+
+def test_update_without_unit_does_not_say_restarted(upd, run):
+    upd.restart_result = False
+    code, out, err = run("update", "--yes")
+    assert code == 0 and texts.UPDATE_DONE.format(v="1.2.0") in out and texts.UPDATE_RESTARTED not in out
+
+
+def test_update_restart_failure_is_reported_after_installing(upd, run):
+    upd.restart_error = "Job failed"
+    code, out, err = run("update", "--yes")
+    assert code == 1 and len(upd.pipx_calls) == 1
+    assert err.strip() == texts.UPDATE_RESTART_FAILED.format(reason="Job failed")
+    assert texts.UPDATE_DONE.format(v="1.2.0") in out
+
+
+def test_update_on_windows_is_not_available_yet(upd, run, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    code, out, err = run("update", "--yes")
+    assert code == 1 and err.strip() == texts.UPDATE_WINDOWS_UNAVAILABLE
+    assert upd.net.urls == [] and upd.pipx_calls == []
+
+
+def test_update_on_other_os_is_unsupported(upd, run, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    code, out, err = run("update", "--yes")
+    assert code == 1 and err.strip() == texts.UPDATE_UNSUPPORTED_OS

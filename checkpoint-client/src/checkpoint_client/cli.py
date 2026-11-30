@@ -1,4 +1,4 @@
-"""CLI de checkpoint-client: link, unlink, games, sync, run, watch, install, uninstall, status, version y check-update.
+"""CLI de checkpoint-client: link, unlink, games, sync, run, watch, install, uninstall, status, version, check-update y update.
 
 Códigos de salida (como `backend/app/cli.py`): 0 correcto, 1 error, 2 uso, 3 conflicto. Los errores van a stderr y todo
 texto visible sale de `texts`. Nunca se imprime ni se registra la clave (`redact`).
@@ -9,6 +9,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import traceback
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -19,7 +20,7 @@ from checkpoint_core.urls import HubUrlError, normalize_hub_url
 from . import PROTOCOL, __version__, hub, locks, keystore, settings, texts, update, watcher, windows_task
 from .hubclient import HubApiError
 from .hub import HubNetworkError
-from .install import systemd
+from .install import pipx, systemd
 from .sync import SyncEngine, hub_result
 
 OK, ERROR, USAGE, CONFLICT = 0, 1, 2, 3
@@ -97,6 +98,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("status", help=texts.HELP_STATUS, description=texts.HELP_STATUS)
     sub.add_parser("version", help=texts.HELP_VERSION, description=texts.HELP_VERSION)
     sub.add_parser("check-update", help=texts.HELP_CHECK_UPDATE, description=texts.HELP_CHECK_UPDATE)
+    upd = sub.add_parser("update", help=texts.HELP_UPDATE, description=texts.HELP_UPDATE)
+    upd.add_argument("--yes", action="store_true", help=texts.HELP_UPDATE_YES)
     return ap
 
 
@@ -587,6 +590,74 @@ def cmd_check_update(a: argparse.Namespace) -> int:
     return OK
 
 
+def _confirm() -> bool:
+    """Pregunta «¿Actualizar? [s/N]»: solo s/sí/y/yes aceptan; cualquier otra cosa (o sin entrada) cancela."""
+    try:
+        answer = input(texts.UPDATE_ASK)
+    except EOFError:
+        return False
+    return answer.strip().lower() in ("s", "si", "sí", "y", "yes")
+
+
+def _update_failure(reason: str) -> "_Exit":
+    if reason == "no_sha256":
+        return _fail(texts.UPDATE_NO_SHA256)
+    if reason == "sha_mismatch":
+        return _fail(texts.UPDATE_SHA_MISMATCH)
+    why = texts.UPDATE_DOWNLOAD_REASONS.get(reason) or texts.UPDATE_REASONS.get(reason, texts.UPDATE_REASONS["http"])
+    return _fail(texts.UPDATE_DOWNLOAD_FAILED.format(reason=why))
+
+
+def cmd_update(a: argparse.Namespace) -> int:
+    """Actualiza el cliente a mano: una función por plataforma (Windows: la subtarea siguiente)."""
+    if sys.platform == "win32":
+        raise _fail(texts.UPDATE_WINDOWS_UNAVAILABLE)
+    if not sys.platform.startswith("linux"):
+        raise _fail(texts.UPDATE_UNSUPPORTED_OS)
+    return _update_linux(a)
+
+
+def _update_linux(a: argparse.Namespace) -> int:
+    """Consulta fresca, confirma, descarga y verifica el wheel (SHA-256) e instala con `pipx install --force`;
+    después reinicia la unidad systemd si existe. No toca la configuración ni la vinculación."""
+    r = update.find_latest(__version__)
+    if r["state"] == "error":
+        raise _fail(
+            texts.UPDATE_FAILED.format(reason=texts.UPDATE_REASONS.get(r["reason"], texts.UPDATE_REASONS["http"]))
+        )
+    if r["state"] != "available":
+        _out(texts.UPDATE_UP_TO_DATE.format(v=r["current"]))
+        return OK
+    _out(texts.UPDATE_AVAILABLE.format(v=r["latest"], c=r["current"]))
+    if not pipx.is_pipx_install():
+        raise _fail(texts.UPDATE_NOT_PIPX.format(command=texts.UPDATE_COMMAND.format(url=r["wheel_url"])))
+    if not r["sha_url"]:
+        raise _fail(texts.UPDATE_NO_SHA256)
+    if not a.yes and not _confirm():
+        _out(texts.UPDATE_CANCELLED)
+        return OK
+    with tempfile.TemporaryDirectory(prefix="checkpoint-client-update-") as tmp:
+        try:
+            wheel = update.download_verified(r["wheel_url"], r["sha_url"], tmp)
+        except update.UpdateError as e:
+            raise _update_failure(e.reason) from None
+        try:
+            pipx.install_wheel(wheel)
+        except pipx.PipxError as e:
+            raise _fail(
+                texts.UPDATE_PIPX_FAILED.format(
+                    reason=e.reason, command=texts.UPDATE_COMMAND.format(url=r["wheel_url"])
+                )
+            ) from None
+    _out(texts.UPDATE_DONE.format(v=r["latest"]))
+    try:
+        if systemd.restart():
+            _out(texts.UPDATE_RESTARTED)
+    except systemd.InstallError as e:
+        raise _fail(texts.UPDATE_RESTART_FAILED.format(reason=e.reason)) from None
+    return OK
+
+
 COMMANDS = {
     "link": cmd_link,
     "unlink": cmd_unlink,
@@ -599,6 +670,7 @@ COMMANDS = {
     "status": cmd_status,
     "version": cmd_version,
     "check-update": cmd_check_update,
+    "update": cmd_update,
 }
 
 

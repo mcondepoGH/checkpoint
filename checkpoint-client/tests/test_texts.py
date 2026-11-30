@@ -61,7 +61,7 @@ def test_engine_error_texts_do_not_mention_deck():
 
 def test_every_format_field_is_filled_by_known_names():
     allowed = {"code", "device", "where", "game", "n", "path", "i", "name", "message", "ok", "c", "e", "url", "min",
-              "s", "log", "key", "value", "reason", "v"}  # fmt: skip
+              "s", "log", "key", "value", "reason", "v", "command"}  # fmt: skip
     for name in dir(texts):
         value = getattr(texts, name)
         if isinstance(value, str):
@@ -81,4 +81,36 @@ def test_update_failure_reasons_approved_by_the_user():
         "rate_limited": "GitHub limitó las consultas, inténtalo más tarde",
         "http": "GitHub respondió con un error",
         "invalid": "la respuesta de GitHub no es válida",
+    }
+
+
+def test_update_texts_approved_by_the_user():
+    assert texts.UPDATE_ASK == "¿Actualizar? [s/N] "
+    assert texts.UPDATE_CANCELLED == "No se ha cambiado nada."
+    assert texts.UPDATE_DONE.format(v="1.2.0") == "Cliente actualizado a la versión 1.2.0."
+    assert texts.UPDATE_RESTARTED == "El vigilante se ha reiniciado con la versión nueva."
+    assert texts.UPDATE_NOT_PIPX.format(command="X") == (
+        "Este cliente no está instalado con pipx, así que no se puede actualizar desde aquí. "
+        "No se ha cambiado nada. Actualízalo a mano: X"
+    )
+    assert texts.UPDATE_NO_SHA256 == (
+        "La versión nueva no trae su fichero .sha256, así que no se puede comprobar. No se ha instalado nada."
+    )
+    assert texts.UPDATE_SHA_MISMATCH == "La descarga no coincide con su SHA-256. No se ha instalado nada."
+    assert texts.UPDATE_DOWNLOAD_FAILED.format(reason="r") == (
+        "No se pudo descargar la versión nueva: r. No se ha cambiado nada."
+    )
+    assert texts.UPDATE_PIPX_FAILED.format(reason="r", command="C") == (
+        "pipx no pudo instalar la versión nueva: r. Vuelve a intentarlo o actualiza a mano: C"
+    )
+    assert texts.UPDATE_RESTART_FAILED.format(reason="r") == (
+        "El cliente se actualizó, pero no se pudo reiniciar el vigilante: r. "
+        "Reinícialo con: systemctl --user restart checkpoint-client.service."
+    )
+    assert texts.HELP_UPDATE == "actualiza el cliente a la última versión (pide confirmación)"
+    assert texts.HELP_UPDATE_YES == "actualiza sin pedir confirmación"
+    assert texts.UPDATE_DOWNLOAD_REASONS == {
+        "not_https": "la dirección de descarga no es https",
+        "too_large": "la descarga es demasiado grande",
+        "invalid": "el nombre del fichero descargado no es válido",
     }

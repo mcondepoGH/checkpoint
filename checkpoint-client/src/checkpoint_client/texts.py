@@ -25,6 +25,8 @@ HELP_STATUS = "muestra la vinculación, la conexión con el hub, el vigilante y 
 HELP_UNLINK = "borra la clave de este equipo (la revocación real se hace en el hub, en Dispositivos)"
 HELP_VERSION = "muestra la versión instalada"
 HELP_CHECK_UPDATE = "comprueba si hay una versión nueva (no instala nada)"
+HELP_UPDATE = "actualiza el cliente a la última versión (pide confirmación)"
+HELP_UPDATE_YES = "actualiza sin pedir confirmación"
 
 # ---------------------------------------------------------------- vinculación
 LINK_CODE = (
@@ -90,6 +92,37 @@ UPDATE_UP_TO_DATE = "El cliente está al día ({v})."
 UPDATE_AVAILABLE = "Hay una versión nueva: {v} (instalada: {c})."
 UPDATE_COMMAND = "pipx install --force {url}"
 UPDATE_FAILED = "No se pudo comprobar la versión nueva: {reason}."
+
+# ---------------------------------------------------------------- actualizar el cliente (`update`)
+# Aprobados por el usuario (tabla «hoy -> propuesta» de la tarjeta), salvo los dos de Windows/SO, provisionales
+# hasta la subtarea de Windows.
+UPDATE_ASK = "¿Actualizar? [s/N] "
+UPDATE_CANCELLED = "No se ha cambiado nada."
+UPDATE_DONE = "Cliente actualizado a la versión {v}."
+UPDATE_RESTARTED = "El vigilante se ha reiniciado con la versión nueva."
+UPDATE_NOT_PIPX = (
+    "Este cliente no está instalado con pipx, así que no se puede actualizar desde aquí. No se ha cambiado nada. "
+    "Actualízalo a mano: {command}"
+)
+UPDATE_NO_SHA256 = (
+    "La versión nueva no trae su fichero .sha256, así que no se puede comprobar. No se ha instalado nada."
+)
+UPDATE_SHA_MISMATCH = "La descarga no coincide con su SHA-256. No se ha instalado nada."
+UPDATE_DOWNLOAD_FAILED = "No se pudo descargar la versión nueva: {reason}. No se ha cambiado nada."
+UPDATE_PIPX_FAILED = (
+    "pipx no pudo instalar la versión nueva: {reason}. Vuelve a intentarlo o actualiza a mano: {command}"
+)
+UPDATE_RESTART_FAILED = (
+    "El cliente se actualizó, pero no se pudo reiniciar el vigilante: {reason}. "
+    "Reinícialo con: systemctl --user restart checkpoint-client.service."
+)
+# PROVISIONALES (hasta la subtarea de Windows):
+UPDATE_WINDOWS_UNAVAILABLE = (
+    "Actualizar desde el cliente aún no está disponible en Windows. Ejecuta el instalador nuevo de la Release."
+)
+UPDATE_UNSUPPORTED_OS = (
+    "Actualizar desde el cliente solo está disponible en Linux (con pipx) y, más adelante, en Windows."
+)
 
 # ---------------------------------------------------------------- errores
 ERR_CONNECTION = "No se pudo conectar con el hub. Revisa la dirección y la red. Hub: {url}."
@@ -202,4 +235,11 @@ UPDATE_REASONS = {
     "rate_limited": "GitHub limitó las consultas, inténtalo más tarde",
     "http": "GitHub respondió con un error",
     "invalid": "la respuesta de GitHub no es válida",
+}
+
+# Motivos de fallo al descargar (además de los de UPDATE_REASONS, que valen también aquí).
+UPDATE_DOWNLOAD_REASONS = {
+    "not_https": "la dirección de descarga no es https",
+    "too_large": "la descarga es demasiado grande",
+    "invalid": "el nombre del fichero descargado no es válido",
 }
