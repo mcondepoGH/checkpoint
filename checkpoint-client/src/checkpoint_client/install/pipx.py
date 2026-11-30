@@ -25,7 +25,9 @@ class PipxError(Exception):
 
 def run_command(argv: List[str], timeout: float = INSTALL_TIMEOUT_S) -> "subprocess.CompletedProcess[str]":
     # pipx parte sus mensajes de error según el ancho del terminal; con un ancho enorme cada error va en una línea.
-    env = {**os.environ, "COLUMNS": WIDE_TERMINAL}
+    # Los pipx recientes crean el entorno con `uv`, que se niega a reemplazar uno existente («A virtual environment
+    # already exists») y hace fallar `install --force`; con esta variable lo reemplaza. Los pipx sin uv la ignoran.
+    env = {**os.environ, "COLUMNS": WIDE_TERMINAL, "UV_VENV_CLEAR": "1"}
     return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", timeout=timeout, check=False, env=env)
 
 

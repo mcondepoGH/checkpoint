@@ -51,7 +51,7 @@ def test_keyring_locked_text_approved_by_the_user():
 def test_version_texts_approved_in_the_card():
     assert texts.UPDATE_UP_TO_DATE.format(v="1.0.0") == "El cliente está al día (1.0.0)."
     assert texts.UPDATE_AVAILABLE.format(v="1.2.0", c="1.0.0") == "Hay una versión nueva: 1.2.0 (instalada: 1.0.0)."
-    assert texts.UPDATE_COMMAND.format(url="https://x/w.whl") == "pipx install --force https://x/w.whl"
+    assert texts.UPDATE_COMMAND.format(url="https://x/w.whl") == "UV_VENV_CLEAR=1 pipx install --force https://x/w.whl"
     assert texts.UPDATE_FAILED.format(reason="x") == "No se pudo comprobar la versión nueva: x."
 
 

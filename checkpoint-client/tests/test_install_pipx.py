@@ -167,3 +167,18 @@ def test_run_command_gives_pipx_a_wide_terminal_so_errors_are_not_split(monkeypa
     assert seen["env"]["COLUMNS"] == "10000"
     assert seen["env"]["PATH"] == __import__("os").environ["PATH"]  # copia del entorno, no lo sustituye
     assert __import__("os").environ["COLUMNS"] == "80"  # no toca el entorno del proceso
+
+
+def test_run_command_sets_uv_venv_clear_so_pipx_with_uv_replaces_the_env(monkeypatch):
+    seen = {}
+
+    def fake_run(argv, **kw):
+        seen.update(kw)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.delenv("UV_VENV_CLEAR", raising=False)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    pipx.run_command(["pipx", "install", "--force", "x.whl"])
+    assert seen["env"]["UV_VENV_CLEAR"] == "1"
+    assert seen["env"]["PATH"] == __import__("os").environ["PATH"]  # conserva el resto del entorno
+    assert "UV_VENV_CLEAR" not in __import__("os").environ  # no toca el entorno del proceso

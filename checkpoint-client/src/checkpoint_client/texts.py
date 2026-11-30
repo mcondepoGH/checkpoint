@@ -90,7 +90,7 @@ INSTALL_NO_SCHTASKS = "schtasks no está disponible en este equipo."
 # ---------------------------------------------------------------- versión
 UPDATE_UP_TO_DATE = "El cliente está al día ({v})."
 UPDATE_AVAILABLE = "Hay una versión nueva: {v} (instalada: {c})."
-UPDATE_COMMAND = "pipx install --force {url}"
+UPDATE_COMMAND = "UV_VENV_CLEAR=1 pipx install --force {url}"
 UPDATE_FAILED = "No se pudo comprobar la versión nueva: {reason}."
 # Aprobados por el usuario (aviso de versión nueva en `status` y en el registro del vigilante).
 UPDATE_HINT = "Actualiza con: checkpoint-client update."

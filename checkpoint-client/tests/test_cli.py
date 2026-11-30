@@ -737,7 +737,7 @@ def test_check_update_announces_a_new_version_and_how_to_update(fakegithub, home
         texts.UPDATE_AVAILABLE.format(v="1.2.0", c=cli.__version__),
         texts.UPDATE_COMMAND.format(url=WHEEL_URL),
     ]
-    assert out.splitlines()[1] == f"pipx install --force {WHEEL_URL}"
+    assert out.splitlines()[1] == f"UV_VENV_CLEAR=1 pipx install --force {WHEEL_URL}"
 
 
 def test_check_update_up_to_date(fakegithub, home, run, monkeypatch):
