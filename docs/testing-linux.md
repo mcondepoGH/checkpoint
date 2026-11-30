@@ -5,7 +5,7 @@ Lista de comprobación manual de la instalación nativa (tarball + servicio de u
 ## Qué está probado y qué no
 
 - Probado en CI (sin systemd real): construcción del tarball, `install.sh --no-login --no-start` en un HOME temporal con venv y dependencias reales, arranque del hub, `/api/session`, la web, el plugin de Deck y `--uninstall`; y los tests del backend con `systemctl`, `systemd-run` y el lanzador simulados.
-- **NO probado con systemd real** (es lo que cubre esta guía): `systemctl --user enable --now/restart`, `loginctl enable-linger`, la unidad con `WantedBy=default.target`, el lanzamiento desacoplado con `systemd-run --user` (unidad transitoria que sobrevive al reinicio del hub y su cgroup), el reinicio del hub durante la actualización con un clic, la vuelta atrás automática si el reinicio falla y la pantalla de espera en un navegador.
+- **Probado a mano con systemd real** (es lo que cubre esta guía; repítela en cada versión que toque la instalación o la actualización): `systemctl --user enable --now/restart`, `loginctl enable-linger`, la unidad con `WantedBy=default.target`, el lanzamiento desacoplado con `systemd-run --user` (unidad transitoria que sobrevive al reinicio del hub y su cgroup), el reinicio del hub durante la actualización con un clic, la vuelta atrás automática si el reinicio falla y la pantalla de espera en un navegador.
 - Texto de la interfaz: `updates.check.textWindows` y `updates.install.windowsNote` se muestran también en Linux (mencionan Windows). Es un fallo conocido de redacción, no de funcionamiento.
 
 ## Preparación
