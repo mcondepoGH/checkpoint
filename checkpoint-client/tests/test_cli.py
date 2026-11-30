@@ -415,7 +415,12 @@ def test_run_without_command_or_with_missing_binary(linked, run):
     code, _, err = run("run", GAME, "--")
     assert code == 2
     code, _, err = run("run", GAME, "--", "/no/existe/juego")
-    assert code == 1 and err.strip() == texts.ERR_RUN_LAUNCH.format(reason="No such file or directory")
+    # el motivo (`strerror`) depende del sistema y de su idioma: se pide al propio sistema
+    try:
+        subprocess.Popen(["/no/existe/juego"])
+    except OSError as e:
+        reason = e.strerror
+    assert code == 1 and err.strip() == texts.ERR_RUN_LAUNCH.format(reason=reason)
     assert [e[0] for e in linked.events] == ["opened", "closed"]  # el «jugando» del hub no se queda colgado
 
 
@@ -508,6 +513,7 @@ def test_python_dash_m_works(home, fakehub):
         **os.environ,
         "HOME": str(home),
         "USERPROFILE": str(home),  # en Windows `expanduser` usa USERPROFILE
+        "PYTHONIOENCODING": "utf-8",  # la tubería de stderr, en UTF-8 y no en la codificación local (cp1252)
         "PYTHONPATH": os.pathsep.join([str(SRC.parent), str(SRC.parents[2] / "checkpoint-core" / "src")]),
     }
     r = subprocess.run(
