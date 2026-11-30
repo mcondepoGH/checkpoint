@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- Instalador de Windows: `/MODE=client` instala «Solo cliente» en silencio (sin ventanas; no vincula, no registra el arranque ni toca la configuración; para y relanza el vigilante `Checkpoint-Client` si existe). Lo usa `checkpoint-client update` en Windows.
+- Release: el wheel del cliente se publica con su `<wheel>.sha256`, que `checkpoint-client update` exige.
+
 ## 2.7.0 (2026-11-30)
 
 Consolida las versiones preliminares 2.7.0-rc.1 y rc.2.

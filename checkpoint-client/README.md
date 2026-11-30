@@ -2,7 +2,7 @@
 
 Cliente de [Checkpoint](../README.md) para Linux y Windows: sincroniza los guardados de tus juegos con el hub por HTTP, con una clave de dispositivo `ckd_` y **sin SSH**. Es una CLI (sin interfaz gráfica ni bandeja). En Windows se instala con el modo «Solo cliente» del instalador del hub (ver «Windows»); el resto de este documento describe la CLI, igual en ambos sistemas salvo donde se indica.
 
-Estado: núcleo, vigilante, arranque automático, llavero y aviso de versión nueva en Linux (`0.1.0`, sin publicar). En Windows, el instalador en modo «Solo cliente» y su flujo están probados en un Windows real con 2.6.0-rc.5 (ver «Windows»).
+Estado: núcleo, vigilante, arranque automático, llavero, aviso de versión nueva y actualización desde el propio cliente (`checkpoint-client update`) en Linux (`0.1.0`, sin publicar). En Windows, el instalador en modo «Solo cliente» y su flujo están probados en un Windows real con 2.6.0-rc.5 (ver «Windows»). `update` está pendiente de probar en Windows y Linux reales: solo lo cubren pruebas automáticas (ver «Actualizar»).
 
 ## Instalación
 
@@ -141,7 +141,7 @@ Ve a Configuración de Windows > Aplicaciones > Aplicaciones instaladas, busca C
 
 ### 7. Actualizar
 
-Descarga el instalador de la nueva versión desde la página de Releases y ejecútalo otra vez, de nuevo con «Solo cliente». Reemplaza el programa y conserva tu vinculación y tus datos. `checkpoint-client check-update` solo te avisa de que hay una versión nueva; no instala nada.
+Ejecuta `checkpoint-client update` (ver [«Actualizar»](#actualizar-update)): descarga el instalador de la versión nueva, lo comprueba y lo lanza por ti, sin pasos manuales. También puedes descargar el instalador de la página de Releases y ejecutarlo otra vez con «Solo cliente»; en los dos casos se conservan tu vinculación y tus datos. `checkpoint-client check-update` solo te avisa de que hay una versión nueva; no instala nada. Pendiente de probar en un Windows real.
 
 ### Solución de problemas
 
@@ -200,6 +200,7 @@ checkpoint-client uninstall                 # quita el arranque automático
 checkpoint-client status                    # vinculación, conexión, vigilante y versión
 checkpoint-client version                   # versión instalada
 checkpoint-client check-update              # avisa si hay una versión nueva (no instala nada)
+checkpoint-client update                    # instala la versión nueva (pregunta antes; --yes sin preguntar)
 ```
 
 `<juego>` es el id que muestra `games`. Códigos de salida: 0 correcto, 1 error, 2 uso, 3 conflicto (no se toca nada).
@@ -223,13 +224,44 @@ Hay una versión nueva: 1.2.0 (instalada: 1.0.0).
 pipx install --force https://github.com/.../checkpoint_client-1.2.0-py3-none-any.whl
 ```
 
-Solo avisa: no descarga ni instala nada, y no hace falta estar vinculado. Reglas:
+`check-update` solo avisa: no descarga ni instala nada, y no hace falta estar vinculado. Para instalar, usa `update` (siguiente sección). Reglas:
 
 - **Release sin wheel** (por ejemplo una Release solo del hub): cuenta como «sin versión nueva» y dice «El cliente está al día». Una pre-release no cuenta (solo canal estable).
 - **Caché:** la última respuesta correcta se guarda hasta 6 horas en `~/.config/checkpoint-client/update_cache.json`, así que una Release recién publicada puede tardar hasta 6 h en avisarse (para forzarlo, borra ese fichero). Un fallo no se guarda.
 - **Fallos:** sin red, tiempo agotado (5 s), límite de consultas de GitHub o respuesta no válida dan «No se pudo comprobar la versión nueva: {motivo}.» y salida 1.
-- Ningún otro comando consulta GitHub (ni `status`, ni `sync`, ni `watch`).
+- Otros que consultan GitHub: `status` (usa esta misma caché de 6 h y, si falla, no dice nada), el vigilante (una vez al arrancar y luego cada 24 h; solo escribe en su registro) y `update` (siempre consulta de nuevo, sin caché). `sync`, `run`, `games` y `link` no lo hacen.
 - Para probar sin red real, la variable `CHECKPOINT_CLIENT_RELEASES_URL` sustituye la URL de la API de Releases.
+
+### Actualizar (`update`)
+
+Pendiente de probar en Windows y Linux reales: hoy solo lo cubren pruebas automáticas (con un GitHub, un pipx y un instalador simulados) y el smoke del instalador en CI.
+
+**Cómo saber que hay una versión nueva.** Tres sitios, todos solo avisan:
+
+- `checkpoint-client status` añade al final «Hay una versión nueva: 1.2.0 (instalada: 1.0.0). Actualiza con: checkpoint-client update.» (si no hay red o no hay versión nueva, no dice nada y no cambia el resultado de `status`).
+- El vigilante lo apunta una vez por versión en su registro (en Linux, `journalctl --user -u checkpoint-client`). No actualiza nada por su cuenta.
+- `checkpoint-client check-update`, a petición.
+
+**Actualizar.**
+
+```bash
+checkpoint-client update          # dice qué versión hay, pregunta «¿Actualizar? [s/N]» y actualiza
+checkpoint-client update --yes    # sin preguntar (para scripts)
+```
+
+Con cualquier respuesta distinta de «s» o «sí» (o sin teclado) no se cambia nada. Si ya estás al día, lo dice y termina. Tu configuración y tu vinculación no cambian: no hace falta volver a hacer `link`.
+
+- **Linux.** Solo si instalaste el cliente con `pipx`. Descarga el wheel de la Release, comprueba su SHA-256 contra el fichero `.sha256` de la misma Release, lo instala con `pipx install --force` y, si el arranque automático (`checkpoint-client install`) está configurado, reinicia el vigilante para que use la versión nueva. Si el cliente no está instalado con pipx, no cambia nada y te da la orden para hacerlo a mano.
+- **Windows.** Solo para el cliente instalado con el instalador («Solo cliente»). Descarga el instalador de la misma Release, comprueba su SHA-256 y lo lanza en segundo plano en modo silencioso (`/MODE=client`) antes de terminar. A los pocos segundos el instalador cierra el cliente, copia los ficheros nuevos y, si existe la tarea `Checkpoint-Client`, vuelve a lanzar el vigilante. Verás «Se ha lanzado el instalador…»; no hay barra de progreso. Al terminar, `checkpoint-client version` da la versión nueva.
+
+**Errores típicos.**
+
+- **«La versión nueva no trae su fichero .sha256…».** La Release no publicó la suma de comprobación y sin ella no se instala nada. Espera a que se publique, o actualiza a mano (Linux: la orden de `check-update`; Windows: el instalador de la página de Releases).
+- **«La descarga no coincide con su SHA-256. No se ha instalado nada.»** La descarga llegó dañada o alterada. Vuelve a intentarlo; si se repite, no instales ese fichero y avisa al responsable del hub.
+- **Sin red** («No se pudo comprobar la versión nueva…» o «No se pudo descargar la versión nueva…»). Comprueba la conexión y repite. No se ha cambiado nada.
+- **«pipx no pudo instalar…».** Repite o usa la orden manual que indica el mensaje.
+- **«…no se pudo reiniciar el vigilante».** El cliente ya está actualizado; reinicia el vigilante con `systemctl --user restart checkpoint-client.service`.
+- **«…no está instalado con pipx» / «…con el instalador de Windows».** Ese cliente no se puede actualizar desde aquí (por ejemplo, una instalación de desarrollo): actualízalo a mano con la orden que muestra.
 
 ### Protocolo con el hub
 

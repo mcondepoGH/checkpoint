@@ -1,5 +1,13 @@
 # Registro de cambios del cliente
 
+## Sin publicar
+
+### Cambios
+
+- **`update`:** `checkpoint-client update [--yes]` consulta la última Release estable (sin caché), pregunta «¿Actualizar? [s/N]» y actualiza. Linux: descarga el wheel, comprueba su SHA-256 con el `.sha256` de la Release, instala con `pipx install --force` (mismo Python del entorno) y reinicia la unidad systemd si existe; sin pipx, no cambia nada y da la orden manual. Windows (cliente instalado con el instalador): descarga el `Checkpoint-Setup-<versión>.exe` de la misma Release, comprueba su SHA-256 y lo lanza desacoplado con `/MODE=client`. No toca la configuración ni la vinculación. Sin `.sha256`, con SHA-256 distinto o sin red, no instala nada. Pendiente de probar en Windows y Linux reales.
+- **Aviso de versión nueva:** `status` añade «Hay una versión nueva: {v} (instalada: {c}). Actualiza con: checkpoint-client update.» (con la caché de 6 h; un fallo no dice nada) y el vigilante lo apunta en su registro una vez por versión (comprueba al arrancar y cada 24 h). Solo avisan.
+- **Release:** el wheel se publica con su `<wheel>.sha256` (`<hash>  <nombre>`).
+
 ## 0.1.0 - sin publicar
 
 Primer núcleo del cliente de Checkpoint para Linux (sin SSH).
