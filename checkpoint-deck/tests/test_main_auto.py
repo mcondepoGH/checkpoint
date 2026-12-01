@@ -382,3 +382,143 @@ def test_disabled_state_and_unmapped_app_give_no_notice_via_main(fake_decky, scr
             sub = tmp_path / f"{i}-{running}"
             sub.mkdir()
             assert _run_event(fake_decky, scripthub, sub, monkeypatch, res, running, appid=appid) == []
+
+
+# ---- suspender y reanudar la Deck (señal PrepareForSleep de logind, vía `Plugin._on_suspend` / `_on_resume`)
+class RecordingRunner:
+    """Sustituye al runner: apunta lo que se encola y, si `slow`, nunca termina de procesar (tope del vigilante)."""
+
+    def __init__(self, auto, slow=False):
+        self.auto, self.slow, self.sent = auto, slow, []
+
+    def submit(self, appid, running):
+        self.auto.mark(appid, running)
+        self.sent.append((appid, running))
+
+    async def wait_idle(self):
+        if self.slow:
+            await asyncio.sleep(60)
+
+    async def close(self):
+        pass
+
+
+def power_plugin(fake_decky, tmp_path, monkeypatch, slow=False):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch)
+
+    async def start():
+        await p._main()
+        await p.auto_runner.close()
+        p.auto_runner = RecordingRunner(p.auto, slow)
+
+    return p, start
+
+
+def test_suspend_closes_open_games_and_resume_reopens_the_same(fake_decky, tmp_path, monkeypatch, caplog):
+    p, start = power_plugin(fake_decky, tmp_path, monkeypatch)
+
+    async def go():
+        await start()
+        p.auto.mark(10, True)
+        p.auto.mark(20, True)
+        await p._on_suspend()
+        mid = (list(p.auto_runner.sent), p.auto.running())
+        await p._on_resume()
+        await p._on_resume()  # una segunda reanudación no repite nada
+        await p._unload()
+        return mid
+
+    with caplog.at_level(logging.INFO):
+        mid = asyncio.run(go())
+    assert mid == ([(10, False), (20, False)], [])
+    assert p.auto_runner.sent == [(10, False), (20, False), (10, True), (20, True)]
+    assert "auto: suspensión: cerrando [10, 20]" in caplog.text
+    assert "auto: reanudación: reabriendo [10, 20]" in caplog.text
+    assert "cierres procesados" in caplog.text
+
+
+def test_suspend_and_resume_without_open_games_do_nothing(fake_decky, tmp_path, monkeypatch, caplog):
+    p, start = power_plugin(fake_decky, tmp_path, monkeypatch)
+
+    async def go():
+        await start()
+        await p._on_suspend()
+        await p._on_resume()
+        await p._unload()
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(go())
+    assert p.auto_runner.sent == []
+    assert "suspensión" not in caplog.text and "reanudación" not in caplog.text
+
+
+def test_suspend_timeout_is_logged_and_resume_still_reopens(fake_decky, tmp_path, monkeypatch, caplog):
+    p, start = power_plugin(fake_decky, tmp_path, monkeypatch, slow=True)
+
+    async def go():
+        await start()
+        p.auto.mark(10, True)
+        try:
+            await asyncio.wait_for(p._on_suspend(), 0.05)  # el tope que pondría el vigilante
+        except asyncio.TimeoutError:
+            pass
+        await p._on_resume()
+        await p._unload()
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(go())
+    assert p.auto_runner.sent == [(10, False), (10, True)]
+    assert "auto: suspensión: tiempo agotado" in caplog.text
+
+
+def test_suspend_and_resume_respect_plugin_outdated(fake_decky, tmp_path, monkeypatch, caplog):
+    p, start = power_plugin(fake_decky, tmp_path, monkeypatch)
+
+    async def go():
+        await start()
+        p.auto.mark(10, True)
+        p._compat = "plugin_outdated"
+        await p._on_suspend()
+        await p._on_resume()
+        await p._unload()
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(go())
+    assert p.auto_runner.sent == []
+    assert "suspensión: descartada: plugin_outdated" in caplog.text
+
+
+def test_wait_idle_waits_for_the_real_runner_to_finish_the_close(fake_decky, scripthub, tmp_path, monkeypatch):
+    save = tmp_path / "deckhome" / "saves" / "uno"
+    hub = scripthub(hub_handler({"path": str(save), "action": "none"}))
+    p = make_plugin(fake_decky, hub.url, tmp_path, monkeypatch)
+    save.mkdir(parents=True)
+    (save / "a.sav").write_bytes(b"1")
+
+    async def go():
+        await p._main()
+        await p.game_event(10, True)
+        await asyncio.wait_for(p.auto_runner.wait_idle(), 10)
+        await p._on_suspend()  # vuelve con el cierre ya avisado al hub
+        closed = any(r.path.endswith("/closed") for r in hub.requests)
+        await p._on_resume()
+        await asyncio.wait_for(p.auto_runner.wait_idle(), 10)
+        opened = [r for r in hub.requests if r.path.endswith("/opened")]
+        await p._unload()
+        return closed, len(opened), p.auto.running()
+
+    closed, n_opened, running = asyncio.run(go())
+    assert closed is True
+    assert n_opened == 2  # la apertura real y la de reanudar
+    assert running == [10]
+
+
+def test_unload_closes_the_power_watcher(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch)
+
+    async def go():
+        await p._main()
+        await p._unload()
+        return p.power._task.done()
+
+    assert asyncio.run(go()) is True

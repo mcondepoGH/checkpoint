@@ -25,7 +25,6 @@ export const configureGame = callable<[appid: number, name: string, path: string
 export const setGameEnabled = callable<[game: string, enabled: boolean], Toggled>("set_game_enabled");
 export const gameEvent = callable<[appid: number, running: boolean], { ok: boolean }>("game_event");
 export const diagGameEvent = callable<[unAppID: string, tipo: string, bRunning: string], { ok: boolean }>("diag_game_event");
-export const diagPowerEvent = callable<[kind: string, runningAppids: number[]], { ok: boolean }>("diag_power_event");
 export const takeNotices = callable<[], Notice[]>("take_notices");
 export const getPrefs = callable<[], { ok: boolean; show_unconfigured: boolean; lutris_lookup?: boolean }>("get_prefs");
 export const setPref = callable<[key: string, value: boolean], { ok: boolean; show_unconfigured?: boolean; lutris_lookup?: boolean }>("set_pref");

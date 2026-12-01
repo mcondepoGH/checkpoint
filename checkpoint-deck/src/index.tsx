@@ -2,10 +2,9 @@ import { staticClasses } from "@decky/ui";
 import { definePlugin } from "@decky/api";
 import { FaCloud } from "react-icons/fa";
 import { Content } from "./Content";
-import { diagGameEvent, diagPowerEvent, gameEvent, takeNotices } from "./api/callables";
+import { diagGameEvent, gameEvent, takeNotices } from "./api/callables";
 import { showToast } from "./components/ui";
 import { startGameWatch, startNoticePump } from "./events/autosync";
-import { startSuspendWatch } from "./events/suspend";
 import { capture, startCapture, stopCapture } from "./events/capture";
 import { stopPairWatch } from "./state/pairing";
 import { runningApps, setShared } from "./state/shared";
@@ -37,14 +36,6 @@ function startAuto(): void {
         // diagnóstico: si falla (p. ej. backend antiguo) se ignora, para no inundar «Fallos detectados»
         diagGameEvent(a, t, r).catch(() => undefined);
       },
-    ),
-    // diagnóstico de suspender y reanudar: solo al log del backend, con los juegos que el plugin cree abiertos
-    startSuspendWatch(
-      (globalThis as { SteamClient?: Parameters<typeof startSuspendWatch>[0] }).SteamClient,
-      (kind) => {
-        diagPowerEvent(kind, [...runningApps.snapshot()]).catch(() => undefined);
-      },
-      () => undefined,
     ),
     startNoticePump(
       takeNotices,

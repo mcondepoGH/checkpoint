@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+### Novedades
+
+- **Suspender y reanudar con un juego abierto:** Steam no avisa de que la Deck se suspende (el hub seguía mostrando «Jugando» y el checkpoint no se subía), así que el plugin escucha a systemd-logind (señal `PrepareForSleep`, con `gdbus monitor`). Al suspender la Deck con un juego abierto se trata como cerrarlo: se sube el checkpoint y el hub deja de mostrar «Jugando»; para ello el plugin pide a logind retrasar la suspensión hasta 4 segundos, dentro del margen de 5 s que systemd da por defecto. Al reanudar se trata como abrirlo de nuevo. Cuando el juego se cierra de verdad, llega el cierre normal. Si faltan `gdbus` o `systemd-inhibit`, el plugin lo anota en el log y sigue sin esa parte. Pendiente de probar en una Deck real.
+- **Retirado el diagnóstico de la 1.6.0-rc.1:** el registro en `SteamClient.System` y las líneas `auto: energía evento=...` ya no existen; las sustituye `auto: suspensión: ...` y `auto: reanudación: ...`.
+
 ## 1.6.0-rc.1 - 2026-12-01
 
 ### Novedades

@@ -118,6 +118,12 @@ class AutoSync:
             self._expire()
             return appid in self._running
 
+    def running(self) -> List[int]:
+        """Appids marcados como abiertos ahora (en el orden en que se abrieron)."""
+        with self._lock:
+            self._expire()
+            return list(self._running)
+
     def pending(self) -> List[str]:
         with self._lock:
             return list(self._pending)
@@ -347,6 +353,11 @@ class AutoRunner:
             t.cancel()
             await asyncio.gather(t, return_exceptions=True)
 
+    async def wait_idle(self) -> None:
+        """Espera a que se procesen los eventos encolados hasta ahora (y los que lleguen mientras). Sin tope propio:
+        quien llama lo pone con `asyncio.wait_for`; cancelar la espera no cancela el evento, que el hilo termina."""
+        await self._queue.join()
+
     async def _work(self) -> None:
         while True:
             timeout = self._retry_s if self._auto.pending() else None
@@ -355,7 +366,10 @@ class AutoRunner:
             except asyncio.TimeoutError:
                 await self._guard(self._auto.retry_pending)
                 continue
-            await self._guard(self._auto.opened if running else self._auto.closed, appid)
+            try:
+                await self._guard(self._auto.opened if running else self._auto.closed, appid)
+            finally:
+                self._queue.task_done()
 
     async def _guard(self, fn: Callable[..., None], *args: Any) -> None:
         try:
