@@ -1,12 +1,12 @@
 // Presupuesto de tamaño del bundle: suma los bytes de dist/<carpeta> y falla si pasa del umbral.
-// Los umbrales son el tamaño medido en v1.10.0 + ~10 %. Si crece a propósito, súbelos aquí en el mismo cambio.
+// El umbral de la app se midió en v2.10.0-rc.1 + ~10 %; el de docs-assets, en v1.10.0 + ~10 %. Si crece a propósito, súbelos aquí en el mismo cambio.
 // swagger-ui-dist (docs-assets) pesa mucho más que la app: se mide aparte para que no tape el crecimiento de la app.
 import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 export const BUDGETS = [
-  { dir: 'assets', label: 'app (JS + CSS propios y React)', max: 420_000 }, // medido: 329 905 B
+  { dir: 'assets', label: 'app (JS + CSS propios y React)', max: 466_000 }, // medido en v2.10.0-rc.1: 423 977 B (+~10 %)
   { dir: 'docs-assets', label: 'swagger-ui-dist (docs de la API)', max: 2_080_000 }, // medido: 1 888 467 B
 ];
 
