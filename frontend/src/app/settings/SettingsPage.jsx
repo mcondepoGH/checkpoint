@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { diffConfig, testDevice as testDeviceApi } from '#src/shared/api/config.js';
 import { deviceId, errorsFor, fromConfig, gamesUsing, idOf, nameOf, pathsOf, removeDevice } from '#src/shared/lib/draft.js';
 import useConfigDraft from '#src/shared/hooks/useConfigDraft.js';
-import SaveDialog from '#src/components/config/SaveDialog.jsx';
-import YamlDialog from '#src/components/config/YamlDialog.jsx';
-import BackupsDialog from '#src/components/config/BackupsDialog.jsx';
-import DiffView from '#src/components/config/DiffView.jsx';
+import SaveDialog from '#src/app/settings/SaveDialog.jsx';
+import YamlDialog from '#src/app/settings/YamlDialog.jsx';
+import BackupsDialog from '#src/app/settings/BackupsDialog.jsx';
+import DiffView from '#src/app/settings/DiffView.jsx';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import { errorText, fieldErrorText, ui } from '#src/shared/lib/errors.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
@@ -13,9 +13,9 @@ import Button from '#src/shared/ui/Button/Button.jsx';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
 import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import { installedVersion } from '#src/shared/lib/updates.js';
-import General from './settings/General.jsx';
-import Library from './settings/Library.jsx';
-import Launchers from './settings/Launchers.jsx';
+import General from './GeneralTab.jsx';
+import Library from './LibraryTab.jsx';
+import Launchers from './LaunchersTab.jsx';
 
 const SUBTABS = ['general', 'library', 'launchers'];
 

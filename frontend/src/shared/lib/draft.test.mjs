@@ -221,7 +221,7 @@ test('isSoloCheckpoint: solo con un dispositivo en la config guardada', () => {
 
 test('Settings pide al menos un dispositivo y Sync pinta la etiqueta Solo checkpoint', () => {
   const src = (f) => fs.readFileSync(new URL(`../../../src/${f}`, import.meta.url), 'utf8');
-  const st = src('pages/settings/Library.jsx');
+  const st = src('app/settings/LibraryTab.jsx');
   assert.match(st, /needOne/);
   assert.doesNotMatch(st, /needTwo/);
   assert.equal((st.match(/\.filter\(\(d\) => d\.name\)\.length < 1/g) || []).length, 1);

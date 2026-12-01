@@ -145,8 +145,8 @@ test('estilos: filas de 44 px, anchos y chip compacto sin tamaños sueltos', () 
   assert.match(prof, /\.profile-group \{[^}]*margin-top: 10px; margin-bottom: 10px;/);
   assert.match(prof, /\.apikey-body \{[^}]*&\[hidden\] \{ display: none; \}/);
   assert.doesNotMatch(prof, /font-size: \d/);
-  assert.match(readScss('styles', '_variables.scss'), /\$bp-xs-tabs: 400px/);
-  assert.match(readScss('styles', '_layout.scss'), /@media \(max-width: v\.\$bp-xs-tabs\) \{\s*\.tab \{ padding: 0 0?\.3rem; \}/);
+  assert.match(readScss('app', 'styles', '_variables.scss'), /\$bp-xs-tabs: 400px/);
+  assert.match(readScss('app', 'styles', '_layout.scss'), /@media \(max-width: v\.\$bp-xs-tabs\) \{\s*\.tab \{ padding: 0 0?\.3rem; \}/);
   assert.match(
     readScss('shared', 'ui', 'WatchBar', '_watch.scss'),
     /@media \(max-width: v\.\$bp-xxs\) \{\s*\.watch-summary \.watch-toggle \{ padding: 0 0?\.3rem; gap: 0?\.2rem; \}/,
@@ -169,10 +169,10 @@ test('Sin login (`noLogin`): el menú no ofrece «Salir»; con login sí', { ski
 });
 
 test('App ya no pinta el aviso de sin login como banner global: lo pasa a Configuración', () => {
-  const src = read('App.jsx');
+  const src = read('app', 'App.jsx');
   assert.ok(!/\{t\('app\.noLogin'\)\}/.test(src));
   assert.ok(!/noLogin && \(/.test(src));
   assert.match(src, /setNoLogin\(s\.noLogin === true\)/);
   assert.match(src, /noLogin=\{noLogin\}/);
-  assert.match(read('pages', 'Settings.jsx'), /<General[^>]*noLogin=\{noLogin\}/);
+  assert.match(read('app', 'settings', 'SettingsPage.jsx'), /<General[^>]*noLogin=\{noLogin\}/);
 });

@@ -17,7 +17,7 @@ test('Autostart no pinta nada sin respuesta del backend (ni en Docker/Linux: sup
 });
 
 test('General incluye la tarjeta de autoarranque', () => {
-  assert.match(readSrc('pages', 'settings', 'General.jsx'), /<Autostart \/>/);
+  assert.match(readSrc('app', 'settings', 'GeneralTab.jsx'), /<Autostart \/>/);
 });
 
 test('textos aprobados de la tarjeta en es y en', () => {

@@ -16,7 +16,7 @@ const walk = (d) =>
 const rel = (f) => path.relative(SRC, f).split(path.sep).join('/');
 
 // Carpetas y ficheros de la estructura antigua que aún no se han migrado (se vacía al terminar la migración).
-const LEGACY = new Set(['App.jsx', 'main.jsx', 'components', 'pages', 'hooks', 'lib', 'styles']);
+const LEGACY = new Set(['components', 'pages', 'hooks', 'lib']);
 
 const STYLE = /\.(?:scss|sass|css)$/;
 const MODULE_ROOT_FILE = /^(?:index\.(?:js|jsx|mjs)|index\.test\.mjs|[A-Z][A-Za-z0-9]*Page\.jsx|[A-Z][A-Za-z0-9]*Page\.test\.mjs)$/;

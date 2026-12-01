@@ -87,7 +87,7 @@ test('juego mixto: sigue con Sincronizar y sin bloque del plugin', { skip }, () 
   assert.ok(has(h, 'btn primary">Sincronizar') && !has(h, 'Subido al hub'));
 });
 
-const css = sass.compile(fileURLToPath(new URL('../../src/styles/main.scss', import.meta.url)), { style: 'expanded' }).css;
+const css = sass.compile(fileURLToPath(new URL('../../src/app/styles/main.scss', import.meta.url)), { style: 'expanded' }).css;
 const rule = (sel) => css.match(new RegExp(`(?:^|\\n)${sel.replace(/[>.]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 
 test('encabezado de tarjeta: separación entre título e insignia y estilo de aviso', () => {

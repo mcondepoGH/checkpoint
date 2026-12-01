@@ -1,8 +1,8 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
-import '#src/styles/main.scss';
-import { registerServiceWorker } from '#src/lib/pwa.js';
+import '#src/app/styles/main.scss';
+import { registerServiceWorker } from '#src/app/lib/pwa.js';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
 import CrashToasts from '#src/shared/ui/CrashToasts/CrashToasts.jsx';
 

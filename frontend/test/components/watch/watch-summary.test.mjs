@@ -128,7 +128,7 @@ test('watchState tolera respuestas raras', { skip }, () => {
 });
 
 test('App: el chip va en la barra superior y hay una sola consulta de vigilancia', () => {
-  const app = fs.readFileSync(path.join(SRC, 'App.jsx'), 'utf8');
+  const app = fs.readFileSync(path.join(SRC, 'app', 'App.jsx'), 'utf8');
   const header = /<header className="topbar">[\s\S]*<\/header>/.exec(app)?.[0] || '';
   assert.ok(header.includes('<WatchSummary') && header.includes('<UpdateBadge') && header.includes('<ProfileMenu'));
   assert.ok(header.indexOf('<WatchSummary') < header.indexOf('<ProfileMenu'));

@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bundle, SRC, readSrc } from '../helpers/bundle.mjs';
-import { readFlat } from '../helpers/source.mjs';
+import { bundle, SRC, readSrc } from './helpers/bundle.mjs';
+import { readFlat } from './helpers/source.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';

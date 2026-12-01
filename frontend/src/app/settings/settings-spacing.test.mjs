@@ -6,9 +6,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import * as sass from 'sass';
-import { bundle } from '../helpers/bundle.mjs';
+import { bundle } from '../../../test/helpers/bundle.mjs';
 
-const css = sass.compile(fileURLToPath(new URL('../../src/styles/main.scss', import.meta.url)), { style: 'expanded' }).css;
+const css = sass.compile(fileURLToPath(new URL('../styles/main.scss', import.meta.url)), { style: 'expanded' }).css;
 
 // Reglas planas {sel, decl}: la regex salta el preludio de @media y toma cada regla interna.
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), decl: m[2] }));
@@ -40,7 +40,7 @@ const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import Settings from '#src/pages/Settings.jsx';
+  import Settings from '#src/app/settings/SettingsPage.jsx';
   export { React, renderToStaticMarkup, i18n, Settings };`,
   { navigator: true, tag: 'ckpt-spacing' },
 );

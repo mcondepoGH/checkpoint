@@ -1,0 +1,22 @@
+// Solo orquesta el orden de las hojas (el orden en cascada importa). Los partials de cada componente o zona
+// viven junto a él (shared/ui/<Nombre>/ y las carpetas de los módulos).
+@use 'themes';
+@use 'base';
+@use 'components';
+@use '../../shared/ui/Input/control';
+@use '../../shared/ui/Button/button';
+@use '../../shared/ui/Alert/alert';
+@use '../../shared/ui/Badge/badge';
+@use '../../shared/ui/Pill/pill';
+@use '../../shared/ui/Switch/switch';
+@use '../../shared/ui/CopyBox/copybox';
+@use '../../shared/ui/Tabs/tabs';
+@use '../../shared/ui/WatchBar/watch';
+@use '../../shared/ui/Field/field';
+@use '../../components/config/config';
+@use '../../components/autosync/autosync';
+@use '../../components/launchers/launchers';
+@use '../../components/launchers/device-select';
+@use 'layout';
+@use '../../components/profile/profile';
+@use '../../shared/ui/EmptyState/empty-state';

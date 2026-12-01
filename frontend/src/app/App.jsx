@@ -12,13 +12,13 @@ import { useWatches } from '#src/hooks/useWatches.js';
 import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
 import { installedVersion, updatesApplicable } from '#src/shared/lib/updates.js';
 import Login from '#src/pages/Login.jsx';
-import Settings from '#src/pages/Settings.jsx';
+import Settings from '#src/app/settings/SettingsPage.jsx';
 import Sync from '#src/pages/Sync.jsx';
 import Versions from '#src/pages/Versions.jsx';
 import { errText, initDefaultLang, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
-import { useTheme } from '#src/hooks/useTheme.js';
+import { useTheme } from '#src/app/hooks/useTheme.js';
 
 // Pestañas: el id es estable; las etiquetas (completa y corta, para móvil) son claves `app.tab.<id>.full|short`.
 const TABS = ['sync', 'versions', 'settings'];

@@ -1,14 +1,14 @@
 // Aviso del modo sin login: ya no es un banner global; vive como tarjeta en Configuración > General y solo con noLogin.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../helpers/bundle.mjs';
-import { en, es } from '../helpers/locales.mjs';
+import { bundle } from '../../../test/helpers/bundle.mjs';
+import { en, es } from '../../../test/helpers/locales.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import General from '#src/pages/settings/General.jsx';
+  import General from '#src/app/settings/GeneralTab.jsx';
   export { React, renderToStaticMarkup, i18n, General };`,
   { navigator: true, tag: 'ckpt-general-nologin' },
 );

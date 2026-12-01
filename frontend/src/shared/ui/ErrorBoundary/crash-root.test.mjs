@@ -48,7 +48,7 @@ test('el aviso discreto pinta role según gravedad, detalles plegados, copiar y 
 });
 
 test('main.jsx monta la raíz con el límite autónomo y el manejador global', () => {
-  const s = readSrc('main.jsx');
+  const s = readSrc('app', 'main.jsx');
   assert.match(s, /<ErrorBoundary standalone/);
   assert.match(s, /CrashToasts/);
 });

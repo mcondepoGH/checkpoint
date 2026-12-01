@@ -42,7 +42,7 @@ test('Button: clases por variante, type=button por defecto y submit explícito',
 test('Button iconOnly: .btn-icon va anidada en .btn (partial del botón), no suelta antes de ella', () => {
   const scss = readFlat(path.join(SRC, 'shared', 'ui', 'Button', '_button.scss'));
   assert.match(scss, /&\.btn-icon\s*\{[^}]*padding: 0/);
-  assert.ok(!/^\.btn-icon/m.test(fs.readFileSync(path.join(SRC, 'styles', '_components.scss'), 'utf8')));
+  assert.ok(!/^\.btn-icon/m.test(fs.readFileSync(path.join(SRC, 'app', 'styles', '_components.scss'), 'utf8')));
 });
 
 test('Button iconOnly: borde transparente en reposo, cuadro en hover/focus-visible/active, icono a $icon-btn (1.25rem)', () => {
@@ -52,7 +52,7 @@ test('Button iconOnly: borde transparente en reposo, cuadro en hover/focus-visib
   assert.match(block, /&:focus-visible/);
   assert.match(block, /&:hover:not\(:disabled\)/);
   assert.match(block, /width: v\.\$icon-btn; height: v\.\$icon-btn/);
-  assert.match(fs.readFileSync(path.join(SRC, 'styles', '_variables.scss'), 'utf8'), /\$icon-btn: 1\.25rem/);
+  assert.match(fs.readFileSync(path.join(SRC, 'app', 'styles', '_variables.scss'), 'utf8'), /\$icon-btn: 1\.25rem/);
 });
 
 test('Badge: estado como clase; sin estado queda neutra', { skip }, () => {

@@ -16,7 +16,7 @@ const { mod: m, skip } = await bundle(
   import DeviceCard from '#src/components/config/DeviceCard.jsx';
   import GameCard from '#src/components/config/GameCard.jsx';
   import ConflictDialog from '#src/components/sync/ConflictDialog.jsx';
-  import DiffView from '#src/components/config/DiffView.jsx';
+  import DiffView from '#src/app/settings/DiffView.jsx';
   import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
   import UpdateBadge from '#src/components/updates/UpdateBadge.jsx';
   import SshConnection from '#src/components/keyhelp/SshConnection.jsx';
@@ -167,7 +167,7 @@ test('login limpio: sin selector de idioma ni de tema', { skip }, () => {
 });
 
 test('cabecera de la app (con sesión): idioma, tema y salir viven en el perfil, no en la barra', () => {
-  const app = readFlat(path.join(SRC, 'App.jsx'));
+  const app = readFlat(path.join(SRC, 'app', 'App.jsx'));
   const login = fs.readFileSync(path.join(SRC, 'pages', 'Login.jsx'), 'utf8');
   const header = app.slice(app.indexOf('<header'), app.indexOf('</header>'));
   assert.match(header, /<AppIcon className="brand-logo" \/>/);
@@ -175,14 +175,14 @@ test('cabecera de la app (con sesión): idioma, tema y salir viven en el perfil,
   assert.doesNotMatch(header, /LanguageSelect|<Icon |tool-label/);
   // El perfil es lo último de la barra (extremo derecho).
   assert.ok(header.lastIndexOf('<ProfileMenu') > header.lastIndexOf('<UpdateBadge'));
-  const css = readFlat(path.join(SRC, 'styles', '_layout.scss'));
+  const css = readFlat(path.join(SRC, 'app', 'styles', '_layout.scss'));
   // Pestañas: etiqueta corta oculta en escritorio. Sin restos de los controles movidos.
   assert.match(css, /\.tab \.short \{ display: none; \}/);
   assert.doesNotMatch(css, /tool-label|lang-select|lang-code/);
   // El icono de la app se ve también en móvil estrecho (a la izquierda).
   assert.doesNotMatch(css, /\.brand \{ display: none; \}/);
   // A <= 340 px (con el aviso de actualización) se reduce el relleno/gap de las pestañas; los textos siguen completos.
-  const vars = fs.readFileSync(path.join(SRC, 'styles', '_variables.scss'), 'utf8');
+  const vars = fs.readFileSync(path.join(SRC, 'app', 'styles', '_variables.scss'), 'utf8');
   assert.match(vars, /\$bp-xxs: 340px/);
   const narrow = css.slice(css.indexOf('@media (max-width: v.$bp-xxs)'));
   assert.match(narrow, /\.tab \{ padding: 0 0?\.15rem; \}/);

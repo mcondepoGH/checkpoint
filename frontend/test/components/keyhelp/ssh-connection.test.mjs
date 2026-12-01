@@ -10,7 +10,7 @@ const { mod: m, skip } = await bundle(
   import { i18n } from '#src/shared/hooks/useI18n.js';
   import SshConnection from '#src/components/keyhelp/SshConnection.jsx';
   import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
-  import Launchers from '#src/pages/settings/Launchers.jsx';
+  import Launchers from '#src/app/settings/LaunchersTab.jsx';
   export { React, renderToStaticMarkup, i18n, SshConnection, KeyHelp, Launchers };`,
   { navigator: true, tag: 'ckpt-ssh' },
 );
@@ -60,5 +60,5 @@ test('Lanzadores: «Conexión SSH» va el primero, antes del card de lanzadores;
   const h = R('Launchers', { games: [] });
   const ssh = h.indexOf('Conexión SSH');
   assert.ok(ssh >= 0 && ssh < h.indexOf('launchers-panel'), 'orden');
-  assert.ok(!readSrc('pages', 'settings', 'Library.jsx').includes('keyhelp'));
+  assert.ok(!readSrc('app', 'settings', 'LibraryTab.jsx').includes('keyhelp'));
 });

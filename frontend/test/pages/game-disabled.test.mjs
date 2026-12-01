@@ -134,7 +134,7 @@ test(
     assert.ok(!/<p>\s*<span class="pill/.test(h), 'sin fila <p> propia para la etiqueta');
     assert.equal((h.match(/Solo checkpoint/g) || []).length, 1, 'solo la lleva el juego de un dispositivo');
     assert.ok(has(h, 'class="game-last"'), 'meter y última sync en un bloque inferior');
-    const css = fs.readFileSync(new URL('../../src/styles/_components.scss', import.meta.url), 'utf8');
+    const css = fs.readFileSync(new URL('../../src/app/styles/_components.scss', import.meta.url), 'utf8');
     assert.match(css, /\.game-last\s*\{[^}]*margin-top:\s*auto/);
   },
 );
