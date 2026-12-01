@@ -16,8 +16,6 @@ from app.shared.api.auth import Auth
 from app.shared.api.deps import require
 from app.shared.api.middleware import RequestDebugLog
 from app.api.routers import (
-    profile,
-    session,
     spa,
 )
 from app.modules.sync import scheduler as scheduler_router
@@ -37,6 +35,8 @@ from app.modules.steam import router as steam
 from app.modules.hook import docs as hook_docs
 from app.modules.hook import router as hook
 from app.modules.sync import router as sync
+from app.modules.session import profile
+from app.modules.session import router as session
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys

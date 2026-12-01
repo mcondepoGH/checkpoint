@@ -152,7 +152,7 @@ def test_current_user_is_the_single_point(logged, monkeypatch):
     """La gestión de la key resuelve el usuario por `current_user`: sustituirlo cambia de qué usuario es la key."""
     import inspect
     from app.shared.api import deps
-    from app.api.routers import profile
+    from app.modules.session import profile
 
     src = inspect.getsource(deps)
     assert "auth.user" in src and src.count("def current_user") == 1
