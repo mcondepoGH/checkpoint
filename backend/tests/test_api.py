@@ -234,7 +234,7 @@ def test_deck_plugin_info_exposes_checkpoint_protocol(client, tmp_path, monkeypa
     import json
     import zipfile
 
-    from app.services import deckplugin
+    from app.modules.deck import service as deckplugin
 
     def zip_with(pkg):
         buf = io.BytesIO()

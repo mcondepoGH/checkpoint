@@ -11,7 +11,7 @@ from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 
 from app.core.errors import ApiError
-from app.services import deckplugin
+from app.modules.deck import service as deckplugin
 
 router = APIRouter(prefix="/api/deck", include_in_schema=False)  # público: fuera del Swagger de la API key
 HEADERS = {"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"}

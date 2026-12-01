@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app.shared.api.auth import Auth
 from app.core import settings
 from app.main import create_app
-from app.services import deckplugin
+from app.modules.deck import service as deckplugin
 
 
 def make_zip(path, version="1.2.3", with_package=True, protocol=1):

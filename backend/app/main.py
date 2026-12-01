@@ -16,7 +16,6 @@ from app.shared.api.auth import Auth
 from app.shared.api.deps import require
 from app.shared.api.middleware import RequestDebugLog
 from app.api.routers import (
-    deck,
     hook,
     pairing,
     profile,
@@ -34,6 +33,7 @@ from app.modules.config import router as config
 from app.modules.games import docs as games_docs
 from app.modules.games import router as games
 from app.modules.system import router as system
+from app.modules.deck import router as deck
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys
