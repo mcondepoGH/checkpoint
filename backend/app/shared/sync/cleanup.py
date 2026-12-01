@@ -1,7 +1,7 @@
 """Limpieza de METADATOS de dispositivos borrados de la config: línea base (`state/<juego>.json`), staging
 (`staging/<juego>/<id>/`) y conflictos/resoluciones (`resolutions/<juego>.json`).
 
-NUNCA toca versiones ni el hub: son datos del usuario y su destino lo decide él (ver `services/orphans`). Cada juego se
+NUNCA toca versiones ni el hub: son datos del usuario y su destino lo decide él (ver `modules/orphans/service.py`). Cada juego se
 limpia con su lock (no bloqueante): si hay una sync u operación en curso, ese juego se salta y queda para otra vez."""
 
 import logging

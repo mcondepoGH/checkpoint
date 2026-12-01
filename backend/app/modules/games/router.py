@@ -1,12 +1,12 @@
 """API externa de juegos (API key, `GET /api/games`): lista de juegos y su último estado, para dispositivos sin SSH.
 Se publica en el Swagger (tag `docs.GAMES_TAG`); documentación en `docs.py`. No choca con
-`/api/games/{game}/hook-status` (sesión, `routers/sync.py`): otra ruta."""
+`/api/games/{game}/hook-status` (sesión, `modules/sync/router.py`): otra ruta."""
 
 import logging
 
 from fastapi import APIRouter, Depends
 
-from app.services.context import AppContext
+from app.context import AppContext
 from app.shared.sync.status import read_statuses
 from app.modules.games import docs
 from app.shared.api.docs.common import R401, R429

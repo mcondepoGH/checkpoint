@@ -1,4 +1,4 @@
-"""Autoarranque en Windows con una Tarea Programada «al iniciar sesión» (services/autostart.py). Todo con mocks:
+"""Autoarranque en Windows con una Tarea Programada «al iniciar sesión» (modules/system/service.py). Todo con mocks:
 `schtasks` no existe en Linux, así que se inyecta el ejecutor de comandos."""
 
 import subprocess

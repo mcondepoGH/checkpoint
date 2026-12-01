@@ -199,7 +199,7 @@ def write_winner_to_hub(
     """Aplica el ganador al hub: guarda en una versión nueva cada directorio perdedor (`losers`: {origen: directorio},
     solo los que tienen datos; siempre ANTES de sobrescribir) y, con `replace_hub`, sustituye `data/hub/<juego>` por
     `src` de forma casi atómica. Devuelve el nombre de la versión creada (None si no hubo perdedores).
-    El llamador tiene el lock del juego. Lo comparten la sync clásica y la subida HTTP (`services.hooks`)."""
+    El llamador tiene el lock del juego. Lo comparten la sync clásica y la subida HTTP (`modules.hook.service`)."""
     new_version = None
     if losers:
         vdir = _new_version_dir(data_dir, game)

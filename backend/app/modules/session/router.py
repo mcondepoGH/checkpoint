@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.core import settings
 from app.core.errors import error_response
-from app.services.context import AppContext
+from app.context import AppContext
 from app.shared.api.deps import COOKIE, body_json, client_ip, get_ctx, public_router
 
 api_log = logging.getLogger(

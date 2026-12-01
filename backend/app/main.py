@@ -1,7 +1,7 @@
 """API FastAPI. Motivo de FastAPI: pydantic ya valida la config y SSE/streaming vienen incluidos.
 
-Solo monta la app: estado compartido (`services.context.AppContext`), middleware, routers por tema (`api/routers`),
-documentación (`api/docs`) y SPA. Puntos de entrada estables: `app.main:app_factory` y `app.cli`."""
+Solo monta la app: estado compartido (`context.AppContext`), middleware, routers de cada módulo (`modules/<módulo>/router.py`),
+documentación (`shared/api/docs`, con los tags de cada módulo) y SPA (`spa.py`). Puntos de entrada estables: `app.main:app_factory` y `app.cli`."""
 
 import asyncio
 import logging
@@ -15,10 +15,7 @@ from app.shared.api import docs
 from app.shared.api.auth import Auth
 from app.shared.api.deps import require
 from app.shared.api.middleware import RequestDebugLog
-from app.api.routers import (
-    spa,
-)
-from app.modules.sync import scheduler as scheduler_router
+from app import spa
 from app.modules.updates import router as updates_router
 from app.modules.versions import router as versions
 from app.modules.devices import router as devices
@@ -38,7 +35,7 @@ from app.modules.sync import router as sync
 from app.modules.session import profile
 from app.modules.session import router as session
 from app.core import bootstrap, updates
-from app.services.context import AppContext
+from app.context import AppContext
 from app.modules.devices.service import prune_device_keys
 from app.shared.users import avatar
 
@@ -94,7 +91,6 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
         profile.router,
         config.router,
         devices.router,
-        scheduler_router.router,
         updates_router.router,
         system.router,
         sync.router,

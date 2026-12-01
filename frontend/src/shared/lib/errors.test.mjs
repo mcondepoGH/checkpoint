@@ -43,11 +43,11 @@ test('errorText: sin code usa el texto; code sin traducción usa reason o el cod
   assert.equal(errorText({ code: 'err.zz.nueva', params: {} }, t), 'err.zz.nueva');
 });
 
-// Código de la capa web: main.py, los routers de api/, la lógica de services/ y lo común de shared/ (api, runs y status de sync).
+// Código de la capa web: main.py, context.py, spa.py, los módulos (router y servicio) y lo común de shared/ (api, runs y status de sync).
 function apiSources() {
   const root = new URL('../../../../backend/app/', import.meta.url);
-  const files = ['main.py'];
-  for (const d of ['api', 'services', 'shared/api', 'shared/sync']) {
+  const files = ['main.py', 'context.py', 'spa.py'];
+  for (const d of ['modules', 'shared/api', 'shared/sync']) {
     for (const f of fs.readdirSync(new URL(`${d}/`, root), { recursive: true })) if (f.endsWith('.py')) files.push(`${d}/${f}`);
   }
   return files.map((f) => fs.readFileSync(new URL(f, root), 'utf8')).join('\n');

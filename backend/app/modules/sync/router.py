@@ -1,4 +1,5 @@
-"""Sync manual, ejecuciones (log en directo), estado por juego y vigilancias de cierre para la UI."""
+"""Sync manual, ejecuciones (log en directo), estado por juego, vigilancias de cierre, y ajustes e historial del
+planificador (sync automática) para la UI."""
 
 import json
 import logging
@@ -8,13 +9,14 @@ from fastapi import Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.core.errors import ApiError
-from app.services.context import AppContext
+from app.core.errors import ApiError, error_response
+from app.context import AppContext
 from app.shared.sync.runs import start_manual_sync
 from app.shared.sync.status import read_statuses
 from app.shared.time import iso, utcnow
 from app.shared.sync import resolution
-from app.shared.api.deps import body_json_limited, get_ctx, internal_router
+from app.shared.users import history
+from app.shared.api.deps import body_json, body_json_limited, get_ctx, internal_router
 
 api_log = logging.getLogger(
     "checkpoint.api"
@@ -112,3 +114,37 @@ def stream(run_id: str, ctx: AppContext = Depends(get_ctx)):
 def status(ctx: AppContext = Depends(get_ctx)):
     cfg = ctx.store.snapshot().cfg
     return read_statuses(cfg.games if cfg else {})
+
+
+@router.get("/api/scheduler")
+def get_scheduler(ctx: AppContext = Depends(get_ctx)):
+    st = ctx.scheduler.state()
+    api_log.debug(
+        "scheduler estado: %s", {k: v for k, v in st.items() if isinstance(v, (bool, int, float, str, type(None)))}
+    )
+    return st
+
+
+@router.put("/api/scheduler")
+async def put_scheduler(request: Request, ctx: AppContext = Depends(get_ctx)):
+    body = await body_json(request)
+    try:
+        res = ctx.scheduler.update(body)
+        api_log.debug("scheduler actualizado: campos=%s", sorted(body))
+        return res
+    except ValueError as e:
+        api_log.debug(
+            "scheduler actualizar: inválido en %s", sorted(e.args[0]) if isinstance(e.args[0], dict) else e.args[0]
+        )
+        return error_response(422, "err.main.settings_invalid", extra={"errors": e.args[0]})
+
+
+@router.get("/api/scheduler/history")
+def get_scheduler_history(
+    limit: int = Query(history.MAX_ENTRIES, ge=1, le=history.MAX_ENTRIES), ctx: AppContext = Depends(get_ctx)
+):
+    snap = ctx.store.snapshot()
+    games = snap.cfg.games if snap.cfg else {}
+    entries = history.annotate(history.read(limit), games)
+    api_log.debug("scheduler history: limit=%d devueltas=%d", limit, len(entries))
+    return {"entries": entries}

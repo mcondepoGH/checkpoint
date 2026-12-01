@@ -5,7 +5,7 @@ from fastapi import Depends, Request
 from app.core import settings
 from app.core.errors import ApiError
 from app.modules.orphans import service as svc
-from app.services.context import AppContext
+from app.context import AppContext
 from app.shared.api.deps import body_json, get_ctx, internal_router
 
 router = internal_router()
@@ -52,7 +52,7 @@ async def trash_orphans(request: Request, ctx: AppContext = Depends(get_ctx)):
 
 @router.post("/api/orphans/relocate")
 async def relocate_orphan(request: Request, ctx: AppContext = Depends(get_ctx)):
-    """Reubica el huérfano de juego `id` (con su `token`) en el juego `target` de la config: ver `services.orphans.relocate`."""
+    """Reubica el huérfano de juego `id` (con su `token`) en el juego `target` de la config: ver `service.relocate`."""
     body = await body_json(request)
     item_id, token, target = body.get("id"), body.get("token"), body.get("target")
     if not all(isinstance(x, str) for x in (item_id, token, target)):

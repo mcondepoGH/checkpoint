@@ -5,7 +5,7 @@
   mismo 401, y los fallos cuentan para el 429 por IP). Alcance: únicamente los juegos que tienen ese dispositivo.
 - `session`: sugerencias y descartes para la web (cookie + Origin en las escrituras, como `/api/pairing/pending`).
 
-Toda respuesta lleva `Cache-Control: no-store`. La lógica está en `services/steam.py`; documentación en
+Toda respuesta lleva `Cache-Control: no-store`. La lógica está en `service.py`; documentación en
 `docs.py`."""
 
 import logging
@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from app.shared.config.store import InvalidConfig
 from app.core.errors import ApiError, error_response
 from app.modules.steam import service as svc
-from app.services.context import AppContext
+from app.context import AppContext
 from app.modules.steam import docs
 from app.shared.api.docs.common import R401, R401_SESSION, R403_ORIGIN, R429
 from app.shared.api.deps import Principal, body_json, get_ctx, hook_device, require

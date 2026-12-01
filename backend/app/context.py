@@ -1,5 +1,5 @@
 """Estado compartido de la app (una instancia por `create_app`): sesión, config, ejecuciones, scheduler, hook y
-comprobador de actualizaciones. Los routers lo reciben con `Depends(get_ctx)` (ver `api/deps.py`); no hay globales."""
+comprobador de actualizaciones. Los routers lo reciben con `Depends(get_ctx)` (ver `shared/api/deps.py`); no hay globales."""
 
 from typing import Callable, Optional
 

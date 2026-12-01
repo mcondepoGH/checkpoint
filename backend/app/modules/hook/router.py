@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.services.context import AppContext
+from app.context import AppContext
 from app.modules.hook import docs
 from app.shared.api.docs.common import R401, R429
 from app.core import protocol

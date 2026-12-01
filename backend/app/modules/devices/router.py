@@ -7,7 +7,7 @@ import logging
 from fastapi import Depends, Path, Response
 
 from app.core.errors import ApiError
-from app.services.context import AppContext
+from app.context import AppContext
 from app.shared.users import apikey
 from app.shared.api.deps import current_user, get_ctx, internal_router
 

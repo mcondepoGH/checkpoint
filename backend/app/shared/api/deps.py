@@ -12,7 +12,7 @@ from app.core.errors import ApiError
 from app.shared.users import apikey, avatar
 
 if TYPE_CHECKING:  # solo para tipar: shared no depende de la raíz de composición en tiempo de ejecución
-    from app.services.context import AppContext
+    from app.context import AppContext
 
 api_log = logging.getLogger(
     "checkpoint.api"
@@ -168,5 +168,5 @@ def public_router() -> APIRouter:
 
 def internal_router() -> APIRouter:
     """Router interno de la web (con sesión): fuera del Swagger. Los routers nuevos salen ocultos por defecto.
-    Solo el router `hook` se publica (ver `routers/hook.py`)."""
+    Solo el router `hook` se publica (ver `modules/hook/router.py`)."""
     return APIRouter(include_in_schema=False, dependencies=[Depends(require)])

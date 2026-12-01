@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core import updates
 from app.core.errors import error_body, error_response
 from app.modules.updates import service as selfupdate
-from app.services.context import AppContext
+from app.context import AppContext
 from app.shared.api.deps import body_json, get_ctx, internal_router
 
 api_log = logging.getLogger(

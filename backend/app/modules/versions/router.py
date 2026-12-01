@@ -3,7 +3,7 @@
 from fastapi import Depends, Request
 
 from app.modules.versions import service as versions_svc
-from app.services.context import AppContext
+from app.context import AppContext
 from app.shared.api.deps import body_json, get_ctx, internal_router
 
 router = internal_router()

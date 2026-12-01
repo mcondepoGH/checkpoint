@@ -1,7 +1,7 @@
 """Vinculación de dispositivos por solicitud y código. DOS superficies en el mismo prefijo `/api/pairing`:
 
 - PÚBLICA, sin key ni sesión (`POST /requests`, `GET /requests/{id}`): es el ÚNICO endpoint de Checkpoint sin
-  credencial previa. Mitigaciones en `services/pairing.py` (límites por IP y globales, caducidad, secretos largos) y
+  credencial previa. Mitigaciones en `service.py` (límites por IP y globales, caducidad, secretos largos) y
   aquí (fallos de secreto cuentan para el bloqueo por IP).
 - CON SESIÓN (cookie + Origin en las escrituras, como `/api/devices/{id}/apikey`): listar, aceptar y rechazar.
 
@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.shared.config.store import InvalidConfig
 from app.core.errors import ApiError, error_response
-from app.services.context import AppContext
+from app.context import AppContext
 from app.modules.pairing import docs
 from app.shared.api.docs.common import R401_SESSION, R403_ORIGIN
 from app.shared.api.deps import body_json, client_ip, get_ctx, require

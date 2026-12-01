@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 BACKEND = Path(__file__).resolve().parents[2] / "backend"
-sys.path[:0] = [str(BACKEND), str(BACKEND / "tests")]
+sys.path[:0] = [str(BACKEND), str(BACKEND / "tests"), str(BACKEND / "tests" / "modules" / "hook")]
 
 try:
     import httpx
