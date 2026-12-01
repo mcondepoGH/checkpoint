@@ -7,7 +7,7 @@
 
 El secreto de la solicitud viaja en la cabecera `X-Pairing-Secret` y NUNCA en la URL: las URL acaban en logs de
 accesos, de proxies inversos, en el historial y en `Referer`; una cabecera no. Todas las respuestas llevan
-`Cache-Control: no-store`. Documentación en `api/docs/pairing.py`."""
+`Cache-Control: no-store`. Documentación en `docs.py`."""
 
 import logging
 from typing import Optional
@@ -18,7 +18,8 @@ from starlette.concurrency import run_in_threadpool
 from app.shared.config.store import InvalidConfig
 from app.core.errors import ApiError, error_response
 from app.services.context import AppContext
-from app.shared.api import docs
+from app.modules.pairing import docs
+from app.shared.api.docs.common import R401_SESSION, R403_ORIGIN
 from app.shared.api.deps import body_json, client_ip, get_ctx, require
 
 api_log = logging.getLogger(
@@ -43,7 +44,7 @@ session = APIRouter(
     prefix="/api/pairing/pending",
     tags=[docs.PAIRING_SESSION_TAG],
     dependencies=[Depends(require), Depends(_no_store)],
-    responses={401: docs.R401_SESSION, 403: docs.R403_ORIGIN},
+    responses={401: R401_SESSION, 403: R403_ORIGIN},
 )
 
 

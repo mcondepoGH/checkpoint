@@ -11,7 +11,7 @@ from app.shared.sync.scheduler import Scheduler
 from app.modules.games.service import resolve_game_id
 from app.modules.orphans import service as orphans
 from app.services.hooks import HookService
-from app.services.pairing import PairingService
+from app.modules.pairing.service import PairingService
 from app.shared.sync.runs import RunRegistry, game_busy
 from app.modules.updates.service import SelfUpdater, sync_running
 from app.services.steam import SteamService

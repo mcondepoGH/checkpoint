@@ -31,7 +31,7 @@ KEY_KINDS = {
     "/api/hook/{game}/commit": "device",
     "/api/hook/{game}/resolution": "device",
     "/api/games": "any",
-    # Vinculación de dispositivos (`routers/pairing.py`): "public" = sin credencial (único caso), "pairing_secret" =
+    # Vinculación de dispositivos (`modules/pairing/router.py`): "public" = sin credencial (único caso), "pairing_secret" =
     # secreto de la solicitud en `X-Pairing-Secret`, "session" = cookie de sesión web.
     "/api/pairing/requests": "public",
     "/api/pairing/requests/{request_id}": "pairing_secret",
@@ -63,7 +63,6 @@ KEY_NOTES = {
     "key no vale aquí.",
 }
 API_PREFIX = "/api/hook/"
-PAIRING_PREFIX = "/api/pairing/"
 DOCS_URL = "/api/docs"
 OPENAPI_URL = "/api/openapi.json"
 ASSETS_URL = "/api/docs-assets"

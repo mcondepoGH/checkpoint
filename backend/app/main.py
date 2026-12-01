@@ -17,7 +17,6 @@ from app.shared.api.deps import require
 from app.shared.api.middleware import RequestDebugLog
 from app.api.routers import (
     hook,
-    pairing,
     profile,
     session,
     spa,
@@ -34,6 +33,8 @@ from app.modules.games import docs as games_docs
 from app.modules.games import router as games
 from app.modules.system import router as system
 from app.modules.deck import router as deck
+from app.modules.pairing import docs as pairing_docs
+from app.modules.pairing import router as pairing
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys
@@ -67,8 +68,11 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
         openapi_tags=[
             {"name": docs.TAG, "description": docs.TAG_DESCRIPTION},
             {"name": games_docs.GAMES_TAG, "description": games_docs.GAMES_TAG_DESCRIPTION},
-            {"name": docs.PAIRING_TAG, "description": docs.PAIRING_TAG_DESCRIPTION},
-            {"name": docs.PAIRING_SESSION_TAG, "description": docs.PAIRING_SESSION_TAG_DESCRIPTION},
+            {"name": pairing_docs.PAIRING_TAG, "description": pairing_docs.PAIRING_TAG_DESCRIPTION},
+            {
+                "name": pairing_docs.PAIRING_SESSION_TAG,
+                "description": pairing_docs.PAIRING_SESSION_TAG_DESCRIPTION,
+            },
             {"name": docs.STEAM_TAG, "description": docs.STEAM_TAG_DESCRIPTION},
             {"name": docs.STEAM_SESSION_TAG, "description": docs.STEAM_SESSION_TAG_DESCRIPTION},
         ],

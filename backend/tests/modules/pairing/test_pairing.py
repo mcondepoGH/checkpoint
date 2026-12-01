@@ -13,7 +13,7 @@ from app.shared.api.auth import Auth
 from app.shared.config.models import validate_config
 from app.core import settings
 from app.main import create_app
-from app.services import pairing
+from app.modules.pairing import service as pairing
 from app.shared.users import apikey
 from test_hook_fingerprint import PW, Env
 
