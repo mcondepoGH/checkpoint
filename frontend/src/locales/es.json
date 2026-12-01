@@ -274,7 +274,10 @@
     },
     "versions": {
       "legend": "Versiones guardadas",
-      "max": "Máx. de versiones por juego"
+      "max": "Máx. de versiones por juego",
+      "saved": "Guardado.",
+      "conflict": "config.yaml cambió por fuera: recarga para ver los cambios y vuelve a guardar.",
+      "reload": "Recargar"
     },
     "devices": "Dispositivos",
     "addDevice": "Añadir dispositivo",

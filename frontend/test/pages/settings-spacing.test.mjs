@@ -109,7 +109,7 @@ test('los bloques de primer nivel de cada subpestaña no definen margen vertical
   assert.ok(checked > 5, 'se comprobó algún bloque');
 });
 
-test('Biblioteca: SSH, versiones, dispositivos, juegos y barra cuelgan del mismo panel', { skip }, () => {
+test('Biblioteca: dispositivos, juegos y barra cuelgan del mismo panel; General abre con las versiones guardadas', { skip }, () => {
   m.i18n.setLocale('es');
   const html = m.renderToStaticMarkup(
     m.React.createElement(m.Settings, {
@@ -130,5 +130,8 @@ test('Biblioteca: SSH, versiones, dispositivos, juegos y barra cuelgan del mismo
   );
   const panels = [...html.matchAll(/<div[^>]*class="uitabs-panel"[^>]*>/g)];
   const kids = directChildren(html, panels[1].index + panels[1][0].length).map((c) => c.classes.join('.'));
-  for (const c of ['card.pubkey', 'card.cfg-card', 'cfg-section', 'actionbar']) assert.ok(kids.includes(c), `${c} en ${kids}`);
+  for (const c of ['cfg-section', 'actionbar']) assert.ok(kids.includes(c), `${c} en ${kids}`);
+  assert.ok(!kids.includes('card.pubkey') && !kids.includes('card.cfg-card'), `Biblioteca sin SSH ni versiones: ${kids}`);
+  const general = directChildren(html, panels[0].index + panels[0][0].length).map((c) => c.classes.join('.'));
+  assert.equal(general[0], 'card.cfg-card.versions-limit', `General abre con las versiones: ${general}`);
 });

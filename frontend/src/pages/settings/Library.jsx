@@ -1,35 +1,21 @@
 import React from 'react';
-import Field from '#src/components/ui/Field.jsx';
 import EmptyState from '#src/components/ui/EmptyState.jsx';
 import Icon from '#src/components/ui/Icon.jsx';
 import DeviceCard from '#src/components/config/DeviceCard.jsx';
 import GameCard from '#src/components/config/GameCard.jsx';
 import PairingRequests from '#src/components/config/PairingRequests.jsx';
 import SteamSuggestions from '#src/components/config/SteamSuggestions.jsx';
-import PublicKey from '#src/components/keyhelp/PublicKey.jsx';
-import { Button, Input } from '#src/components/ui/index.js';
-import {
-  MAX_VERSIONS_LIMIT,
-  VERSIONS_HINT,
-  blankDevice,
-  blankGame,
-  canOfferLocal,
-  deviceId,
-  idOf,
-  nameOf,
-  renamed,
-} from '#src/components/config/draft.js';
+import { Button } from '#src/components/ui/index.js';
+import { blankDevice, blankGame, canOfferLocal, deviceId, idOf, nameOf, renamed } from '#src/components/config/draft.js';
 import { useI18n } from '#src/hooks/useI18n.js';
 
-// Subpestaña «Biblioteca» de Configuración: clave SSH, versiones guardadas, dispositivos y juegos, con la barra de guardar.
+// Subpestaña «Biblioteca» de Configuración: dispositivos y juegos, con la barra de guardar.
 // Es la única que edita el borrador de config.yaml: la barra vive aquí. `bar` agrupa el estado y las acciones de la barra.
 export default function Library({
   draft,
   setDraft,
   patch,
-  errors,
   local,
-  fe,
   devErrs,
   gameErrs,
   runtime,
@@ -45,27 +31,6 @@ export default function Library({
   const noNamed = draft.devices.filter((d) => d.name).length < 1;
   return (
     <>
-      {/* La clave SSH solo importa si hay (o puede haber) dispositivos remotos. */}
-      {(draft.devices.length === 0 || draft.devices.some((d) => !d.local)) && <PublicKey />}
-
-      <fieldset className="card cfg-card">
-        <legend className="cfg-title">{t('settings.versions.legend')}</legend>
-        <Field label={t('settings.versions.max')} hint={t(VERSIONS_HINT)} error={local.maxVersions || fe(errors.max_versions)}>
-          {(p) => (
-            <Input
-              {...p}
-              type="number"
-              inputMode="numeric"
-              min="0"
-              max={MAX_VERSIONS_LIMIT}
-              step="1"
-              value={draft.maxVersions}
-              onChange={(e) => setDraft((d) => ({ ...d, maxVersions: e.target.value }))}
-            />
-          )}
-        </Field>
-      </fieldset>
-
       <div className="cfg-section">
         <div className="row between section-head">
           <h3>{t('settings.devices')}</h3>

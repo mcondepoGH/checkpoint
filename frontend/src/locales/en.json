@@ -274,7 +274,10 @@
     },
     "versions": {
       "legend": "Saved versions",
-      "max": "Max. versions per game"
+      "max": "Max. versions per game",
+      "saved": "Saved.",
+      "conflict": "config.yaml changed outside Checkpoint: reload to see the changes and save again.",
+      "reload": "Reload"
     },
     "devices": "Devices",
     "addDevice": "Add device",

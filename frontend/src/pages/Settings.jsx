@@ -41,11 +41,13 @@ export default function Settings({
   const [msg, setMsg] = useState(null); // {ok?, body}: `body` es un error de la API o un mensaje {code} (se traduce al pintar)
   const [busy, setBusy] = useState(false);
   const [staleDiff, setStaleDiff] = useState(null);
+  const keepDraft = useRef(false); // el próximo guardado es el de «Versiones guardadas»: el borrador de Biblioteca se conserva
   const { draft, setDraft, errors, validating, local, hasLocal, payload, dirty, patch } = useConfigDraft({
     loaded,
     runtime,
     onDirty,
     onVersionChange: () => setStaleDiff(null),
+    keepDraft,
   });
   const [sub, setSub] = useState(firstUse ? 'library' : 'general');
   useEffect(() => {
@@ -126,6 +128,12 @@ export default function Settings({
     onApplied({ version: r.version, config: r.config });
   };
 
+  // «Versiones guardadas» (General) guarda por su cuenta: el borrador de Biblioteca se conserva, solo toma el nuevo límite.
+  const versionsSaved = (r) => {
+    keepDraft.current = true;
+    onApplied({ version: r.version, config: r.config });
+  };
+
   const showStaleDiff = async () => {
     try {
       setStaleDiff((await diffConfig({ config: payload })).diff);
@@ -190,16 +198,23 @@ export default function Settings({
           dot: id === 'library' && dirty ? t('settings.subtabs.dirty') : undefined,
         }))}
         panels={{
-          general: <General updates={updates} onUpdates={onUpdates} noLogin={noLogin} />,
+          general: (
+            <General
+              loaded={loaded}
+              onVersionsSaved={versionsSaved}
+              onReload={onReload}
+              updates={updates}
+              onUpdates={onUpdates}
+              noLogin={noLogin}
+            />
+          ),
           library: (
             <ErrorBoundary version={installedVersion(updates)}>
               <Library
                 draft={draft}
                 setDraft={setDraft}
                 patch={patch}
-                errors={errors}
                 local={local}
-                fe={fe}
                 devErrs={devErrs}
                 gameErrs={gameErrs}
                 runtime={runtime}

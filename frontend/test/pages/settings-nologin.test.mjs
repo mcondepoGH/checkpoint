@@ -15,7 +15,14 @@ const { mod: m, skip } = await bundle(
 
 const G = (props, lang = 'es') => {
   m.i18n.setLocale(lang);
-  return m.renderToStaticMarkup(m.React.createElement(m.General, { updates: null, onUpdates() {}, ...props }));
+  return m.renderToStaticMarkup(
+    m.React.createElement(m.General, {
+      loaded: { version: 'v1', config: { max_versions: 5, devices: {}, games: {} } },
+      updates: null,
+      onUpdates() {},
+      ...props,
+    }),
+  );
 };
 
 test('General muestra el aviso (mismo texto aprobado) como tarjeta solo con noLogin', { skip }, () => {

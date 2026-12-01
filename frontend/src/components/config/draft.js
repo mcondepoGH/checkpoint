@@ -93,6 +93,9 @@ export const DEFAULT_MAX_VERSIONS = 20;
 export const MAX_VERSIONS_LIMIT = 1000;
 export const VERSIONS_HINT = 'draft.versionsHint'; // clave del catálogo
 
+// Borrador con el límite de versiones de la config guardada, sin tocar el resto (cambios sin guardar de Biblioteca).
+export const withSavedVersions = (draft, config) => ({ ...draft, maxVersions: String(config?.max_versions ?? DEFAULT_MAX_VERSIONS) });
+
 export function fromConfig(cfg) {
   const devices = Object.entries(cfg?.devices || {}).map(([id, d]) => ({
     key: id,
@@ -154,7 +157,7 @@ const nameKey = (n) => cleanName(n).toLowerCase();
 
 // Nombres vacíos, inválidos o repetidos: se detectan en local para avisar al instante (el backend repite la comprobación).
 // Los errores son cuerpos {code, params} con los mismos códigos `err.config.*` del backend.
-const versionsError = (v) =>
+export const versionsError = (v) =>
   /^\d+$/.test(String(v).trim()) && Number(v) <= MAX_VERSIONS_LIMIT
     ? undefined
     : { code: 'err.config.versions_range', params: { max: MAX_VERSIONS_LIMIT } };
