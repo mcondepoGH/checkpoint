@@ -196,3 +196,81 @@ def test_diag_game_event_never_raises(fake_decky, tmp_path, monkeypatch):
     # sin _main (sin pairing) y con un valor que no se deja convertir a texto
     assert asyncio.run(p.diag_game_event("1", "number", "true")) == {"ok": True}
     assert asyncio.run(p.diag_game_event(Bad(), None, None)) == {"ok": True}
+
+
+def _power_lines(caplog):
+    return [r.getMessage() for r in caplog.records if "auto: energía" in r.getMessage()]
+
+
+def test_diag_power_event_logs_suspend_and_resume_with_elapsed(fake_decky, tmp_path, monkeypatch, caplog):
+    import main
+
+    p = make_plugin(fake_decky, "http://127.0.0.1:1", tmp_path, monkeypatch, with_key=False)
+    wall, mono = [1000.0], [50.0]
+    monkeypatch.setattr(main.time, "time", lambda: wall[0])
+    monkeypatch.setattr(main.time, "monotonic", lambda: mono[0])
+
+    async def go():
+        await p._main()
+        await p.diag_power_event("suspend", [730, 440])
+        wall[0] += 3600.0  # el reloj de pared avanza dormido; el monotónico apenas
+        mono[0] += 0.5
+        await p.diag_power_event("resume", [730, 440])
+        await p.diag_power_event("unavailable", [])
+
+    with caplog.at_level(logging.DEBUG):
+        asyncio.run(go())
+    assert _power_lines(caplog) == [
+        "auto: energía evento=suspend abiertos=[730,440] wall=1000.000 mono=50.000",
+        "auto: energía evento=resume abiertos=[730,440] wall=4600.000 mono=50.500 dormido_wall=3600.000s dormido_mono=0.500s",
+        "auto: energía evento=unavailable abiertos=[] wall=4600.000 mono=50.500",
+    ]
+
+
+def test_diag_power_event_resume_without_suspend_has_no_elapsed(fake_decky, tmp_path, monkeypatch, caplog):
+    p = make_plugin(fake_decky, "http://127.0.0.1:1", tmp_path, monkeypatch)
+
+    async def go():
+        await p._main()
+        await p.diag_power_event("resume", [])
+
+    with caplog.at_level(logging.DEBUG):
+        asyncio.run(go())
+    (line,) = _power_lines(caplog)
+    assert "dormido" not in line
+
+
+def test_diag_power_event_sanitizes_caps_and_limits_rate(fake_decky, tmp_path, monkeypatch, caplog):
+    import main
+
+    p = make_plugin(fake_decky, "http://127.0.0.1:1", tmp_path, monkeypatch)
+    clock = [1000.0]
+    monkeypatch.setattr(main.time, "monotonic", lambda: clock[0])
+
+    async def go():
+        await p._main()
+        await p.diag_power_event("x\n\x1b[0m" + "y" * 500 + KEY, [True, "a", 5, None, *range(100, 130)])
+        for _ in range(100):
+            await p.diag_power_event("suspend", [])
+        clock[0] += main.DIAG_WINDOW
+        await p.diag_power_event("resume", "no es lista")
+
+    with caplog.at_level(logging.DEBUG):
+        asyncio.run(go())
+    lines = _power_lines(caplog)
+    assert "\n" not in lines[0] and "\x1b" not in lines[0] and KEY not in lines[0]
+    assert "abiertos=[5,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114+]" in lines[0]  # True/"a"/None fuera, tope de 16
+    assert len(lines) == main.DIAG_MAX_PER_WINDOW + 1
+    assert lines[-1].startswith("auto: energía evento=resume abiertos=[]")
+
+
+def test_diag_power_event_never_raises(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:1", tmp_path, monkeypatch)
+
+    class Bad:
+        def __str__(self):
+            raise RuntimeError("boom")
+
+    # sin _main (sin pairing) y con valores que no se dejan convertir
+    assert asyncio.run(p.diag_power_event("suspend", [1])) == {"ok": True}
+    assert asyncio.run(p.diag_power_event(Bad(), Bad())) == {"ok": True}

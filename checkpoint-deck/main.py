@@ -45,6 +45,7 @@ PREF_DEFAULTS: Dict[str, bool] = {
 DIAG_MAX_LEN = 64  # largo máximo de cada campo del evento crudo en el log de diagnóstico
 DIAG_WINDOW = 60.0  # segundos de la ventana que limita el log de eventos crudos
 DIAG_MAX_PER_WINDOW = 20  # líneas de eventos crudos distintos permitidas por ventana
+DIAG_POWER_MAX_APPS = 16  # appids abiertos que se vuelcan como máximo en una línea de suspender/reanudar
 
 
 class Plugin:
@@ -250,6 +251,33 @@ class Plugin:
             self._diag_count += 1
             a, t, r = fields
             self._log(f"auto: evento crudo unAppID={a} tipo={t} bRunning={r}")
+        except Exception:  # el diagnóstico nunca debe romper nada
+            pass
+        return {"ok": True}
+
+    async def diag_power_event(self, kind: Any, running_appids: Any) -> Dict[str, Any]:
+        """Diagnóstico: Steam avisó de suspender o reanudar la Deck (`suspend`/`resume`; `unavailable` si la API de Steam no existe).
+        Deja en el log el tipo, los appids que el plugin cree abiertos, `time.time()` y `time.monotonic()`; al reanudar añade los
+        segundos desde el último `suspend` en reloj de pared y en monotónico (si el monotónico no crece, se para al dormir).
+        Saneado y recortado como `diag_game_event`, con su propio tope por minuto. No depende del hub y nunca lanza."""
+        try:
+            k = "".join(c if c.isprintable() else "?" for c in str(kind))[:DIAG_MAX_LEN]
+            apps = [a for a in running_appids if isinstance(a, int) and not isinstance(a, bool)] if isinstance(running_appids, list) else []
+            shown = ",".join(str(a) for a in apps[:DIAG_POWER_MAX_APPS]) + ("+" if len(apps) > DIAG_POWER_MAX_APPS else "")
+            wall, mono = time.time(), time.monotonic()
+            if mono - getattr(self, "_power_start", -DIAG_WINDOW) >= DIAG_WINDOW:
+                self._power_start, self._power_count = mono, 0
+            if self._power_count >= DIAG_MAX_PER_WINDOW:
+                return {"ok": True}
+            self._power_count += 1
+            line = f"auto: energía evento={k} abiertos=[{shown}] wall={wall:.3f} mono={mono:.3f}"
+            if k == "suspend":
+                self._power_suspend = (wall, mono)
+            elif k == "resume" and getattr(self, "_power_suspend", None):
+                w0, m0 = self._power_suspend
+                line += f" dormido_wall={wall - w0:.3f}s dormido_mono={mono - m0:.3f}s"
+                self._power_suspend = None
+            self._log(line)
         except Exception:  # el diagnóstico nunca debe romper nada
             pass
         return {"ok": True}
