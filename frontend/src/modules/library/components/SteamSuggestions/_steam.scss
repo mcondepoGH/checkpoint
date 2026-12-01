@@ -1,0 +1,33 @@
+@use '../../../../app/styles/variables' as v;
+
+// Sugerencias de Steam: reutiliza `.pairing*`; solo el appid y el plegable de descartes son propios.
+.steam-appid {
+  font-family: ui-monospace, monospace;
+  font-size: v.$fs-hint;
+  color: var(--muted);
+}
+.steam-dismissed {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: v.$radius;
+  background: var(--surface-2);
+}
+.steam-dismissed-title {
+  cursor: pointer;
+  font-weight: 600;
+}
+.steam-dismissed-intro {
+  margin: 0.5rem 0;
+}
+.steam-dismissed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.steam-dismissed-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,25 @@
+@use '../../../../app/styles/variables' as v;
+
+.section-head {
+  h3 {
+    margin: 0;
+  }
+}
+// Sección de la pestaña Biblioteca (cabecera + contenido): un solo bloque de primer nivel; dentro, el mismo mecanismo (columna con gap).
+.cfg-section {
+  display: flex;
+  flex-direction: column;
+  gap: v.$gap;
+  min-width: 0;
+  > .grid,
+  > p {
+    margin: 0;
+  }
+}
+@media (max-width: v.$bp-sm) {
+  .section-head {
+    .btn {
+      flex: none;
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '#src/shared/ui/Icon/Icon.jsx';
+import './_launchers-panel.scss';
 import LauncherBlock from '#src/modules/launchers/components/LauncherBlock/LauncherBlock.jsx';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 

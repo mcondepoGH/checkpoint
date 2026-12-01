@@ -7,6 +7,7 @@ import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
+import './_devkey.scss';
 
 // Bloque «Clave» de la tarjeta de un dispositivo http: estado, Ver/Ocultar, Copiar, Regenerar y Revocar.
 // La clave no se pinta hasta pulsar Ver (o al regenerar, que es cuando hay que ponerla en el dispositivo). `lock`: clave del catálogo con

@@ -7,6 +7,7 @@ import SteamSuggestions from '#src/modules/library/components/SteamSuggestions/S
 import Button from '#src/shared/ui/Button/Button.jsx';
 import { blankDevice, blankGame, canOfferLocal, deviceId, idOf, nameOf, renamed } from '#src/shared/lib/draft.js';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
+import './_library-panel.scss';
 
 // Dispositivos y juegos de la Biblioteca (sin la barra de guardar, que es de la pantalla de Ajustes). `dirty` indica cambios
 // sin guardar: las solicitudes de vinculación y las sugerencias de Steam lo usan para no pisar el borrador.

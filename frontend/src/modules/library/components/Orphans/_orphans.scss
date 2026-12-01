@@ -1,0 +1,16 @@
+@use '../../../../app/styles/variables' as v;
+// Diálogo de confirmación: mismo gap que el resto; los párrafos y la lista pierden su margen para no sumarlo.
+.orphans-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  > p {
+    margin: 0;
+  }
+}
+.orphans-confirm-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}

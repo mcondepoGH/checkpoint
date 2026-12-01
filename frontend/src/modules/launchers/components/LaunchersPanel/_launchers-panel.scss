@@ -1,0 +1,18 @@
+@use '../../../../app/styles/variables' as v;
+
+// Subpestaña «Lanzadores»: tarjeta con la URL del hub, las plataformas y una fila por juego con comandos listos para copiar.
+.launchers-panel {
+  min-width: 0;
+  scroll-margin-top: 1rem;
+}
+.launcher-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: v.$fs-body;
+  .ico {
+    flex: none;
+    color: var(--accent);
+  }
+}

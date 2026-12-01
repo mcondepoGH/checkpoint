@@ -1,0 +1,7 @@
+@use '../../../../app/styles/variables' as v;
+
+// Tarjeta de dispositivo http: ayuda, sistema operativo en solo lectura y bloque de clave.
+.device-http-help,
+.device-os {
+  margin: 0;
+}

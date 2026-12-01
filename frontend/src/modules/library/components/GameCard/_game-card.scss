@@ -1,0 +1,37 @@
+@use '../../../../app/styles/variables' as v;
+// Campos secundarios de la tarjeta de juego: misma separación que el resto; hidden debe ganar al display del flex.
+.cfg-more {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  &[hidden] {
+    display: none;
+  }
+}
+// Juego desactivado: tarjeta atenuada (campos y título); el interruptor y los botones siguen a plena opacidad.
+.game-enabled {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.cfg-card-disabled {
+  > .field,
+  > .two,
+  > .cfg-more,
+  > .game-solo-hint {
+    opacity: 0.6;
+  }
+  .cfg-title {
+    color: var(--muted);
+  }
+}
+.cfg-tag {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  font-size: v.$fs-label;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}

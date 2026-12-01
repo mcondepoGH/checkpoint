@@ -12,6 +12,6 @@
 @use '../../shared/ui/CopyBox/copybox';
 @use '../../shared/ui/Tabs/tabs';
 @use '../../shared/ui/Field/field';
-@use '../../components/config/config';
+@use 'config';
 @use 'layout';
 @use '../../shared/ui/EmptyState/empty-state';

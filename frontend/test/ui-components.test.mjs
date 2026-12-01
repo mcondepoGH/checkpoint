@@ -79,7 +79,7 @@ test('Pill de origen: misma estructura en los tres tonos y sin colisión con cla
   assert.equal(norm('manual'), norm('scheduled'));
   assert.equal(norm('manual'), norm('launcher'));
   // ninguna hoja define un selector de clase suelto igual al tono: `.launcher` (panel flex en columna) estiraba la píldora
-  const css = readFlat(path.join(SRC, 'components/config/_config.scss'));
+  const css = readFlat(path.join(SRC, 'modules/launchers/components/LauncherBlock/_launcher-block.scss'));
   const pill = fs.readFileSync(path.join(SRC, 'shared/ui/Pill/_pill.scss'), 'utf8');
   for (const tone of ['manual', 'scheduled', 'launcher']) {
     assert.ok(pill.includes(`&.origin-${tone}`) && !new RegExp(`&\\.${tone}\\b`).test(pill), tone);

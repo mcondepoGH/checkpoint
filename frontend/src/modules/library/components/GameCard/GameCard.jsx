@@ -9,6 +9,7 @@ import Button from '#src/shared/ui/Button/Button.jsx';
 import Input from '#src/shared/ui/Input/Input.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
 import Switch from '#src/shared/ui/Switch/Switch.jsx';
+import './_game-card.scss';
 
 export default function GameCard({
   game,

@@ -1,0 +1,192 @@
+@use '../../../../app/styles/variables' as v;
+
+.keyhelp {
+  margin: 0.5rem 0;
+  .keyhelp-intro p {
+    margin: 0 0 0.75rem;
+  }
+  .keyhelp-panel {
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 0 16px -8px var(--glow);
+  }
+  .tab.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 10px -2px var(--glow);
+    color: var(--accent);
+  }
+  .codeblock {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    pre {
+      flex: 1;
+      margin: 0;
+      padding: 0.5rem 0.75rem;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      font-size: v.$fs-hint;
+    }
+    code {
+      word-break: normal;
+    }
+  }
+}
+
+.keyhelp .keyhelp-panel {
+  margin-bottom: 1rem;
+  padding: 1.25rem;
+  p {
+    margin: 0 0 0.5rem;
+  }
+}
+.keyhelp .keysteps {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.keyhelp .keysubsteps {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.keyhelp .keystep {
+  display: flex;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  h4 {
+    margin: 0 0 0.15rem;
+    color: var(--accent);
+    font-size: v.$fs-subtitle;
+  }
+}
+.keyhelp .keystep-body {
+  flex: 1;
+  min-width: 0;
+}
+.keyhelp .keystep-n {
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: v.$display;
+  font-weight: 700;
+  color: var(--primary-text);
+  background: linear-gradient(135deg, var(--primary), var(--accent-2));
+  box-shadow: 0 0 12px -2px var(--glow);
+}
+.keyhelp .keytabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.75rem;
+  &.sub {
+    margin-top: 0;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--accent-2);
+  }
+}
+.keyhelp .keypanel {
+  padding: 0.25rem 0 0;
+}
+.keyhelp .keysub {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  h5 {
+    margin: 0 0 0.15rem;
+    font-size: v.$fs-body;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+.keyhelp .keysub-n {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: v.$fs-label;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.keyhelp .codeblock pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+// Móvil: guía SSH y bloques de código sin desbordes; pasos apilados y botones con objetivo táctil de 40 px.
+.keyhelp .codeblock pre {
+  min-width: 0;
+}
+// Un comando por card (cada una con su «Copiar»); la etiqueta de alternativa va encima de la card.
+.keyhelp .keycmds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.keyhelp .keycmd {
+  min-width: 0;
+}
+.keyhelp .keycmd-label {
+  margin: 0 0 0.25rem;
+  font-size: v.$fs-label;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+@media (max-width: v.$bp-sm) {
+  .keyhelp .keysteps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .keyhelp .keyhelp-toggle {
+    min-height: v.$touch;
+  }
+  .keyhelp .keyhelp-panel {
+    padding: 0.75rem;
+  }
+  .keyhelp .keystep {
+    padding: 0.7rem;
+    gap: 0.6rem;
+  }
+  .keyhelp .keysub {
+    padding: 0.6rem;
+  }
+  .keyhelp .keytabs.sub {
+    padding-left: 0.5rem;
+  }
+  .keyhelp .keytabs .tab {
+    min-height: v.$touch;
+  }
+  .keyhelp .codeblock {
+    flex-direction: column;
+    align-items: stretch;
+    .btn {
+      min-height: v.$touch;
+    }
+  }
+}

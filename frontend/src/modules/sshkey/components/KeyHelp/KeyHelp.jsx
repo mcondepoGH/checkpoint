@@ -5,6 +5,7 @@ import { useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import { osSteps } from '#src/modules/sshkey/lib/keyhelpSteps.js';
+import './_keyhelp.scss';
 
 function CodeBlock({ text }) {
   const { t } = useI18n();

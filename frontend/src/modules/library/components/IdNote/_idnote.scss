@@ -1,0 +1,7 @@
+@use '../../../../app/styles/variables' as v;
+
+.idnote {
+  margin: 0;
+  font-size: v.$fs-hint;
+  overflow-wrap: anywhere;
+}

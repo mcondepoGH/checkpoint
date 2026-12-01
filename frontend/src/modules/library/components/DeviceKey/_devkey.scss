@@ -1,0 +1,47 @@
+@use '../../../../app/styles/variables' as v;
+.devkey {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: v.$radius;
+  background: var(--surface-2);
+}
+.devkey-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-top: 0.5rem;
+}
+.devkey-title {
+  cursor: pointer;
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.devkey-state {
+  font-size: v.$fs-hint;
+  font-weight: 600;
+  &.has {
+    color: var(--ok);
+  }
+  &.none {
+    color: var(--muted);
+  }
+}
+.devkey-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  .btn {
+    flex: 1 1 6rem;
+    min-width: 0;
+    padding-inline: 0.5rem;
+  }
+}
+.devkey-confirm {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}

@@ -20,6 +20,8 @@ import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
 import Field from '#src/shared/ui/Field/Field.jsx';
 import Modal from '#src/shared/ui/Modal/Modal.jsx';
+import './_orphans.scss';
+import '../SteamSuggestions/_steam.scss';
 
 function Meta({ it, locale }) {
   const { t } = useI18n();

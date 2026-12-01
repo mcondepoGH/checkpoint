@@ -1,0 +1,14 @@
+@use '../../../../app/styles/variables' as v;
+
+// Plugin de Steam Deck: reutiliza `.pairing*` (título, intro, meta); solo el enlace como botón es propio.
+.deck-plugin {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  a.btn {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+  }
+}

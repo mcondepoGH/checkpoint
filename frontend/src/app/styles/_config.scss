@@ -1,0 +1,289 @@
+@use 'variables' as v;
+
+// Tarjeta de formulario (fieldset semántico: agrupa los campos de un dispositivo/juego).
+.cfg-card {
+  margin: 0;
+  min-width: 0;
+  gap: 0.75rem;
+  .cfg-title {
+    font-family: v.$display;
+    font-size: v.$fs-hint;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding: 0 0.35rem;
+  }
+}
+.diffbox {
+  margin-top: 0.5rem;
+  color: var(--text);
+}
+
+// Barra de acciones fija al pie.
+.actionbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 calc(-1 * var(--pad-r)) calc(-1 * v.$gap) calc(-1 * var(--pad-l)); // el margen inferior negativo compensa el relleno de la página
+  padding: 0.75rem var(--pad-r) 0.75rem var(--pad-l);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--accent);
+  box-shadow: 0 -6px 24px -10px var(--glow);
+}
+.ab-chip {
+  color: var(--muted);
+  font-size: v.$fs-body;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  &.dirty {
+    color: var(--text);
+  }
+  .ab-short,
+  .ico {
+    display: none;
+  }
+}
+button.ab-chip {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--danger);
+  font-weight: 700;
+  b {
+    font-weight: 700;
+  }
+  .ico {
+    width: 18px;
+    height: 18px;
+  }
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.ab-tool .ico {
+  display: none;
+}
+.dialog {
+  width: min(480px, 100%);
+  &.wide {
+    width: min(720px, 100%);
+  }
+}
+.yaml {
+  font-family: v.$mono;
+  font-size: v.$fs-hint;
+  white-space: pre;
+  overflow: auto;
+}
+.backups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.diff {
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  h4 {
+    margin: 0 0 0.25rem;
+  }
+  ul {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+  .add > b {
+    color: var(--ok);
+  }
+  .del > b {
+    color: var(--danger);
+  }
+  .chg > b {
+    color: var(--warn);
+  }
+}
+
+// Móvil: una sola fila de ~56 px. Estado como chip; acciones secundarias solo con icono; Guardar principal.
+@media (max-width: v.$bp-sm) {
+  .actionbar {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    min-height: 56px;
+    margin-bottom: -0.75rem;
+    padding-top: 0.4rem;
+    padding-bottom: calc(0.4rem + var(--sb));
+  }
+  .ab-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: v.$fs-hint;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    &.dirty {
+      color: var(--warn);
+    }
+    .ab-long {
+      display: none;
+    }
+    .ab-short {
+      display: inline;
+    }
+  }
+  button.ab-chip {
+    min-height: v.$touch;
+    padding: 0 0.65rem;
+    border: 1px solid var(--danger);
+    border-radius: 99px;
+    background: rgba(255, 77, 121, 0.08);
+    .ico {
+      display: inline;
+    }
+    .ab-long {
+      display: none;
+    }
+    &:hover {
+      text-decoration: none;
+    }
+  }
+  .actionbar .spacer {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .ab-tool {
+    flex: none;
+    width: v.$touch;
+    min-width: v.$touch;
+    height: v.$touch;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    .ico {
+      display: inline;
+    }
+    .lbl {
+      display: none;
+    }
+  }
+  .actionbar .btn.primary {
+    flex: none;
+    min-height: v.$touch;
+    padding: 0 1rem;
+  }
+}
+@media (max-width: v.$bp-xs) {
+  .actionbar {
+    gap: 0.2rem;
+    padding-left: max(0.5rem, var(--sl));
+    padding-right: max(0.5rem, var(--sr));
+  }
+  .ab-chip {
+    font-size: v.$fs-hint;
+  }
+  .actionbar .btn.primary {
+    padding: 0 0.75rem;
+  }
+}
+
+// Solicitudes de vinculación pendientes (arriba de la lista de dispositivos).
+.pairing {
+  .pairing-title {
+    margin: 0 0 0.25rem;
+  }
+  .pairing-count {
+    font-size: v.$fs-hint;
+    color: var(--muted);
+  }
+  .pairing-intro {
+    margin: 0 0 0.5rem;
+  }
+  .alert .btn {
+    margin-left: auto;
+  }
+}
+.pairing-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.pairing-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.pairing-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.pairing-name {
+  overflow-wrap: anywhere;
+}
+.pairing-code {
+  font-family: ui-monospace, monospace;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.pairing-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  font-size: v.$fs-hint;
+  dt {
+    color: var(--muted);
+  }
+  dd {
+    margin: 0;
+  }
+}
+.pairing-check {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+// Datos sin dispositivo ni juego: reutiliza `.pairing*` y el plegable de Steam. Bloque de primer nivel: columna con el gap
+// estándar entre cabecera, aviso, lista, botón y papelera (sin márgenes verticales propios; el aviso vacío no ocupa hueco).
+.orphans {
+  display: flex;
+  flex-direction: column;
+  gap: v.$gap;
+  min-width: 0;
+  > [role='status']:empty {
+    display: none;
+  }
+}
+.orphans-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  .pairing-title,
+  .pairing-intro {
+    margin: 0;
+  }
+}
+// Aviso de Versiones: el aviso compacto no lleva margen; este es el estándar de `.alert`.
+.alert.orphans-notice {
+  margin: 0.5rem 0;
+}

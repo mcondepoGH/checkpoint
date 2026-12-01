@@ -1,0 +1,52 @@
+@use '../../../../app/styles/variables' as v;
+.launcher {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-width: 0;
+}
+.launcher .field {
+  margin: 0;
+}
+.launcher-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.launcher-cmd {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.launcher-cmd-title {
+  font-size: v.$fs-label;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+// Lanzadores: selectores de juego y dispositivo en una fila, y debajo la orden del par elegido.
+.launcher-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.launcher-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  min-width: 0;
+  .field {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+}
+.launcher-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}

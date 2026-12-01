@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import './_idnote.scss';
 
 // Pie de la tarjeta: ID interno (solo lectura) y aviso al renombrar un elemento que ya existe.
 export default function IdNote({ id, isNew, renamed }) {
