@@ -4,7 +4,7 @@ Mapa de carpetas del backend, el frontend, el cliente de Linux y el código com�
 
 ## Backend (`backend/app/`)
 
-Estructura «python-modular»: `core/` y `shared/` abajo, `modules/<módulo>/` en medio y la composición (`main`, `cli`, `context`, `spa`) arriba.
+Estructura «python-modular» (skill `warden-python-structure` de repo-warden; `python-modular:backend/app:strict` en la clave `structures` de `.repo-warden.conf`): `core/` y `shared/` abajo, `modules/<módulo>/` en medio y la composición (`main`, `cli`, `context`, `spa`) arriba.
 
 ```
 backend/app/
@@ -76,7 +76,7 @@ Para repartir los imports públicos de un paquete sin romper a quien ya importa 
 
 ## Frontend (`frontend/src/`)
 
-Estructura «react-modular» (skill `warden-react-structure` de repo-warden; configurada en `.repo-warden.conf`: `structure = react-modular`, `structure_root = frontend/src`). Tres capas: `app/` (arranque, composición de pantallas y estilos globales), `modules/<módulo>/` (una funcionalidad completa) y `shared/` (lo que usan dos o más módulos).
+Estructura «react-modular» (skill `warden-react-structure` de repo-warden; configurada en `.repo-warden.conf`: `structures = react-modular:frontend/src:strict, …`). Tres capas: `app/` (arranque, composición de pantallas y estilos globales), `modules/<módulo>/` (una funcionalidad completa) y `shared/` (lo que usan dos o más módulos).
 
 ```
 frontend/src/
@@ -128,7 +128,7 @@ Los imports entre carpetas usan el alias `#src/` (`package.json` → `imports`: 
 
 Si dos módulos comparten algo, súbelo a `shared/` (si es de interfaz, `shared/ui/`; si es lógica, `shared/lib/`); la composición de varios módulos va en `app/`. Dentro de `shared/`, `lib/` y `api/` no importan React. Todas las llamadas a la API pasan por una función de `shared/api/<recurso>.js` o `modules/<m>/api/<recurso>.js`; los componentes no llaman a `api()` directamente. Dos componentes (`ApiKeySection`, `LauncherBlock`) reciben el cliente por prop `api` para poder sustituirlo en los tests.
 
-`frontend/test/architecture.test.mjs` (la guarda del CI) comprueba las carpetas permitidas, la ubicación de los estilos y la dirección de los imports; el hook `structure-guard` de repo-warden aplica las mismas reglas al escribir (`structure_gate` en `.repo-warden.conf`) y `check-structure.mjs` las recorre enteras.
+`frontend/test/architecture.test.mjs` (la guarda del CI) comprueba las carpetas permitidas, la ubicación de los estilos y la dirección de los imports; el hook `structure-guard` de repo-warden aplica las mismas reglas al escribir (el gate de cada estructura va en la clave `structures` de `.repo-warden.conf`) y `check-structure.mjs` las recorre enteras.
 
 ### Añadir un módulo al frontend
 
