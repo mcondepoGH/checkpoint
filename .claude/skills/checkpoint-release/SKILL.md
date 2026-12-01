@@ -28,7 +28,7 @@ Un solo commit, mensaje `Sube a vX.Y.Z (plugin de la Deck A.B.C)` (con cliente: 
 
 ## Tag y publicación
 
-- Tag anotado (`git tag -a vX.Y.Z -m "vX.Y.Z"`) en un comando aparte, DESPUÉS del merge: el hook release-gate lee HEAD.
+- Tag anotado (`git tag -a vX.Y.Z -m "vX.Y.Z: <qué trae la versión>"`) en un comando aparte, con mensaje descriptivo (p. ej. «v2.9.0: …»), DESPUÉS del merge: el hook release-gate lee HEAD.
 - Push de rama y de tag con `REPO_WARDEN_CONFIRMED=1`; el del tag, además con `REPO_WARDEN_VERSION=X.Y.Z`. Solo con orden explícita del usuario.
 - La imagen (GHCR) y la Release se publican solo al subir el tag. Con sufijo (`-rc.N`, `-beta.N`) es pre-release y la imagen lleva `:beta` en vez de `:latest`.
 - NUNCA construyas el ZIP del plugin (`package.sh`, `npm|pnpm run zip`): lo genera la etapa `deck` del Dockerfile y el hook `deck-zip-guard.js` lo bloquea.
