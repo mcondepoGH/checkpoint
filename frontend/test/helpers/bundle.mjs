@@ -28,7 +28,7 @@ export async function bundle(contents, { plugins = [], navigator = false, tag = 
       platform: 'node',
       jsx: 'transform',
       define: { 'process.env.NODE_ENV': '"production"' },
-      loader: { '.svg': 'dataurl' },
+      loader: { '.svg': 'dataurl', '.scss': 'empty' },
       banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
       logLevel: 'silent',
     });

@@ -11,7 +11,7 @@ import WatchSummary from '#src/components/watch/WatchSummary.jsx';
 import { useWatches } from '#src/hooks/useWatches.js';
 import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
 import { installedVersion, updatesApplicable } from '#src/shared/lib/updates.js';
-import Login from '#src/pages/Login.jsx';
+import { LoginPage as Login } from '#src/modules/auth/index.js';
 import Settings from '#src/app/settings/SettingsPage.jsx';
 import Sync from '#src/pages/Sync.jsx';
 import Versions from '#src/pages/Versions.jsx';

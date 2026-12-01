@@ -11,7 +11,7 @@ const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n, initDefaultLang } from '#src/shared/hooks/useI18n.js';
-  import Login from '#src/pages/Login.jsx';
+  import Login from '#src/modules/auth/LoginPage.jsx';
   import LanguageSelect from '#src/components/profile/LanguageSelect.jsx';
   import DeviceCard from '#src/components/config/DeviceCard.jsx';
   import GameCard from '#src/components/config/GameCard.jsx';
@@ -168,7 +168,7 @@ test('login limpio: sin selector de idioma ni de tema', { skip }, () => {
 
 test('cabecera de la app (con sesión): idioma, tema y salir viven en el perfil, no en la barra', () => {
   const app = readFlat(path.join(SRC, 'app', 'App.jsx'));
-  const login = fs.readFileSync(path.join(SRC, 'pages', 'Login.jsx'), 'utf8');
+  const login = fs.readFileSync(path.join(SRC, 'modules', 'auth', 'LoginPage.jsx'), 'utf8');
   const header = app.slice(app.indexOf('<header'), app.indexOf('</header>'));
   assert.match(header, /<AppIcon className="brand-logo" \/>/);
   assert.match(header, /<ProfileMenu /);

@@ -16,7 +16,7 @@ const { mod: m, skip } = await bundle(
 import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
   import Modal from '#src/shared/ui/Modal/Modal.jsx';
   import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
-  import Login from '#src/pages/Login.jsx';
+  import Login from '#src/modules/auth/LoginPage.jsx';
   import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
   export { React, renderToStaticMarkup, i18n, Tabs, CopyBox, Modal, UpdateDialog, Login, KeyHelp };`,
   { navigator: true, tag: 'ckpt-a11y' },
@@ -198,7 +198,7 @@ test('UpdateDialog: las notas con scroll son una región con nombre y enfocable'
 test('Login: sin autoFocus; el foco inicial lo gestiona un ref + efecto', { skip }, () => {
   const { html } = render(m.React.createElement(m.Login, { onDone() {} }));
   assert.ok(!/autofocus/i.test(html));
-  const src = readFlat(path.join(SRC, 'pages', 'Login.jsx'));
+  const src = readFlat(path.join(SRC, 'modules', 'auth', 'LoginPage.jsx'));
   assert.match(src, /useEffect\(\(\) => \{ userRef\.current\?\.focus\(\); \}, \[\]\)/);
   assert.match(src, /<input ref=\{userRef\} value=\{user\}/);
 });
