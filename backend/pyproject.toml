@@ -1,0 +1,44 @@
+# Solo configura herramientas (import-linter); el backend no se empaqueta como proyecto.
+[project]
+name = "checkpoint-backend"
+version = "0"
+requires-python = ">=3.12"
+
+[tool.importlinter]
+root_package = "app"
+
+# Capas: la composición (main, cli, context, spa) por encima de modules, y cada capa solo importa las de abajo.
+[[tool.importlinter.contracts]]
+name = "Capas del paquete"
+type = "layers"
+layers = [
+    "app.main : app.cli : app.context : app.spa",
+    "app.modules",
+    "app.shared",
+    "app.core",
+]
+ignore_imports = [
+    # Los routers obtienen los servicios del objeto de composición (app.context), la raíz de composición del hub.
+    "app.modules.*.router -> app.context",
+]
+
+# Módulos independientes: ninguno importa a otro, ni indirectamente.
+[[tool.importlinter.contracts]]
+name = "Módulos independientes"
+type = "independence"
+modules = ["app.modules.*"]
+ignore_imports = [
+    # Pares permitidos por el contrato "Orden entre módulos".
+    "app.modules.config.** -> app.modules.versions.**",
+    "app.modules.config.** -> app.modules.devices.**",
+]
+
+# config usa versions y devices, que no se conocen entre sí.
+[[tool.importlinter.contracts]]
+name = "Orden entre módulos"
+type = "layers"
+layers = [
+    "config",
+    "versions | devices",
+]
+containers = ["app.modules"]
