@@ -2,24 +2,25 @@
 
 ## Estado de la migración (fase 3 completada)
 
-Las listas de abajo son el inventario original de la fase 1 (histórico, no se actualiza línea a línea). Las rutas de fichero de esas listas son las de entonces; la estructura actual está en [`structure.md`](structure.md). Estado actual:
+Las listas de «Frontend» y «Backend» (más abajo) son el inventario original de la fase 1: histórico, no se actualiza línea a línea. Sus rutas y números de línea son los de entonces (p. ej. `PublicKey.jsx`, `pages/Versions.jsx` como pantalla de Ajustes o los módulos `backend/app/*.py` ya no existen así); la estructura actual está en [`structure.md`](structure.md). El estado actual está en esta tabla y en «Catálogo actual por pantalla». Estado actual:
 
 | Área | Estado |
 |---|---|
-| Frontend (`App`, `Login`, `Sync`, `Versions`, `Settings` y todos los componentes) | **Migrado** a `t()` con claves jerárquicas (`frontend/src/locales/es.json` y `en.json`, mismas claves) |
+| Frontend (`App`, `Login`, `Sync`, `Versions`, `Settings` y todos los componentes) | **Migrado** a `t()` con claves jerárquicas (`frontend/src/locales/es.json` y `en.json`, mismas claves: 860 en v2.10.0) |
 | `format.js` (`RESULT_TEXT`, `ON_CONFLICT_OPTIONS`), `updates.js` (`CHANNEL_*`, `updateSummary`), `draft.js` (`NAME_HINT`, `LOCAL_*`, `localErrors`) | **Migrado**: guardan claves o `{code, params}` y se traducen al pintar; ids y valores (`skip`, `newest`, `stable`, `beta`) estables |
-| Backend: `config.py`, `configstore.py`, `main.py`, `auth.py`, `sync.py`, `transport.py`, `bootstrap.py`, `scheduler.py`, `history.py` | **Migrado** a `code` + `params` (`err.<módulo>.<causa>`); el backend no traduce |
+| Backend: validación, API, sync/transporte, scheduler, historial, servicios (`config/`, `api/`, `sync/`, `services/`, `core/`, `users/`; antes `config.py`, `configstore.py`, `main.py`, `auth.py`, `sync.py`, `transport.py`, `bootstrap.py`, `scheduler.py`, `history.py`) | **Migrado** a `code` + `params` (`err.<módulo>.<causa>`, 264 claves `err.*`); el backend no traduce |
 | Fechas, tamaños, duraciones y plurales | **Migrado**: `Intl` según el idioma activo; `files` con `Intl.PluralRules` |
 | Idioma por defecto | **Hecho**: `CHECKPOINT_LANG` + `GET /api/public` |
 | Backend: `cli.py` | **Fuera a propósito**: la CLI sigue en español |
 | Backend: logs internos (`log.*`), `redact.py`, avisos de arranque | **Fuera a propósito** |
 | `sync.py`: líneas de log por ejecución `L(...)` (registro en vivo y fichero de log) | **Fuera a propósito**: log técnico en español |
-| Datos: ids de juego/dispositivo, nombres puestos por el usuario, rutas, valores `skip`/`newest`/`hub`, comandos de la guía SSH, nombres propios (Windows, Linux, Debian / Ubuntu, Arch Linux, Checkpoint, YAML, GitHub) | **No se traducen** |
+| Plugin de la Deck (`checkpoint-deck/src/texts.ts` y el resto de `src/`) | **Fuera de alcance**: textos solo en español, sin i18n; este inventario no los cubre |
+| Datos: ids de juego/dispositivo, nombres puestos por el usuario, rutas, valores `skip`/`newest`/`hub`, comandos de la guía SSH y de los lanzadores (`keyhelp.*`, `launcher.cmd.*`), nombres propios (Windows, Linux, Debian / Ubuntu, Arch Linux, Steam, Lutris, Heroic, Checkpoint, YAML, GitHub) | **No se traducen** |
 | `status/*.json` e historial guardados antes del cambio | Se leen con su `message` antiguo (en español) como respaldo |
 
 Comprobaciones automáticas (`frontend/test/locales.test.mjs`, `render-locales.test.mjs`): paridad de claves y `{params}` entre idiomas, existencia de todos los códigos `err.*` que emite el backend, JSX sin literales y pantallas renderizadas en inglés sin palabras en español.
 
-**Total: 517 literales** (barrido automático + revisión de estructura).
+**Total de la fase 1: 517 literales** (barrido automático + revisión de estructura). Hoy el catálogo tiene 860 claves por idioma (v2.10.0).
 
 ## Método y límites
 
@@ -28,26 +29,57 @@ Comprobaciones automáticas (`frontend/test/locales.test.mjs`, `render-locales.t
 - No incluye CSS ni SVG. `{x}` en backend marca un valor interpolado en una f-string.
 - Los literales de librerías externas (stderr de ssh/rsync, excepciones de Python) no entran: no se traducen.
 
-## Agrupación por pantalla/módulo
+## Agrupación por pantalla/módulo (estructura actual)
+
+Rutas bajo `frontend/src/` (backend bajo `backend/app/`).
 
 | Pantalla / módulo | Ficheros |
 |---|---|
-| Cabecera y shell | `App.jsx`, `Icon.jsx`, `Modal.jsx`, `UpdateBadge.jsx`, `UpdateCheck.jsx`, `UpdateDialog.jsx`, `updates.js` |
-| Login | `pages/Login.jsx`, `api.js` |
-| Sincronizar | `pages/Sync.jsx`, `GameCard.jsx`, `ConflictDialog.jsx`, `DiffView.jsx`, `SaveDialog.jsx` |
-| Versiones | `pages/Versions.jsx` |
-| Configuración | `pages/Settings.jsx`, `DeviceCard.jsx`, `IdNote.jsx`, `YamlDialog.jsx`, `BackupsDialog.jsx`, `draft.js` |
-| Guía de clave SSH | `SshConnection.jsx`, `KeyHelp.jsx` |
-| Registro automático | `AutoSync.jsx`, `AutoSyncLog.jsx` |
-| Estados vacíos | `EmptyState.jsx` (contenedor sin texto propio; los textos viven en cada pantalla) |
-| Formato compartido | `format.js` (`RESULT_TEXT`, `ON_CONFLICT_OPTIONS`) |
-| Backend: validación | `config.py`, `configstore.py`, `settings.py` |
-| Backend: API | `main.py`, `auth.py` |
-| Backend: sync/transporte | `sync.py`, `transport.py`, `bootstrap.py`, `locking.py`, `runtime.py` |
-| Backend: scheduler/historial | `scheduler.py`, `history.py` |
+| Cabecera y shell | `App.jsx`, `components/ui/*`, `components/profile/ProfileMenu.jsx`, `components/updates/UpdateBadge.jsx`, `components/ui/CrashToasts.jsx`, `ErrorBoundary.jsx`, `lib/crashtext.js` |
+| Login | `pages/Login.jsx`, `lib/api.js` |
+| Sincronizar | `pages/Sync.jsx`, `components/sync/ConflictDialog.jsx`, `HttpConflicts.jsx`, `components/watch/*`, `components/config/DiffView.jsx` |
+| Versiones | `pages/Versions.jsx`, `components/versions/VersionList.jsx` |
+| Ajustes > General | `pages/settings/General.jsx`: `VersionsLimit.jsx` (versiones guardadas), `AutoSync.jsx`, `AutoSyncLog.jsx`, `Autostart.jsx`, `UpdateCheck.jsx`, `Orphans.jsx` (`UpdateDialog.jsx` se abre desde `App.jsx` y `UpdateCheck.jsx`) |
+| Ajustes > Biblioteca | `pages/settings/Library.jsx`, `DeviceCard.jsx`, `GameCard.jsx`, `IdNote.jsx`, `PairingRequests.jsx`, `SteamSuggestions.jsx`, `DeviceKey.jsx`, `draft.js` |
+| Ajustes > Lanzadores | `pages/settings/Launchers.jsx`, `components/keyhelp/SshConnection.jsx` (Conexión SSH), `KeyHelp.jsx`, `keyhelpSteps.js`, `components/launchers/LauncherBlock.jsx`, `DeviceSelect.jsx`, `components/config/DeckPlugin.jsx` |
+| Ajustes (barra y diálogos) | `pages/Settings.jsx`, `SaveDialog.jsx`, `BackupsDialog.jsx`, `YamlDialog.jsx` |
+| Perfil | `components/profile/ApiKeySection.jsx`, `LanguageSelect.jsx` |
+| Estados vacíos | `components/ui/EmptyState.jsx` (contenedor sin texto propio; los textos viven en cada pantalla) |
+| Formato compartido | `lib/format.js` (`RESULT_TEXT`, `ON_CONFLICT_OPTIONS`), `lib/updates.js`, `lib/orphans.js`, `lib/pairing.js`, `lib/steam.js`, `lib/devicekey.js` |
+| Backend: validación | `config/models.py`, `config/store.py`, `core/settings.py` |
+| Backend: API | `main.py`, `api/` (`routers/`, `middleware.py`, `deps.py`), `core/errors.py` |
+| Backend: sync/transporte | `sync/` (`engine.py`, `transport/`, `decide.py`, `resolution.py`, `versions.py`, `trash.py`...), `core/bootstrap.py`, `core/runtime.py` |
+| Backend: servicios | `services/` (`devices`, `games`, `hooks`, `orphans`, `pairing`, `steam`, `versions`, `selfupdate`...) |
+| Backend: scheduler/historial | `sync/scheduler.py`, `users/history.py` |
 | Backend: CLI | `cli.py` |
-| Backend: actualizaciones | `updates.py` |
-| Backend: otros | `redact.py` |
+| Backend: actualizaciones | `core/updates.py` |
+| Backend: otros | `core/redact.py` |
+
+## Catálogo actual por pantalla (claves de `es.json`/`en.json`)
+
+Claves por prefijo en v2.10.0 (idénticas en los dos idiomas; `locales.test.mjs` lo comprueba). Sustituye a las listas históricas de abajo para saber dónde vive cada texto.
+
+| Prefijo (nº) | Dónde se muestra |
+|---|---|
+| `app` (20), `common` (14), `lang` (2), `profile` (31) | Cabecera, menú de perfil, avisos de fallo, textos comunes, selector de idioma y clave de API |
+| `login` (3) | Login |
+| `sync` (63), `conflict` (14), `diff` (9), `result` (6), `conflictPolicy` (2), `hook` (7) | Sincronizar: tarjetas, estados, seguimiento en vivo, resolución de conflictos |
+| `versions` (21) | Versiones |
+| `settings` (42) | Ajustes: subpestañas (General, Biblioteca, Lanzadores), barra de acciones, aviso de cambio externo. `settings.versions.*` (legend, max, saved, conflict, reload) es el bloque «Versiones guardadas» de **Ajustes > General** |
+| `autosync` (17), `autolog` (30), `autostart` (4), `updates` (36) | Ajustes > General: sincronización automática y su registro, arranque con el sistema, actualizaciones |
+| `orphans` (39) | Ajustes > General: papelera y huérfanos |
+| `device` (22), `game` (27), `idnote` (4), `draft` (2), `devkey` (20), `pairing` (21), `steam` (27) | Ajustes > Biblioteca: dispositivos, juegos, solicitudes de vinculación, sugerencias de Steam |
+| `save` (8), `backups` (10), `yaml` (4) | Diálogos de Ajustes: guardar, restaurar copia, ver YAML |
+| `launcher` (41), `deck` (8) | Ajustes > Lanzadores: bloque de lanzadores (`launcher.logNote`/`logLink` enlazan al registro de General) y plugin de la Deck |
+| `keyhelp` (40) | Ajustes > Lanzadores > Conexión SSH: `keyhelp.title`, `keyLabel`, `commands.show/hide`, `intro`, `s1`-`s3` (con `s1.hint`, `s3.hint`), pestañas, avisos y `step.*` por sistema (Windows, Arch, Debian / Ubuntu) |
+| `err` (264) | Códigos de error del backend (`err.<módulo>.<causa>`), traducidos al pintar |
+| `files` (2) | Plurales de ficheros (`Intl.PluralRules`) |
+
+Eliminados desde la fase 3 y que no deben volver a aparecer: `keyhelp.copied`, `keyhelp.lead`, `keyhelp.infoAria`, `keyhelp.infoTitle`, `launcher.lastTitle`, `launcher.lastNone`, `launcher.last`, `launcher.watch.*` (los avisos de los lanzadores se ven ahora en el registro de General: `launcher.logNote`/`logLink`).
+
+## Inventario histórico de la fase 1
+
+Las dos secciones siguientes (Frontend, Backend) se conservan tal cual como referencia de lo que había que migrar.
 
 ## Frontend
 
