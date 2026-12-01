@@ -1,7 +1,7 @@
 // Tabs, CopyBox y la subpestaña Lanzadores (panel único con selector de juego), renderizados a HTML (esbuild + react-dom/server).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle, readSrc } from '../../helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
@@ -41,7 +41,6 @@ const block = (initial, o = {}, lang = 'es') =>
       defaultHub: 'http://hub.example.lan:8088',
       // `status` de las pruebas = estado del primer juego (el mapa por id lo pide LauncherBlock)
       initial: initial?.status ? { ...initial, status: { 'juego-1a2b3c4d': initial.status } } : initial,
-      now: new Date('2026-11-09T12:00:00Z'),
       ...o,
       game: undefined,
     },
@@ -154,37 +153,6 @@ test('Lanzador: juego sin guardar o sin dispositivos no muestra comandos', { ski
 test('Lanzador: cargando y error de API', { skip }, () => {
   assert.ok(has(block({ loaded: false }), 'role="status"'));
   assert.ok(has(block({ loaded: true, error: { code: 'err.main.origin_forbidden', params: {} } }), 'role="alert"'));
-});
-
-test('Último aviso por dispositivo: tipo, hace cuánto, resultado y vigilancia', { skip }, () => {
-  const status = {
-    devices: [
-      {
-        device: 'mi-pc',
-        last: { trigger: 'hook', at: '2026-11-09T11:57:00Z', outcome: 'ok' },
-        watching: { state: 'running', since: '2026-11-09T11:57:05Z' },
-      },
-      { device: 'deck', last: null, watching: null },
-    ],
-  };
-  const h = block({ ...WITH, status });
-  assert.ok(has(h, 'Último aviso') && has(h, 'Mi PC: Aviso del juego, hace 3 minutos, correcta · vigilando: juego abierto'), h);
-  assert.ok(has(h, 'Deck: sin avisos todavía'));
-  const c = block({
-    ...WITH,
-    status: {
-      devices: [
-        {
-          device: 'deck',
-          last: { trigger: 'hook_closed', at: '2026-11-09T11:59:00Z', outcome: 'conflict' },
-          watching: { state: 'settling', since: 'x' },
-        },
-      ],
-    },
-  });
-  assert.ok(has(c, 'Deck: Cierre del juego, hace 1 minuto') && has(c, 'cerrado, a punto de sincronizar'), c);
-  const e = block({ ...WITH, status }, {}, 'en');
-  assert.ok(has(e, 'Last notice') && has(e, 'Mi PC: Game opened, 3 minutes ago') && has(e, 'watching: game open'), e);
 });
 
 test('Un solo bloque con selector de juego (varios juegos) y de dispositivo, cada uno con su label', { skip }, () => {
@@ -621,22 +589,6 @@ test('Registro: SCSS del registro sin font-size suelto y con rejilla colapsable 
   assert.doesNotMatch(log, /animation|transition/);
 });
 
-test('Último aviso: el motivo del descarte se añade al resultado', { skip }, () => {
-  const status = {
-    devices: [
-      {
-        device: 'mi-pc',
-        last: { trigger: 'hook_closed', at: '2026-11-09T11:57:00Z', outcome: 'skipped', code: 'err.hook.busy', params: {} },
-        watching: null,
-      },
-    ],
-  };
-  const h = block({ ...WITH, status });
-  assert.ok(has(h, 'Mi PC: Cierre del juego, hace 3 minutos, omitida · Checkpoint de cierre omitido'), h);
-  const e = block({ ...WITH, status }, {}, 'en');
-  assert.ok(has(e, 'Closing checkpoint skipped'), e);
-});
-
 test(
   'Registro: origen en 3 etiquetas con color propio (manual, programado = scheduled + startup, launcher = hook + hook_closed)',
   { skip },
@@ -780,19 +732,33 @@ test('Lanzador: cliente Windows en Steam muestra comillas dobles; cliente Linux,
   assert.ok(has(named('linux'), 'run &#x27;mi juego&#x27; -- %command%'), named('linux'));
 });
 
-test('Último aviso: un cliente muestra su hook_opened y no el estado de vigilancia del hub', { skip }, () => {
-  const status = {
-    devices: [
-      {
-        device: 'sobremesa',
-        last: { trigger: 'hook_opened', at: '2026-11-09T11:57:00Z', outcome: 'ok' },
-        watching: { state: 'running', since: '2026-11-09T11:57:05Z' },
-      },
-    ],
+test('Lanzadores: sin «Último aviso» ni vigilancia por dispositivo; la nota apunta al registro de General (es y en)', { skip }, () => {
+  const h = block(WITH, { onShowLog() {} });
+  for (const x of ['Último aviso', 'launcher-last', 'vigilando', 'sin avisos todavía']) assert.ok(!has(h, x), x);
+  assert.ok(has(h, 'Los avisos de los lanzadores salen en el '), h);
+  assert.match(h, /<button[^>]*class="launcher-log-link"[^>]*>registro de Ajustes generales<\/button>\./);
+  const e = block(WITH, { onShowLog() {} }, 'en');
+  assert.ok(!has(e, 'Last notice') && !has(e, 'watching:'));
+  assert.match(e, /Launcher notices appear in the <button[^>]*>log in General settings<\/button>\./);
+});
+
+test('LauncherBlock: el enlace del registro llama a onShowLog; sin sondeo de hook-status', { skip }, () => {
+  let n = 0;
+  globalThis.__links = [];
+  const orig = m.React.createElement;
+  m.React.createElement = (type, props, ...kids) => {
+    if (type === 'button' && props?.className === 'launcher-log-link') globalThis.__links.push(props);
+    return orig(type, props, ...kids);
   };
-  const h = one(CLIENT, {}, { ...WITH, status });
-  assert.ok(has(h, 'Sobremesa: Apertura del juego, hace 3 minutos, correcta') && !has(h, 'vigilando'), h);
-  assert.ok(has(one(CLIENT, {}, { ...WITH, status }, 'en'), 'Game opening'));
-  const ssh = block({ ...WITH, status: { devices: [{ device: 'mi-pc', last: null, watching: status.devices[0].watching }] } });
-  assert.ok(has(ssh, 'vigilando: juego abierto'), 'SSH conserva la vigilancia');
+  try {
+    block(WITH, { onShowLog: () => n++ });
+  } finally {
+    m.React.createElement = orig;
+  }
+  assert.equal(globalThis.__links.length, 1);
+  globalThis.__links[0].onClick();
+  assert.equal(n, 1);
+  const src = readSrc('components', 'launchers', 'LauncherBlock.jsx');
+  assert.ok(!src.includes('hookStatus') && !src.includes('POLL_MS') && !src.includes('lastTitle'));
+  assert.ok(!readSrc('lib', 'api', 'sync.js').includes('hookStatus'), 'sin uso en el frontend: fuera del cliente');
 });

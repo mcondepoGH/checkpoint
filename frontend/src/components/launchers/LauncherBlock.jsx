@@ -1,17 +1,14 @@
 import React, { useEffect, useId, useState } from 'react';
 import { api as realApi } from '#src/lib/api.js';
 import { getApiKey } from '#src/lib/api/profile.js';
-import { hookStatus } from '#src/lib/api/sync.js';
 import { isInsecure } from '#src/lib/apikey.js';
-import { RESULT_TEXT, resultText } from '#src/lib/format.js';
-import { LAUNCHERS, ago, clientCommandsFor, commandsFor, loadHubUrl, normalizeHubUrl, safeUrl, saveHubUrl } from './launchers.js';
+import { LAUNCHERS, clientCommandsFor, commandsFor, loadHubUrl, normalizeHubUrl, safeUrl, saveHubUrl } from './launchers.js';
 import { errText, rich, useI18n } from '#src/hooks/useI18n.js';
 import Field from '#src/components/ui/Field.jsx';
 import Icon from '#src/components/ui/Icon.jsx';
 import { Alert, Badge, CopyBox, Input, Select, Tabs } from '#src/components/ui/index.js';
 import { DEVICE_BADGE_KEY, deviceKind } from '#src/lib/devicekind.js';
 
-const POLL_MS = 15000;
 const storage = () => {
   try {
     return window.localStorage;
@@ -22,21 +19,21 @@ const storage = () => {
 const defaultUrl = () => (typeof window !== 'undefined' ? window.location.origin : '');
 
 // Subpestaña «Lanzadores»: UN bloque con los selectores de juego y de dispositivo, las pestañas de plataforma (Steam/Lutris/Heroic/Windows)
-// y la orden del par elegido, lista para copiar (con la API key del usuario en SSH o local), más el último aviso por dispositivo.
+// y la orden del par elegido, lista para copiar (con la API key del usuario en SSH o local). Al final, un enlace al registro de General.
 // `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http?, agent?, local?, os? }] }] (`id` vacío = sin guardar: no da comandos).
-// `active`: panel abierto (solo entonces pide la key y consulta el estado del juego elegido, cada 15 s).
-// `defaultHub`: URL por defecto (si no, el origen de la página). `initial` ({ key, loaded, status: { [idJuego]: estado }, error }) y `api`
-// permiten pintar cada estado en pruebas sin red; `now` fija la hora; `initialTab` abre otra pestaña de plataforma;
-// `initialGame` (sel) abre otro juego (pruebas).
+// `active`: panel abierto (solo entonces pide la key).
+// `defaultHub`: URL por defecto (si no, el origen de la página). `initial` ({ key, loaded, error }) y `api`
+// permiten pintar cada estado en pruebas sin red; `initialTab` abre otra pestaña de plataforma; `initialGame` (sel) abre otro juego (pruebas).
+// `onShowLog`: pasa a General y lleva al registro de ejecuciones (donde salen los avisos de los lanzadores).
 export default function LauncherBlock({
   games,
   active,
   initial = null,
   api = realApi,
-  now,
   defaultHub,
   initialTab = LAUNCHERS[0],
   initialGame,
+  onShowLog,
 }) {
   const { t } = useI18n();
   const [keyState, setKeyState] = useState(
@@ -100,19 +97,7 @@ export default function LauncherBlock({
             )}
           </>
         )}
-        <GamePanel
-          games={games}
-          game={game}
-          onGame={setGameSel}
-          tab={tab}
-          onTab={setTab}
-          url={url}
-          apiKey={keyState.key}
-          active={active}
-          initial={initial}
-          api={api}
-          now={now}
-        />
+        <GamePanel games={games} game={game} onGame={setGameSel} tab={tab} onTab={setTab} url={url} apiKey={keyState.key} />
       </>
     );
   }
@@ -120,21 +105,41 @@ export default function LauncherBlock({
     <div className="launcher">
       <small className="muted">{t('launcher.hint')}</small>
       {body}
+      <LogNote onShowLog={onShowLog} />
     </div>
   );
 }
 
-// Juego y dispositivo elegidos: selectores, pestañas de plataforma, orden y último aviso por dispositivo.
-function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, active, initial, api, now }) {
-  const { t, locale } = useI18n();
+// «Los avisos de los lanzadores salen en el registro de Ajustes generales.»: el nombre del registro es un botón-enlace.
+const LINK_MARK = '\u0001';
+function LogNote({ onShowLog }) {
+  const { t } = useI18n();
+  const [before, after] = t('launcher.logNote', { link: LINK_MARK }).split(LINK_MARK);
+  const label = t('launcher.logLink');
+  return (
+    <small className="muted launcher-lognote">
+      {before}
+      {onShowLog ? (
+        <button type="button" className="launcher-log-link" onClick={onShowLog}>
+          {label}
+        </button>
+      ) : (
+        label
+      )}
+      {after}
+    </small>
+  );
+}
+
+// Juego y dispositivo elegidos: selectores, pestañas de plataforma y orden.
+function GamePanel({ games, game, onGame, tab, onTab, url, apiKey }) {
+  const { t } = useI18n();
   const uid = useId();
   // La Deck con plugin sincroniza sola (el hub responde 400 `err.hook.device_push_only` a `opened`): sin órdenes.
   const allDevices = game.devices || [];
   const devices = allDevices.filter((d) => d.agent !== 'deck');
   const gameId = game.id || '';
   const [device, setDevice] = useState(devices[0]?.id || '');
-  const [fetched, setFetched] = useState(null);
-  const status = initial ? (initial.status?.[gameId] ?? null) : fetched;
   const devKey = devices.map((d) => d.id).join('|');
   const name = game.name || t('common.unnamed');
   const disabled = game.enabled === false;
@@ -143,51 +148,6 @@ function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, active, initi
   useEffect(() => {
     if (!devices.some((d) => d.id === device)) setDevice(devices[0]?.id || '');
   }, [devKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    setFetched(null);
-    if (!active || initial || !gameId) return undefined;
-    let alive = true;
-    const load = () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      hookStatus(gameId, api)
-        .then((r) => alive && setFetched(r))
-        .catch(() => alive && setFetched(null));
-    };
-    load();
-    const timer = setInterval(load, POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [active, gameId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const when = now || new Date();
-  const lines = devices
-    .map((d) => {
-      // La vigilancia (`launcher.watch.*`) es del hub y solo de SSH o local: el cliente vigila él mismo.
-      const s = status?.devices?.find((x) => x.device === d.id);
-      if (!s) return null;
-      const w = s.watching && !d.http ? ` · ${t(`launcher.watch.${s.watching.state}`)}` : '';
-      if (!s.last)
-        return (
-          <li key={d.id}>
-            {t('launcher.lastNone', { device: d.name })}
-            {w}
-          </li>
-        );
-      const trigger = t(`autolog.trigger.${s.last.trigger}`);
-      const outcome = RESULT_TEXT[s.last.outcome] ? resultText(s.last.outcome, t) : String(s.last.outcome ?? '—');
-      const why = s.last.code ? errText(s.last) : ''; // motivo si el último aviso fue un descarte u omisión (err.hook.*)
-      return (
-        <li key={d.id}>
-          {t('launcher.last', { device: d.name, trigger, ago: ago(s.last.at, when, locale), outcome })}
-          {why ? ` · ${why}` : ''}
-          {w}
-        </li>
-      );
-    })
-    .filter(Boolean);
 
   const current = devices.find((d) => d.id === device) || devices[0];
   const kind = current ? deviceKind(current) : null;
@@ -247,14 +207,6 @@ function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, active, initi
             <Icon name="alert" />
             <span>{rich(t('launcher.noProcess'))}</span>
           </Alert>
-        )}
-        {lines.length > 0 && (
-          <div>
-            <span className="launcher-cmd-title">{t('launcher.lastTitle')}</span>
-            <ul className="launcher-last" aria-live="polite">
-              {lines}
-            </ul>
-          </div>
         )}
       </>
     );

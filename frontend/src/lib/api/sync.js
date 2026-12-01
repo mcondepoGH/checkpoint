@@ -8,7 +8,6 @@ export const runSync = (game, body) => api(`/api/sync/${encodeURIComponent(game)
 export const putResolution = (game, body) => api(`/api/sync/${encodeURIComponent(game)}/resolution`, { method: 'PUT', body });
 export const cancelResolution = (game, device) =>
   api(`/api/sync/${encodeURIComponent(game)}/resolution?device=${encodeURIComponent(device)}`, { method: 'DELETE' });
-export const hookStatus = (gameId, call = api) => call(`/api/games/${encodeURIComponent(gameId)}/hook-status`);
 export const getScheduler = () => api('/api/scheduler');
 export const putScheduler = (body) => api('/api/scheduler', { method: 'PUT', body });
 export const schedulerHistory = (limit = 200) => api(`/api/scheduler/history?limit=${limit}`);

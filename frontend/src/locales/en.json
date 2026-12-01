@@ -375,10 +375,8 @@
     "closeNoteClient": "When the game closes, the client uploads the save.",
     "cmd": { "main": "Command", "powershell": "PowerShell", "curl": "Alternative with curl.exe", "pre": "Pre-start script", "post": "Post-exit script" },
     "cmdAria": "{launcher} command for {game}",
-    "lastTitle": "Last notice",
-    "lastNone": "{device}: no notices yet",
-    "last": "{device}: {trigger}, {ago}, {outcome}",
-    "watch": { "waiting": "watching: waiting for the game", "running": "watching: game open", "settling": "watching: closed, about to sync" }
+    "logNote": "Launcher notices appear in the {link}.",
+    "logLink": "log in General settings"
   },
   "device": {
     "new": "New device",

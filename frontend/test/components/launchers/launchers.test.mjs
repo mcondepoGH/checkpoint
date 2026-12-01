@@ -8,7 +8,6 @@ import {
   hookUrl,
   normalizeHubUrl,
   safeUrl,
-  ago,
   loadHubUrl,
   saveHubUrl,
 } from '#src/components/launchers/launchers.js';
@@ -108,16 +107,6 @@ test('URL del hub: valores parciales al escribir no lanzan (safeUrl / normalizeH
   assert.equal(safeUrl('http://h:8088').hostname, 'h');
   assert.equal(normalizeHubUrl('http://127'), 'http://127');
   assert.equal(normalizeHubUrl('http://127.0.0.1:8088/'), 'http://127.0.0.1:8088');
-});
-
-test('ago: hace cuánto, en el idioma pedido', () => {
-  const now = new Date('2026-11-09T12:00:00Z');
-  assert.match(ago('2026-11-09T11:59:30Z', now, 'es'), /30 segundos/);
-  assert.match(ago('2026-11-09T11:57:00Z', now, 'es'), /3 minutos/);
-  assert.match(ago('2026-11-09T09:00:00Z', now, 'en'), /3 hours ago/);
-  assert.match(ago('2026-11-07T12:00:00Z', now, 'es'), /2 días/);
-  assert.equal(ago('2026-11-09T12:00:05Z', now, 'es').includes('-'), false); // futuro (reloj desfasado) -> 0
-  assert.equal(ago('basura', now, 'es'), '');
 });
 
 test('URL recordada: localStorage con try/catch', () => {

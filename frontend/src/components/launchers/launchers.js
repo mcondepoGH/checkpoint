@@ -105,19 +105,3 @@ export function saveHubUrl(storage, url) {
     /* sin almacenamiento: no se recuerda */
   }
 }
-
-// «hace 3 minutos» en el idioma pedido; '' si la fecha no es válida. Un instante futuro (reloj desfasado) cuenta como ahora.
-export function ago(iso, now, locale) {
-  const ms = new Date(iso).getTime();
-  if (!Number.isFinite(ms)) return '';
-  const s = Math.max(0, Math.round((now.getTime() - ms) / 1000));
-  const [v, unit] =
-    s < 60
-      ? [s, 'second']
-      : s < 3600
-        ? [Math.round(s / 60), 'minute']
-        : s < 86400
-          ? [Math.round(s / 3600), 'hour']
-          : [Math.round(s / 86400), 'day'];
-  return new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(-v, unit);
-}

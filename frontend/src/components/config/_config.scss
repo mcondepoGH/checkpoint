@@ -471,20 +471,6 @@ button.ab-chip {
   letter-spacing: 0.04em;
   color: var(--muted);
 }
-.launcher-last {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: v.$fs-hint;
-  min-width: 0;
-  li {
-    overflow-wrap: anywhere;
-  }
-}
-
 // Juego desactivado: tarjeta atenuada (campos y título); el interruptor y los botones siguen a plena opacidad.
 .game-enabled {
   display: flex;

@@ -143,9 +143,11 @@ export default function AutoSyncLog() {
   }, [load]);
 
   return (
-    <section className="card autosync autosync-log" aria-labelledby="autosynclog-title">
+    <section id="autosync-log" className="card autosync autosync-log" aria-labelledby="autosynclog-title">
       <div className="row between">
-        <h3 id="autosynclog-title">{t('autolog.title')}</h3>
+        <h3 id="autosynclog-title" tabIndex={-1}>
+          {t('autolog.title')}
+        </h3>
         <Button onClick={load} disabled={loading} aria-label={t('autolog.refreshAria')}>
           {loading ? t('autolog.refreshing') : t('autolog.refresh')}
         </Button>

@@ -375,10 +375,8 @@
     "closeNoteClient": "Al cerrar el juego, el cliente sube la partida.",
     "cmd": { "main": "Comando", "powershell": "PowerShell", "curl": "Alternativa con curl.exe", "pre": "Script previo", "post": "Script posterior" },
     "cmdAria": "Comando de {launcher} para {game}",
-    "lastTitle": "Último aviso",
-    "lastNone": "{device}: sin avisos todavía",
-    "last": "{device}: {trigger}, {ago}, {outcome}",
-    "watch": { "waiting": "vigilando: esperando al juego", "running": "vigilando: juego abierto", "settling": "vigilando: cerrado, a punto de sincronizar" }
+    "logNote": "Los avisos de los lanzadores salen en el {link}.",
+    "logLink": "registro de Ajustes generales"
   },
   "device": {
     "new": "Dispositivo nuevo",

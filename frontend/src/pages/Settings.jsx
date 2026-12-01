@@ -50,6 +50,20 @@ export default function Settings({
     keepDraft,
   });
   const [sub, setSub] = useState(firstUse ? 'library' : 'general');
+  // «registro de Ajustes generales» (Lanzadores): cambia a General y, ya visible, baja al registro y le da el foco.
+  const logPending = useRef(false);
+  const showLog = () => {
+    logPending.current = true;
+    setSub('general');
+  };
+  useEffect(() => {
+    if (sub !== 'general' || !logPending.current) return;
+    logPending.current = false;
+    const title = document.getElementById('autosynclog-title');
+    if (!title) return;
+    document.getElementById('autosync-log')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    title.focus({ preventScroll: true });
+  }, [sub]);
   useEffect(() => {
     if (firstUse) setSub('library'); // el primer uso se conoce al cargar la configuración, con Settings ya montado
   }, [firstUse]);
@@ -242,7 +256,7 @@ export default function Settings({
               />
             </ErrorBoundary>
           ),
-          launchers: sub === 'launchers' ? <Launchers games={launcherGames} /> : null,
+          launchers: sub === 'launchers' ? <Launchers games={launcherGames} onShowLog={showLog} /> : null,
         }}
       />
 

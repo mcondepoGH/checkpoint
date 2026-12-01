@@ -136,3 +136,11 @@ test('ui/Tabs keepMounted: todos los paneles, inactivos con hidden; null no se p
   );
   assert.ok(!has(n, 'class="uitabs subnav"') && /hidden=""[^>]*><\/div>/.test(n));
 });
+
+test('Lanzadores enlaza al registro de General: callback desde Settings, id en el registro y scroll + foco al cambiar', () => {
+  const settings = readSrc('pages', 'Settings.jsx');
+  assert.match(settings, /<Launchers[^>]*onShowLog=\{showLog\}/);
+  assert.match(settings, /setSub\('general'\)[\s\S]*scrollIntoView[\s\S]*focus\(/);
+  assert.match(readSrc('components', 'autosync', 'AutoSyncLog.jsx'), /<section id="autosync-log"[^>]*aria-labelledby="autosynclog-title"/);
+  assert.ok(!/autosync/.test(readSrc('components', 'launchers', 'LauncherBlock.jsx')), 'launchers no importa autosync');
+});

@@ -72,7 +72,7 @@ Tras `opened`, el hub **vigila el proceso del juego en ese dispositivo** (el `pr
 3. Al dejar de verse el proceso, o si el dispositivo deja de responder (SSH caído, suspensión), espera **10 s** (para que se liberen los ficheros) y lanza el checkpoint.
 4. El checkpoint usa la política de conflictos `skip` (nunca resuelve solo), el mismo lock y la misma lógica que `opened`, y aparece en el historial con el disparador «Cierre del juego» (`trigger: "hook_closed"`). Si aborta o el lock está tomado **no se reintenta**; el cron de la sincronización automática sigue como red de seguridad.
 
-**Por qué no hubo checkpoint (historial).** Cuando la vigilancia termina sin checkpoint, queda una entrada con el disparador «Cierre del juego», el dispositivo y el juego, con icono y texto en el registro y el motivo en «Último aviso» (`GET /api/games/{juego}/hook-status` añade `code` y `params` a `last` si los hay). Solo se registra, no cambia lo que se sincroniza:
+**Por qué no hubo checkpoint (historial).** Cuando la vigilancia termina sin checkpoint, queda una entrada con el disparador «Cierre del juego», el dispositivo y el juego, con icono y texto, y el motivo, en el registro de Ajustes generales (la subpestaña Lanzadores enlaza a él; `GET /api/games/{juego}/hook-status` sigue disponible y añade `code` y `params` a `last` si los hay). Solo se registra, no cambia lo que se sincroniza:
 
 | Código | Resultado | Cuándo |
 |---|---|---|
