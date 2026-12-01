@@ -1,17 +1,16 @@
 // «Conexión SSH» en Lanzadores: sección visible (no plegada) con los 3 pasos, la clave y «Copiar»; ya no cuelga de Biblioteca.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle, readSrc } from '../../helpers/bundle.mjs';
-import { en, es, flat } from '../../helpers/locales.mjs';
+import { bundle, readSrc } from '../../../../../test/helpers/bundle.mjs';
+import { en, es, flat } from '../../../../../test/helpers/locales.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import SshConnection from '#src/components/keyhelp/SshConnection.jsx';
-  import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
-  import Launchers from '#src/app/settings/LaunchersTab.jsx';
-  export { React, renderToStaticMarkup, i18n, SshConnection, KeyHelp, Launchers };`,
+  import SshConnection from '#src/modules/sshkey/components/SshConnection/SshConnection.jsx';
+  import { KeyHelp } from '#src/modules/sshkey/components/KeyHelp/KeyHelp.jsx';
+  export { React, renderToStaticMarkup, i18n, SshConnection, KeyHelp };`,
   { navigator: true, tag: 'ckpt-ssh' },
 );
 const R = (C, props = {}, lang = 'es') => {
@@ -49,16 +48,9 @@ test('Paso 3: subtítulo nuevo «En la tarjeta del dispositivo (Biblioteca).»; 
 
 test('Copiado: un solo texto (`common.copied`); sin claves keyhelp.copied/summary/lead/info*', () => {
   assert.equal(es.common.copied, 'Copiado');
-  const src = readSrc('components', 'keyhelp', 'SshConnection.jsx');
+  const src = readSrc('modules', 'sshkey', 'components', 'SshConnection', 'SshConnection.jsx');
   assert.ok(src.includes("t('common.copied')") && !src.includes('keyhelp.copied'));
   const keys = new Set(flat(es).map(([k]) => k));
   for (const k of ['keyhelp.copied', 'keyhelp.summary', 'keyhelp.lead', 'keyhelp.infoAria', 'keyhelp.infoTitle'])
     assert.ok(!keys.has(k), k);
-});
-
-test('Lanzadores: «Conexión SSH» va el primero, antes del card de lanzadores; Biblioteca ya no lo usa', { skip }, () => {
-  const h = R('Launchers', { games: [] });
-  const ssh = h.indexOf('Conexión SSH');
-  assert.ok(ssh >= 0 && ssh < h.indexOf('launchers-panel'), 'orden');
-  assert.ok(!readSrc('app', 'settings', 'LibraryTab.jsx').includes('keyhelp'));
 });

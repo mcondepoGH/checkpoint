@@ -4,8 +4,8 @@
 // con un portapapeles falso. Usa esbuild (viene con Vite); si no está disponible el test se salta.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { osSteps } from '#src/components/keyhelp/keyhelpSteps.js';
-import { bundle, SRC } from '../../helpers/bundle.mjs';
+import { osSteps } from '#src/modules/sshkey/lib/keyhelpSteps.js';
+import { bundle, SRC } from '../../../../../test/helpers/bundle.mjs';
 
 // El botón de `ui` se sustituye por un stub que registra sus props; el resto de `ui` es el real.
 const stubButtons = {
@@ -27,7 +27,7 @@ const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
+  import { KeyHelp } from '#src/modules/sshkey/components/KeyHelp/KeyHelp.jsx';
   export { React, renderToStaticMarkup, i18n, KeyHelp };`,
   { plugins: [stubButtons], tag: 'ckpt-keyhelp' },
 );

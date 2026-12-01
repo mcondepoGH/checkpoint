@@ -1,8 +1,8 @@
 // Ayuda de la clave pública: un comando por card, alternativas con etiqueta, sin comentarios dentro de los comandos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { en, es, flat } from '../../helpers/locales.mjs';
-import { osSteps } from '#src/components/keyhelp/keyhelpSteps.js';
+import { en, es, flat } from '../../../../test/helpers/locales.mjs';
+import { osSteps } from '#src/modules/sshkey/lib/keyhelpSteps.js';
 
 const K = 'ssh-ed25519 AAAATESTKEY checkpoint';
 const load = (l) => Object.fromEntries(flat({ es, en }[l]));

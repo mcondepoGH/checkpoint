@@ -4,7 +4,7 @@ import { nextTabIndex } from '#src/shared/lib/tabs.js';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
-import { osSteps } from './keyhelpSteps.js';
+import { osSteps } from '#src/modules/sshkey/lib/keyhelpSteps.js';
 
 function CodeBlock({ text }) {
   const { t } = useI18n();

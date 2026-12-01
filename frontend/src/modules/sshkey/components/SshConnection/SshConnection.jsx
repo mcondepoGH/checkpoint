@@ -4,7 +4,7 @@ import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import { getPublicKey } from '#src/shared/api/config.js';
-import { KeyHelp } from './KeyHelp.jsx';
+import { KeyHelp } from '#src/modules/sshkey/components/KeyHelp/KeyHelp.jsx';
 
 // Bloque «Conexión SSH» de Lanzadores: intro, los 3 pasos para dar de alta la clave en cada dispositivo remoto (siempre visibles)
 // y debajo la clave pública de Checkpoint, para copiarla.

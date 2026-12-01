@@ -1,5 +1,5 @@
 import React from 'react';
-import SshConnection from '#src/components/keyhelp/SshConnection.jsx';
+import { SshConnection } from '#src/modules/sshkey/index.js';
 import { DeckPlugin, LaunchersPanel } from '#src/modules/launchers/index.js';
 
 // Subpestaña «Lanzadores» de Configuración: conexión SSH (clave y pasos), comandos listos para copiar y plugin de la Deck. Solo se monta al abrirla (el contenedor la pinta
