@@ -2,6 +2,18 @@
 
 ## Sin publicar
 
+## 2.10.0-rc.1 (2026-12-01)
+
+### Novedades
+
+- Ajustes reordenados. «Versiones guardadas» pasa a ser el primer bloque de Ajustes generales, con su propio botón Guardar (guarda solo el límite y no toca lo que tengas sin guardar en Biblioteca). La clave SSH sale de Biblioteca y pasa arriba de Lanzadores como «Conexión SSH», siempre visible, con los 3 pasos a la vista y los comandos por sistema en «Ver comandos por sistema».
+- Lanzadores: el selector de dispositivo muestra el tipo (SSH, Local, Cliente…) dentro, a la derecha del nombre, y se maneja con teclado. Se quita «Último aviso»: los avisos de los lanzadores están en el registro de Ajustes generales, con un enlace directo. El endpoint `GET /api/games/{game}/hook-status` sigue disponible.
+
+### Arreglos
+
+- Paso 3 de la conexión SSH: el subtítulo decía «En esta web.» (repetía el del paso 1); ahora dice «En la tarjeta del dispositivo (Biblioteca).». El botón de copiar la clave dice «Copiado», como el de los comandos.
+- Incluye el arreglo de la poda de versiones de la 2.9.1-rc.1. Pendiente de probar en el hub.
+
 ## 2.9.1-rc.1 (2026-12-01)
 
 ### Arreglos
