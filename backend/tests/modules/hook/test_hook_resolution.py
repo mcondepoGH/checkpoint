@@ -190,7 +190,8 @@ def test_resolution_device_via_device_key_uploads_and_commit_keeps_previous_vers
     h = fingerprint(hub_dir(client)).hash
     b = load_baseline(client.env.data, "g1")
     assert b["deck"] == h and b["hub"] == h
-    assert pending(client) == {**pending(client), "conflicts": [], "resolutions": []}
+    p = pending(client)
+    assert p == {**p, "conflicts": [], "resolutions": []}
 
 
 def test_hook_resolution_body_device_must_match_key(client):
