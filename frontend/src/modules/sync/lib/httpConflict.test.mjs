@@ -2,16 +2,16 @@
 // (botones, resolución pendiente y cancelar). Sin navegador.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from '../../../../test/helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import HttpConflicts from '#src/components/sync/HttpConflicts.jsx';
-  import { httpConflictItems, resolutionBody } from '#src/components/sync/httpConflict.js';
-  import { watchState, NO_WATCHES } from '#src/hooks/useWatches.js';
-  import Sync from '#src/pages/Sync.jsx';
+  import HttpConflicts from '#src/modules/sync/components/HttpConflicts/HttpConflicts.jsx';
+  import { httpConflictItems, resolutionBody } from '#src/modules/sync/lib/httpConflict.js';
+  import { watchState, NO_WATCHES } from '#src/modules/sync/hooks/useWatches.js';
+  import Sync from '#src/modules/sync/SyncPage.jsx';
   export { React, renderToStaticMarkup, i18n, HttpConflicts, httpConflictItems, resolutionBody, watchState, NO_WATCHES, Sync };`,
   { navigator: true, tag: 'ckpt-http-conflict' },
 );

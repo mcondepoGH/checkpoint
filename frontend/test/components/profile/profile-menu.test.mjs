@@ -148,10 +148,10 @@ test('estilos: filas de 44 px, anchos y chip compacto sin tamaños sueltos', () 
   assert.match(readScss('app', 'styles', '_variables.scss'), /\$bp-xs-tabs: 400px/);
   assert.match(readScss('app', 'styles', '_layout.scss'), /@media \(max-width: v\.\$bp-xs-tabs\) \{\s*\.tab \{ padding: 0 0?\.3rem; \}/);
   assert.match(
-    readScss('shared', 'ui', 'WatchBar', '_watch.scss'),
+    readScss('modules', 'sync', 'components', 'WatchBar', '_watch.scss'),
     /@media \(max-width: v\.\$bp-xxs\) \{\s*\.watch-summary \.watch-toggle \{ padding: 0 0?\.3rem; gap: 0?\.2rem; \}/,
   );
-  assert.match(readScss('shared', 'ui', 'WatchBar', '_watch.scss'), /min-height: \$touch-watch/); // el alto de 44 px del chip se mantiene
+  assert.match(readScss('modules', 'sync', 'components', 'WatchBar', '_watch.scss'), /min-height: \$touch-watch/); // el alto de 44 px del chip se mantiene
 });
 
 test('Esc devuelve el foco al botón y fuera cierra (contrato en el código)', () => {

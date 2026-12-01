@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '#src/shared/ui/Icon/Icon.jsx';
+import './_watch.scss';
 
 // Franja de estado inferior de la tarjeta de un juego vigilado (la tarjeta lleva además el borde de color: ver
 // watchCardClass en watch.js). Icono decorativo + texto + hora opcional: el estado nunca depende solo del color.

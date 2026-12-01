@@ -4,14 +4,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import * as sass from 'sass';
-import { bundle } from '../helpers/bundle.mjs';
+import { bundle } from '../../../test/helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import Sync from '#src/pages/Sync.jsx';
-  import { httpBadge, resultBadge, lastHttpResult, httpRunStatus } from '#src/components/watch/watch.js';
+  import Sync from '#src/modules/sync/SyncPage.jsx';
+  import { httpBadge, resultBadge, lastHttpResult, httpRunStatus } from '#src/modules/sync/lib/watch.js';
   import Badge from '#src/shared/ui/Badge/Badge.jsx';
   export { React, renderToStaticMarkup, i18n, Sync, Badge, httpBadge, resultBadge, lastHttpResult, httpRunStatus };`,
   { navigator: true, tag: 'ckpt-sync-http' },
@@ -87,7 +87,7 @@ test('juego mixto: sigue con Sincronizar y sin bloque del plugin', { skip }, () 
   assert.ok(has(h, 'btn primary">Sincronizar') && !has(h, 'Subido al hub'));
 });
 
-const css = sass.compile(fileURLToPath(new URL('../../src/app/styles/main.scss', import.meta.url)), { style: 'expanded' }).css;
+const css = sass.compile(fileURLToPath(new URL('../../app/styles/main.scss', import.meta.url)), { style: 'expanded' }).css;
 const rule = (sel) => css.match(new RegExp(`(?:^|\\n)${sel.replace(/[>.]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 
 test('encabezado de tarjeta: separación entre título e insignia y estilo de aviso', () => {

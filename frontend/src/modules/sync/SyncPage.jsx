@@ -4,11 +4,11 @@ import { labelOf } from '#src/shared/lib/names.js';
 import { parseRun } from '#src/shared/lib/format.js';
 import Icon from '#src/shared/ui/Icon/Icon.jsx';
 import { isHttpOnly, isSoloCheckpoint } from '#src/shared/lib/draft.js';
-import ConflictDialog from '#src/components/sync/ConflictDialog.jsx';
-import HttpConflicts from '#src/components/sync/HttpConflicts.jsx';
-import { httpConflictItems } from '#src/components/sync/httpConflict.js';
+import ConflictDialog from '#src/modules/sync/components/ConflictDialog/ConflictDialog.jsx';
+import HttpConflicts from '#src/modules/sync/components/HttpConflicts/HttpConflicts.jsx';
+import { httpConflictItems } from '#src/modules/sync/lib/httpConflict.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
-import { NO_WATCHES } from '#src/hooks/useWatches.js';
+import { NO_WATCHES } from '#src/modules/sync/hooks/useWatches.js';
 import {
   clock,
   groupByGame,
@@ -19,14 +19,14 @@ import {
   watchCardClass,
   watchHealth,
   worstHealth,
-} from '#src/components/watch/watch.js';
-import PlayingBars from '#src/components/watch/PlayingBars.jsx';
+} from '#src/modules/sync/lib/watch.js';
+import PlayingBars from '#src/modules/sync/components/PlayingBars/PlayingBars.jsx';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Badge from '#src/shared/ui/Badge/Badge.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
 import Pill from '#src/shared/ui/Pill/Pill.jsx';
-import WatchBar from '#src/shared/ui/WatchBar/WatchBar.jsx';
+import WatchBar from '#src/modules/sync/components/WatchBar/WatchBar.jsx';
 import { getStatus, runSync } from '#src/shared/api/sync.js';
 
 // Estados con texto propio en el distintivo: clave `sync.state.<resultado>`; otro resultado se muestra tal cual.

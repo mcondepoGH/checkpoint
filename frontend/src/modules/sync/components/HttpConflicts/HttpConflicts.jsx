@@ -3,7 +3,7 @@ import Modal from '#src/shared/ui/Modal/Modal.jsx';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
-import { resolutionBody } from '#src/components/sync/httpConflict.js';
+import { resolutionBody } from '#src/modules/sync/lib/httpConflict.js';
 import { cancelResolution, putResolution } from '#src/shared/api/sync.js';
 
 // Aviso de conflicto de datos de un juego solo http. Sin resolución: «Usar los datos del hub» / «Usar los de <dispositivo>»,

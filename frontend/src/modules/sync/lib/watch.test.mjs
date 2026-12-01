@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipCount, clock, groupByGame, watchCardClass, watchHealth, worstHealth } from '#src/components/watch/watch.js';
+import { chipCount, clock, groupByGame, watchCardClass, watchHealth, worstHealth } from '#src/modules/sync/lib/watch.js';
 
 const NOW = '2026-01-01T12:00:00Z';
 const w = (o = {}) => ({

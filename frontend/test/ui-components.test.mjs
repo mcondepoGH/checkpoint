@@ -20,8 +20,8 @@ const { mod, skip } = await bundle(
   import Switch from '#src/shared/ui/Switch/Switch.jsx';
   import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
   import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
-  import WatchBar from '#src/shared/ui/WatchBar/WatchBar.jsx';
-  import WatchStatus from '#src/shared/ui/WatchStatus/WatchStatus.jsx';
+  import WatchBar from '#src/modules/sync/components/WatchBar/WatchBar.jsx';
+  import WatchStatus from '#src/modules/sync/components/WatchStatus/WatchStatus.jsx';
   import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
   const ui = { Alert, Badge, Button, Checkbox, Input, Pill, Select, Switch, CopyBox, Tabs, WatchBar, WatchStatus, ErrorBoundary };
   export { React, renderToStaticMarkup, ui };`,

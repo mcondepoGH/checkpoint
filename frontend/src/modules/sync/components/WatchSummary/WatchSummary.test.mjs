@@ -3,16 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bundle, SRC } from '../../helpers/bundle.mjs';
-import { readFlat } from '../../helpers/source.mjs';
+import { bundle, SRC } from '../../../../../test/helpers/bundle.mjs';
+import { readFlat } from '../../../../../test/helpers/source.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import WatchSummary from '#src/components/watch/WatchSummary.jsx';
+  import WatchSummary from '#src/modules/sync/components/WatchSummary/WatchSummary.jsx';
   import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
-  import { watchState, NO_WATCHES } from '#src/hooks/useWatches.js';
+  import { watchState, NO_WATCHES } from '#src/modules/sync/hooks/useWatches.js';
   export { React, renderToStaticMarkup, i18n, WatchSummary, ProfileMenu, watchState, NO_WATCHES };`,
   { navigator: true, tag: 'ckpt-watchsum' },
 );
@@ -135,7 +135,7 @@ test('App: el chip va en la barra superior y hay una sola consulta de vigilancia
   assert.equal(app.split('useWatches(').length - 1, 1);
   assert.ok(/<Sync [^>]*watch=\{watch\}/.test(app));
   assert.ok(/onUpdate=\{\(\) => setShowUpdate\(true\)\}/.test(app));
-  const sync = fs.readFileSync(path.join(SRC, 'pages', 'Sync.jsx'), 'utf8');
+  const sync = fs.readFileSync(path.join(SRC, 'modules', 'sync', 'SyncPage.jsx'), 'utf8');
   assert.ok(!sync.includes('/api/watches') && !sync.includes('watch-summary'));
 });
 
@@ -157,7 +157,7 @@ test('cadenas de vigilancia y de actualización del perfil resueltas en es y en 
 });
 
 test('SCSS: puntos y anillo del pulso son cuadrados explícitos (círculo, no óvalo) y el pulso respeta reduced-motion', () => {
-  const watch = readFlat(path.join(SRC, 'shared/ui/WatchBar/_watch.scss'));
+  const watch = readFlat(path.join(SRC, 'modules/sync/components/WatchBar/_watch.scss'));
   const rule = (sel) => new RegExp(`${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`).exec(watch)?.[1] || '';
   for (const sel of ['.watch-mark', '.watch-dot', '.watch-chip-dot']) {
     const r = rule(sel);
@@ -178,7 +178,7 @@ test('SCSS: puntos y anillo del pulso son cuadrados explícitos (círculo, no ó
 });
 
 test('SCSS: icono de la franja centrado por geometría y alineado con la primera línea', () => {
-  const watch = readFlat(path.join(SRC, 'shared/ui/WatchBar/_watch.scss'));
+  const watch = readFlat(path.join(SRC, 'modules/sync/components/WatchBar/_watch.scss'));
   const rule = (sel) => new RegExp(`${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`).exec(watch)?.[1] || '';
   const ico = rule('.watch-ico'),
     mark = rule('.watch-mark');
@@ -198,5 +198,7 @@ test('SCSS: icono de la franja centrado por geometría y alineado con la primera
   assert.ok(/running \.watch-mark::before \{[^}]*55%[^}]*background: currentColor/.test(watch));
   assert.ok(/waiting \.watch-mark::before \{[^}]*border: 2px solid currentColor/.test(watch));
   assert.ok(/settling \.watch-mark \{ animation: watch-spin/.test(watch) && /running \.watch-mark \{ animation: watch-pulse/.test(watch));
-  assert.ok(!/[◌●↻⚠]/u.test(fs.readFileSync(path.join(SRC, 'shared/ui/WatchBar/WatchBar.jsx'), 'utf8').replace(/\/\/.*$/gm, '')));
+  assert.ok(
+    !/[◌●↻⚠]/u.test(fs.readFileSync(path.join(SRC, 'modules/sync/components/WatchBar/WatchBar.jsx'), 'utf8').replace(/\/\/.*$/gm, '')),
+  );
 });
