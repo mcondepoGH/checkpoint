@@ -47,10 +47,10 @@ jobs:
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: >-
           pytest -n 0 -rfE --tb=short
-          tests/test_locking.py tests/test_local_transport.py tests/test_local_e2e.py
-          tests/test_local_api.py tests/test_local_config.py
-          tests/test_sync.py tests/test_sync_codes.py tests/test_sync_one_device.py
-          tests/test_conflicts.py tests/test_orphans.py tests/test_fingerprint_manifest.py
+          tests/shared/sync/test_locking.py tests/shared/sync/test_local_transport.py tests/shared/sync/test_local_e2e.py
+          tests/test_local_api.py tests/shared/config/test_local_config.py
+          tests/shared/sync/test_sync.py tests/shared/sync/test_sync_codes.py tests/shared/sync/test_sync_one_device.py
+          tests/shared/sync/test_conflicts.py tests/test_orphans.py tests/shared/sync/test_fingerprint_manifest.py
 
   frontend:
     runs-on: ubuntu-latest

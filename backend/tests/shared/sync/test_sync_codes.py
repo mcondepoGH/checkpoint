@@ -12,10 +12,10 @@ from app.shared.sync.engine import SyncAbort, resolve_game, run_sync
 from app.shared.sync.transport import PosixTransport, TransportError, local_folder_status, local_path
 from fakes import LocalTransport
 from tests.test_api import client, login  # noqa: F401
-from tests.test_sync import CFG, env  # noqa: F401
+from test_sync import CFG, env  # noqa: F401
 
-APP = Path(__file__).parents[1] / "app"
-ES = json.loads((Path(__file__).parents[2] / "frontend/src/shared/locales/es.json").read_text(encoding="utf-8"))
+APP = Path(__file__).parents[3] / "app"
+ES = json.loads((Path(__file__).parents[4] / "frontend/src/shared/locales/es.json").read_text(encoding="utf-8"))
 
 
 def has(code):

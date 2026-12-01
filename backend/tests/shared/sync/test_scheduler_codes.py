@@ -14,8 +14,8 @@ from app.core import settings
 from app.shared.sync.scheduler import Scheduler, validate_settings
 from app.shared.sync.engine import SyncAbort
 
-APP = Path(__file__).parents[1] / "app"
-ES = json.loads((Path(__file__).parents[2] / "frontend/src/shared/locales/es.json").read_text(encoding="utf-8"))
+APP = Path(__file__).parents[3] / "app"
+ES = json.loads((Path(__file__).parents[4] / "frontend/src/shared/locales/es.json").read_text(encoding="utf-8"))
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 CUR = {"enabled": False, "interval_hours": 24.0, "run_on_start": False}
 

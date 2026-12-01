@@ -124,7 +124,7 @@ def test_openapi_only_has_the_api_key_paths(client):
         ("/api/steam/dismissed/{dismissed_id}", "delete"),
     }
     assert j["info"]["title"] == "API de Checkpoint (avisos del lanzador)"
-    assert j["info"]["version"] == (Path(__file__).resolve().parents[2] / "VERSION").read_text(encoding="utf-8").strip()
+    assert j["info"]["version"] == (Path(__file__).resolve().parents[4] / "VERSION").read_text(encoding="utf-8").strip()
     assert [t["name"] for t in j["tags"]] == [
         apidocs.TAG,
         apidocs.GAMES_TAG,

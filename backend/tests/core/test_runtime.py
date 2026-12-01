@@ -88,12 +88,12 @@ def test_rutas_por_defecto_nativo_sin_rutas_de_docker(monkeypatch, tmp_path):
 
 
 def test_dockerfile_fija_runtime_docker():
-    df = (Path(__file__).resolve().parents[2] / "Dockerfile").read_text(encoding="utf-8")
+    df = (Path(__file__).resolve().parents[3] / "Dockerfile").read_text(encoding="utf-8")
     assert "CHECKPOINT_RUNTIME=docker" in df and "IN_DOCKER" not in df
 
 
 def test_dockerfile_genera_manifiesto_de_guardado():
-    raiz = Path(__file__).resolve().parents[2]
+    raiz = Path(__file__).resolve().parents[3]
     df = (raiz / "Dockerfile").read_text(encoding="utf-8")
     assert "SAVE_MANIFEST=none" in df  # solo en la rama de SKIP_SAVE_MANIFEST=1
     assert "AS savemanifest" in df and "COPY --from=savemanifest" in df
