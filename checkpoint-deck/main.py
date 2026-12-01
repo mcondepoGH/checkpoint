@@ -31,7 +31,6 @@ from checkpoint_client import refresh_library as hub_refresh_library
 from checkpoint_games import GameTools, check_folder, lutris_shortcut_appid, suggest_path, suggest_shortcut, verify_applied
 from checkpoint_jobs import Jobs
 from checkpoint_lutris_api import LutrisSteamLookup
-from checkpoint_power import PowerWatcher
 from checkpoint_savesuggest import SaveSuggester
 from checkpoint_sync import SyncEngine, protected_dirs
 from checkpoint_version import plugin_dir, read_version
@@ -90,14 +89,10 @@ class Plugin:
         )
         self.auto_runner = AutoRunner(self.auto, log=self._log)
         self.auto_runner.start()
-        self._asleep_apps: List[int] = []  # juegos que estaban abiertos al suspender y se reabren al reanudar
-        self.power = PowerWatcher(self._on_suspend, self._on_resume, log=self._log)  # logind avisa de suspender y reanudar
-        self.power.start()
         decky.logger.info("Checkpoint: plugin iniciado")
 
     async def _unload(self) -> None:
         # Cancela la vinculación en curso: sin tareas colgadas tras descargar el plugin
-        await self.power.close()  # antes que el runner: un aviso de suspender en curso lo usa
         await self.auto_runner.close()
         await self.jobs.close()
         await self.pairing.close()
@@ -230,43 +225,6 @@ class Plugin:
             else:
                 self.auto_runner.submit(appid, bool(running))
         return {"ok": True}
-
-    async def _on_suspend(self) -> None:
-        """La Deck va a dormir: Steam no avisa del cierre, así que cada juego abierto se trata como cerrado (sube el
-        checkpoint y el hub deja de mostrar «Jugando») y se recuerda para reabrirlo al reanudar. Espera a que el runner
-        procese los cierres; el tope lo pone el vigilante (si vence, el hilo sigue: el proceso se congela con la Deck y
-        termina al despertar, antes que la reapertura, que va detrás en la misma cola)."""
-        if self._outdated():
-            self._log("auto: suspensión: descartada: plugin_outdated (actualiza el plugin)")
-            return
-        apps = self.auto.running()
-        if not apps:
-            return
-        self._asleep_apps = list(dict.fromkeys(self._asleep_apps + apps))
-        self._log(f"auto: suspensión: cerrando {apps}")
-        start = time.monotonic()
-        for appid in apps:
-            await self.game_event(appid, False)
-        try:
-            await self.auto_runner.wait_idle()
-        except asyncio.CancelledError:  # tope del vigilante
-            self._log(f"auto: suspensión: tiempo agotado ({time.monotonic() - start:.1f} s); el cierre sigue al despertar")
-            raise
-        self._log(f"auto: suspensión: cierres procesados en {time.monotonic() - start:.1f} s")
-
-    async def _on_resume(self) -> None:
-        """La Deck despertó: los juegos que se cerraron al suspender se tratan como abiertos otra vez. Si el cierre no
-        llegó a terminar, la reapertura va detrás en la cola; y si el cierre acabó en la cola de pendientes, el
-        cierre real del juego (bRunning=false) lo termina de subir."""
-        apps, self._asleep_apps = self._asleep_apps, []
-        if not apps:
-            return
-        if self._outdated():
-            self._log("auto: reanudación: descartada: plugin_outdated (actualiza el plugin)")
-            return
-        self._log(f"auto: reanudación: reabriendo {apps}")
-        for appid in apps:
-            await self.game_event(appid, True)
 
     async def take_notices(self) -> List[Dict[str, Any]]:
         """Avisos pendientes de mostrar como toast en la Deck (se vacían al entregarlos)."""

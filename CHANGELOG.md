@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Cambios
+
+- Plugin de la Deck: se retira la detección de suspender y reanudar (el vigilante de logind de la 2.9.0-rc.2 y el log de diagnóstico de la 2.9.0-rc.1), porque la funcionalidad se descarta. Se mantiene la reorganización interna de `src/` en carpetas.
+
 ## 2.9.0-rc.2 (2026-12-01)
 
 ### Novedades

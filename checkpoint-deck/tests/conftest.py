@@ -121,15 +121,6 @@ def settings_dir(tmp_path):
     return str(tmp_path / "settings")
 
 
-@pytest.fixture(autouse=True)
-def no_real_power_watch(monkeypatch):
-    """Ningún test lanza `gdbus` ni `systemd-inhibit` de verdad: sin ejecutables, el vigilante lo anota y reintenta."""
-    import checkpoint_power
-
-    monkeypatch.setattr(checkpoint_power, "GDBUS", "/nonexistent/gdbus")
-    monkeypatch.setattr(checkpoint_power, "SYSTEMD_INHIBIT", "/nonexistent/systemd-inhibit")
-
-
 @pytest.fixture
 def fake_decky(tmp_path, monkeypatch):
     """Módulo `decky` falso con el logger real (para capturar logs con caplog)."""
