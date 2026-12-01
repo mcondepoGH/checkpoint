@@ -160,7 +160,7 @@ def test_devices_test_http_no_intenta_ssh(monkeypatch):
     import asyncio
 
     from app.core import bootstrap
-    from app.services.devices import check_device
+    from app.modules.devices.service import check_device
 
     def boom(*a, **k):
         raise AssertionError("no debe intentar SSH")

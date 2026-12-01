@@ -18,7 +18,6 @@ from app.shared.api.middleware import RequestDebugLog
 from app.api.routers import (
     config,
     deck,
-    devices,
     games,
     hook,
     orphans,
@@ -33,9 +32,10 @@ from app.api.routers import (
 from app.api.routers import scheduler as scheduler_router
 from app.api.routers import updates as updates_router
 from app.modules.versions import router as versions
+from app.modules.devices import router as devices
 from app.core import bootstrap, updates
 from app.services.context import AppContext
-from app.services.devices import prune_device_keys
+from app.modules.devices.service import prune_device_keys
 from app.shared.users import avatar
 
 api_log = logging.getLogger(
