@@ -2,9 +2,14 @@
 
 ## Sin publicar
 
+## 2.9.0 (2026-12-01)
+
+Consolida las versiones preliminares 2.9.0-rc.1 y 2.9.0-rc.2.
+
 ### Cambios
 
-- Plugin de la Deck: se retira la detección de suspender y reanudar (el vigilante de logind de la 2.9.0-rc.2 y el log de diagnóstico de la 2.9.0-rc.1), porque la funcionalidad se descarta. Se mantiene la reorganización interna de `src/` en carpetas.
+- Plugin de la Deck 1.6.0: reorganización interna del código de `src/` en carpetas (`api/`, `state/`, `events/`, `tabs/`, `components/`, `utils/`), sin cambios de comportamiento. Para quien viene de la 2.8.1, este es el único cambio neto.
+- Plugin de la Deck: la detección de suspender y reanudar probada en las versiones preliminares (el log de diagnóstico de la 2.9.0-rc.1 y el vigilante de logind de la 2.9.0-rc.2) se descarta y se retira, porque la funcionalidad no se mantiene.
 
 ## 2.9.0-rc.2 (2026-12-01)
 

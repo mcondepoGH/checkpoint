@@ -2,9 +2,14 @@
 
 ## Sin publicar
 
+## 1.6.0 - 2026-12-01
+
+Consolida las versiones preliminares 1.6.0-rc.1 y 1.6.0-rc.2.
+
 ### Cambios
 
-- **Retirada la detección de suspender y reanudar:** se elimina el vigilante de systemd-logind de la 1.6.0-rc.2 (señal `PrepareForSleep`, con `gdbus monitor`) y el log de diagnóstico de la 1.6.0-rc.1, porque la funcionalidad se descarta. Se mantiene la reorganización interna de `src/` en carpetas.
+- **Reorganización de `src/`:** el antiguo `index.tsx` se reparte en `api/`, `state/`, `events/`, `tabs/`, `components/` y `utils/`. Sin cambios de comportamiento, textos ni estilos. Para quien viene de la 1.5.0, este es el único cambio neto.
+- **Retirada la detección de suspender y reanudar:** el log de diagnóstico de la 1.6.0-rc.1 y el vigilante de systemd-logind de la 1.6.0-rc.2 (señal `PrepareForSleep`, con `gdbus monitor`) se descartan y se eliminan, porque la funcionalidad no se mantiene.
 
 ## 1.6.0-rc.2 - 2026-12-01
 
