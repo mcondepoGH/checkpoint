@@ -30,6 +30,9 @@ name = "Módulos independientes"
 type = "independence"
 modules = ["app.modules.*"]
 ignore_imports = [
+    # Los routers solo reciben `AppContext` por inyección de dependencias de FastAPI, y la raíz de composición
+    # (app.context) es el único sitio que conoce todos los módulos: sin esto cada módulo parecería importar a los demás.
+    "app.modules.*.router -> app.context",
     # Pares permitidos por el contrato "Orden entre módulos".
     "app.modules.config.** -> app.modules.versions.**",
     "app.modules.config.** -> app.modules.devices.**",
