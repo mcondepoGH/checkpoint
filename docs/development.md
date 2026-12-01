@@ -42,6 +42,28 @@ python -m pytest -n 0 --cov=app --cov-fail-under=90                       # cobe
 "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/deck-zip-guard.js\"" } ] } ] }
 ```
 
+### Compilar y probar la web en CPUs sin AVX
+
+Síntoma: en una CPU sin AVX/AVX2 (p. ej. el Celeron N5095 del NAS) `npm run build` y `node --test test/swagger-assets.test.mjs` mueren con `SIGILL` (exit 132).
+
+Causa: `vite` 8 carga `rolldown`, y su binario nativo (`@rolldown/binding-linux-x64-gnu`) usa instrucciones que esa CPU no tiene. `esbuild` y `lightningcss` sí funcionan. Solución local: usar el binding WASI de rolldown, sin tocar `package.json`.
+
+Receta, sobre una copia del repo en un directorio temporal (así `frontend/` no se ensucia; las pruebas leen `VERSION`, `README.md` y `backend/`, por eso se copia todo el repo y no solo `frontend/`):
+
+```bash
+mkdir /tmp/ck && git archive HEAD | tar -x -C /tmp/ck && cd /tmp/ck/frontend
+npm ci
+npm i --no-save --cpu=wasm32 @rolldown/binding-wasm32-wasi@1.2.18 @napi-rs/wasm-runtime
+export NAPI_RS_FORCE_WASI=true
+node --no-liftoff node_modules/vite/bin/vite.js build      # en lugar de npm run build
+node scripts/check-bundle-size.mjs
+node --no-liftoff --test "test/**/*.test.mjs"              # en lugar de npm test
+```
+
+- La versión del binding debe ser la de `rolldown` que instala `npm ci` (`npm ls rolldown`); `1.2.18` es la de `vite` 8.3.7.
+- `--no-liftoff` es obligatorio: con el compilador base de V8 el módulo WASM falla por SIMD. Node no lo admite en `NODE_OPTIONS`, así que `npm test` no sirve; se pasa a `node` directamente (los subprocesos de `--test` lo heredan).
+- No se añade nada a `package.json` ni al lock a propósito: CI y Docker usan el binario nativo. Esta receta es solo para trabajar en local; la referencia sigue siendo el CI.
+
 ## Formato, lint y auditorías
 
 - Frontend: `npm run lint` (ESLint), `npm run format` y `npm run format:check` (Prettier, incluye los SCSS; los JSON de `src/locales` quedan fuera).
