@@ -8,7 +8,7 @@ const { mod: m, skip } = await bundle(
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
   import { OrphanList } from '#src/components/config/Orphans.jsx';
-  import { OrphansNotice } from '#src/pages/Versions.jsx';
+  import { OrphansNotice } from '#src/modules/versions/VersionsPage.jsx';
   export { React, renderToStaticMarkup, i18n, OrphanList, OrphansNotice };`,
   { navigator: true, tag: 'ckpt-orphans' },
 );

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { watchLatest, VERSIONS_POLL_MS } from '#src/lib/versionsWatch.js';
+import { watchLatest, VERSIONS_POLL_MS } from '#src/modules/versions/lib/versionsWatch.js';
 
 function fake(hidden = false) {
   const listeners = new Set();

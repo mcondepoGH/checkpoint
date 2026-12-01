@@ -23,7 +23,7 @@ const { mod: m, skip } = await bundle(
   import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
   import Avatar from '#src/components/profile/Avatar.jsx';
   import Sync from '#src/modules/sync/SyncPage.jsx';
-  import Versions from '#src/pages/Versions.jsx';
+  import Versions from '#src/modules/versions/VersionsPage.jsx';
   export { React, renderToStaticMarkup, i18n, initDefaultLang, Login, LanguageSelect, DeviceCard, GameCard, ConflictDialog, DiffView, UpdateDialog, UpdateBadge, SshConnection, ProfileMenu, Avatar, Sync, Versions };`,
   { tag: 'ckpt-render' },
 );

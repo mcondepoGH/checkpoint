@@ -1,13 +1,13 @@
 // Lista de Versiones: «Actual» (estado del hub) siempre primero, con insignia de texto y sin Restaurar; las anteriores, con Restaurar.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from '../../../../../test/helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import VersionList from '#src/components/versions/VersionList.jsx';
+  import VersionList from '#src/modules/versions/components/VersionList/VersionList.jsx';
   export { React, renderToStaticMarkup, i18n, VersionList };`,
   { navigator: true, tag: 'ckpt-versions' },
 );

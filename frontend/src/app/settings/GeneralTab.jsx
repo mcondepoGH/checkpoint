@@ -1,5 +1,5 @@
 import React from 'react';
-import VersionsLimit from '#src/components/config/VersionsLimit.jsx';
+import { VersionsLimit } from '#src/modules/versions/index.js';
 import AutoSync from '#src/components/autosync/AutoSync.jsx';
 import UpdateCheck from '#src/components/updates/UpdateCheck.jsx';
 import Autostart from '#src/components/updates/Autostart.jsx';

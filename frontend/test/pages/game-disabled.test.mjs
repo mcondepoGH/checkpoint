@@ -10,7 +10,7 @@ const { mod: m, skip } = await bundle(
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
   import Sync from '#src/modules/sync/SyncPage.jsx';
-  import Versions from '#src/pages/Versions.jsx';
+  import Versions from '#src/modules/versions/VersionsPage.jsx';
   import WatchSummary from '#src/modules/sync/components/WatchSummary/WatchSummary.jsx';
   import LauncherBlock from '#src/components/launchers/LauncherBlock.jsx';
   export { React, renderToStaticMarkup, i18n, Sync, Versions, WatchSummary, LauncherBlock };`,

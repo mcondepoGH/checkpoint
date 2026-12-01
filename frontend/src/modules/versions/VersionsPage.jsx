@@ -5,10 +5,10 @@ import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
-import { getVersionsLimit, listVersions, restoreVersion } from '#src/lib/api/versions.js';
+import { getVersionsLimit, listVersions, restoreVersion } from '#src/modules/versions/api/versions.js';
 import { listOrphans } from '#src/shared/api/orphans.js';
-import VersionList from '#src/components/versions/VersionList.jsx';
-import { watchLatest } from '#src/lib/versionsWatch.js';
+import VersionList from '#src/modules/versions/components/VersionList/VersionList.jsx';
+import { watchLatest } from '#src/modules/versions/lib/versionsWatch.js';
 
 // Aviso de datos sin dispositivo ni juego, con enlace a Configuración > General (donde se revisan y se mueven a la papelera).
 export function OrphansNotice({ count, onGoSettings }) {

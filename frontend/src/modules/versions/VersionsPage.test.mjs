@@ -1,13 +1,13 @@
 // Pestaña Versiones: el selector de juego no se muestra sin juegos (el estado vacío ya lo explica) y sí con juegos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../helpers/bundle.mjs';
+import { bundle } from '../../../test/helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import Versions from '#src/pages/Versions.jsx';
+  import Versions from '#src/modules/versions/VersionsPage.jsx';
   export { React, renderToStaticMarkup, i18n, Versions };`,
   { navigator: true, tag: 'ckpt-versions-select' },
 );

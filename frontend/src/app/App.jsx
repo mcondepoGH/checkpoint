@@ -12,7 +12,7 @@ import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
 import { installedVersion, updatesApplicable } from '#src/shared/lib/updates.js';
 import { LoginPage as Login } from '#src/modules/auth/index.js';
 import Settings from '#src/app/settings/SettingsPage.jsx';
-import Versions from '#src/pages/Versions.jsx';
+import { VersionsPage as Versions } from '#src/modules/versions/index.js';
 import { errText, initDefaultLang, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';

@@ -136,7 +136,7 @@ test('las pantallas no pintan ids de juego como título', () => {
     /isSoloCheckpoint\(config\.games\[g\]\)[\s\S]*sync\.solo\.label[\s\S]*<\/h3>/,
     'la etiqueta va dentro del h3 de la cabecera',
   );
-  assert.match(src('pages/Versions.jsx'), /labelOf\(config\.games, g\)/);
+  assert.match(src('modules/versions/VersionsPage.jsx'), /labelOf\(config\.games, g\)/);
 });
 
 test('Configuración reinicia el borrador durante el render, no en un efecto', () => {
