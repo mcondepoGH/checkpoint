@@ -4,8 +4,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
-from app.api.docs.examples import _ok, error_response
-from app.api.docs.pairing import _body
+from app.shared.api.docs.common import body, error_response, ok
 
 STEAM_TAG = "Steam (key de dispositivo)"
 STEAM_SESSION_TAG = "Steam (sesión)"
@@ -226,7 +225,7 @@ STEAM_LIBRARY = dict(
         "habla de los juegos de este dispositivo. Máximo 5000 entradas y 1 MiB." + _NOSTORE
     ),
     responses={
-        200: _ok(
+        200: ok(
             SteamLibraryResult,
             "Resultado del envío.",
             (
@@ -241,7 +240,7 @@ STEAM_LIBRARY = dict(
         422: R422,
     },
     **{
-        "openapi_extra": _body(
+        "openapi_extra": body(
             SteamLibraryBody,
             "Juegos de Steam instalados.",
             {"games": [{"appid": 1145360, "name": "Hades"}, {"appid": 292030, "name": "The Witcher® 3: Wild Hunt"}]},
@@ -272,7 +271,7 @@ STEAM_GAME_CREATE = dict(
         "dispositivos. Máximo 8192 bytes." + _NOSTORE
     ),
     responses={
-        200: _ok(
+        200: ok(
             SteamGameCreated,
             "Juego creado, o dispositivo unido a un juego existente (`joined`).",
             (
@@ -300,7 +299,7 @@ STEAM_GAME_CREATE = dict(
         422: R422_GAME,
     },
     **{
-        "openapi_extra": _body(
+        "openapi_extra": body(
             SteamGameBody,
             "Datos del juego.",
             {"appid": 504230, "name": "Celeste", "path": "/home/deck/.local/share/Celeste/Saves"},
@@ -316,14 +315,14 @@ STEAM_GAME_ENABLED = dict(
         "tienen este dispositivo; si no, `404`. Repetir el mismo valor no escribe nada." + _NOSTORE
     ),
     responses={
-        200: _ok(SteamEnabled, "Estado actual.", ("off", "Desactivado", {"game": "celeste", "enabled": False})),
+        200: ok(SteamEnabled, "Estado actual.", ("off", "Desactivado", {"game": "celeste", "enabled": False})),
         400: R400,
         404: R404_GAME,
         409: R409_LIBRARY,
         413: R413_GAME,
         422: R422_GAME,
     },
-    **{"openapi_extra": _body(SteamEnabledBody, "Estado deseado.", {"enabled": False})},
+    **{"openapi_extra": body(SteamEnabledBody, "Estado deseado.", {"enabled": False})},
 )
 
 R409_PATH = error_response(
@@ -349,16 +348,14 @@ STEAM_GAME_PATH = dict(
         "`404`." + _NOSTORE
     ),
     responses={
-        200: _ok(
-            SteamPath, "Ruta actual.", ("ok", "Cambiada", {"game": "celeste", "path": "/home/deck/Celeste/Saves"})
-        ),
+        200: ok(SteamPath, "Ruta actual.", ("ok", "Cambiada", {"game": "celeste", "path": "/home/deck/Celeste/Saves"})),
         400: R400,
         404: R404_GAME,
         409: R409_PATH,
         413: R413_GAME,
         422: R422_GAME,
     },
-    **{"openapi_extra": _body(SteamPathBody, "Carpeta nueva.", {"path": "/home/deck/Celeste/Saves"})},
+    **{"openapi_extra": body(SteamPathBody, "Carpeta nueva.", {"path": "/home/deck/Celeste/Saves"})},
 )
 
 STEAM_SUGGESTIONS = dict(
@@ -366,7 +363,7 @@ STEAM_SUGGESTIONS = dict(
     description="Sugerencias pendientes (appid de Steam + juego propuesto + dispositivo que la envió). Se omiten las que "
     "ya no valen (el juego tiene appid, el appid está en uso o el juego se borró). Lista vacía si no hay." + _NOSTORE,
     responses={
-        200: _ok(
+        200: ok(
             List[SteamSuggestion],
             "Sugerencias pendientes (puede estar vacía).",
             (
@@ -397,7 +394,7 @@ STEAM_ACCEPT = dict(
         "appid o el appid está en uso, `409` y no se escribe nada." + _NOSTORE
     ),
     responses={
-        200: _ok(
+        200: ok(
             SteamAccepted,
             "Appid escrito.",
             ("ok", "Aceptada", {"id": "k3x9Qd2LmP0a", "appid": 292030, "game": "witcher", "name": "The Witcher 3"}),
@@ -413,7 +410,7 @@ STEAM_DISMISS = dict(
     description="Descarta la sugerencia y recuerda el par appid + juego en disco: no se vuelve a proponer hasta que se "
     "olvide el descarte." + _NOSTORE,
     responses={
-        200: _ok(
+        200: ok(
             SteamDismissedNow,
             "Descartada.",
             ("ok", "Descartada", {"id": "k3x9Qd2LmP0a", "appid": 292030, "game": "witcher"}),
@@ -426,7 +423,7 @@ STEAM_DISMISSED = dict(
     summary="Listar los descartes recordados",
     description="Pares appid + juego descartados (hasta 1000; al pasarse, se olvidan los más antiguos)." + _NOSTORE,
     responses={
-        200: _ok(
+        200: ok(
             List[SteamDismissed],
             "Descartes recordados (puede estar vacía).",
             (
@@ -451,7 +448,7 @@ STEAM_FORGET = dict(
     summary="Olvidar un descarte",
     description="Borra el descarte: el par vuelve a poder proponerse cuando la Deck reenvíe su lista." + _NOSTORE,
     responses={
-        200: _ok(SteamForgotten, "Olvidado.", ("ok", "Olvidado", {"id": "aB3dE9fG", "forgotten": True})),
+        200: ok(SteamForgotten, "Olvidado.", ("ok", "Olvidado", {"id": "aB3dE9fG", "forgotten": True})),
         404: R404_DISMISSED,
     },
 )

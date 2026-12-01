@@ -14,7 +14,7 @@ from fastapi.routing import APIRoute
 
 from app.core import settings
 from app.core.errors import ApiError
-from app.api.docs.pairing import COOKIE_NAME, SECURITY_PAIRING, SECURITY_SESSION
+from app.shared.api.docs.common import COOKIE_NAME, SECURITY_PAIRING, SECURITY_SESSION
 
 TAG = "Avisos del lanzador (API key)"
 SECURITY = "bearerAuth"  # un solo Bearer: la key de USUARIO (`ck_...`) o la de DISPOSITIVO http (`ckd_...`)

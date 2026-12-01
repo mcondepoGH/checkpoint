@@ -4,13 +4,10 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from app.api.docs.examples import _ok, error_response
+from app.shared.api.docs.common import error_response, ok, body
 
 PAIRING_TAG = "Vinculación de dispositivos (público)"
 PAIRING_SESSION_TAG = "Vinculación de dispositivos (sesión)"
-SECURITY_PAIRING = "pairingSecretAuth"  # secreto de la solicitud, cabecera `X-Pairing-Secret`
-SECURITY_SESSION = "sessionAuth"  # cookie de sesión de la web
-COOKIE_NAME = "checkpoint_session"
 PAIRING_PREFIX = "/api/pairing/"
 
 PAIRING_TAG_DESCRIPTION = (
@@ -137,14 +134,6 @@ R404_STATUS = error_response(
     "existir tras entregar la key.",
     ("unknown", "Desconocida o secreto erróneo", "err.pairing.request_unknown", {}),
 )
-R401_SESSION = error_response(
-    "Falta la sesión web (cookie). Una API key no vale aquí.",
-    ("session", "Sin sesión válida", "err.main.session_required", {}),
-)
-R403_ORIGIN = error_response(
-    "En las escrituras, la cabecera `Origin` no coincide con `Host` (protección CSRF).",
-    ("origin", "Origin distinto de Host", "err.main.origin_forbidden", {}),
-)
 R404_SESSION = error_response(
     "La solicitud no existe o caducó.", ("unknown", "Desconocida o caducada", "err.pairing.request_unknown", {})
 )
@@ -172,21 +161,6 @@ R500_ACCEPT = error_response(
 _NOSTORE = " La respuesta lleva `Cache-Control: no-store`."
 
 
-def _body(model, description, example):
-    return {
-        "requestBody": {
-            "required": True,
-            "description": description,
-            "content": {
-                "application/json": {
-                    "schema": model.model_json_schema(),
-                    "examples": {"example": {"summary": "Ejemplo", "value": example}},
-                }
-            },
-        }
-    }
-
-
 PAIRING_CREATE = dict(
     summary="Pedir acceso al hub (sin key)",
     description=(
@@ -199,7 +173,7 @@ PAIRING_CREATE = dict(
         "IP: 5 solicitudes por 10 min y 3 pendientes; 10 pendientes en todo el hub (`503`)." + _NOSTORE
     ),
     responses={
-        201: _ok(
+        201: ok(
             PairingCreated,
             "Solicitud creada.",
             (
@@ -218,7 +192,7 @@ PAIRING_CREATE = dict(
         503: R503,
     },
     **{
-        "openapi_extra": _body(
+        "openapi_extra": body(
             PairingCreateBody,
             "Nombre y sistema operativo del dispositivo.",
             {"name": "Steam Deck", "os": "linux", "agent": "deck"},
@@ -236,7 +210,7 @@ PAIRING_STATUS = dict(
         + _NOSTORE
     ),
     responses={
-        200: _ok(
+        200: ok(
             PairingStatus,
             "Estado de la solicitud.",
             ("pending", "Esperando al usuario", {"status": "pending", "expires_in": 540}),
@@ -256,7 +230,7 @@ PAIRING_LIST = dict(
     description="Solicitudes pendientes (más próximas a caducar primero), con nombre y código para compararlo con el "
     "del dispositivo. Nunca incluye el secreto de la solicitud. Lista vacía si no hay." + _NOSTORE,
     responses={
-        200: _ok(
+        200: ok(
             list[PairingPending],
             "Solicitudes pendientes (puede estar vacía).",
             (
@@ -289,7 +263,7 @@ PAIRING_ACCEPT = dict(
         "deja de valer." + _NOSTORE
     ),
     responses={
-        200: _ok(
+        200: ok(
             PairingAccepted,
             "Solicitud aceptada; el dispositivo ya puede recoger su key.",
             (
@@ -309,14 +283,14 @@ PAIRING_ACCEPT = dict(
         422: R422_ACCEPT,
         500: R500_ACCEPT,
     },
-    **{"openapi_extra": _body(PairingAcceptBody, "El código que muestra el dispositivo.", {"code": "482915"})},
+    **{"openapi_extra": body(PairingAcceptBody, "El código que muestra el dispositivo.", {"code": "482915"})},
 )
 
 PAIRING_REJECT = dict(
     summary="Rechazar una solicitud",
     description="Rechaza la solicitud pendiente. No crea nada. El dispositivo lo verá una vez (`rejected`)." + _NOSTORE,
     responses={
-        200: _ok(
+        200: ok(
             PairingRejected,
             "Solicitud rechazada.",
             ("rejected", "Rechazada", {"id": "k3x9Qd2LmP0aRtUv", "rejected": True}),

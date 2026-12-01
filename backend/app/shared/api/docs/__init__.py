@@ -1,6 +1,14 @@
 """Swagger/OpenAPI de la API externa (la de la API key). `install` monta los endpoints de la documentación;
 `models` y `examples` solo describen el contrato (ver el docstring de `install`)."""
 
+from app.shared.api.docs.common import (
+    R401,
+    R401_SESSION,
+    R403_ORIGIN,
+    R429,
+    SECURITY_PAIRING,
+    SECURITY_SESSION,
+)
 from app.api.docs.examples import (
     CLOSED,
     COMMIT,
@@ -12,13 +20,11 @@ from app.api.docs.examples import (
     OPENED,
     PING,
     R400,
-    R401,
     R403,
     R404,
     R404_GAME,
     R409,
     R422,
-    R429,
     RESOLUTION,
     WATCHES,
     error_response,
@@ -34,11 +40,7 @@ from app.api.docs.pairing import (
     PAIRING_TAG,
     PAIRING_TAG_DESCRIPTION,
     PAIRING_PREFIX,
-    R401_SESSION,
-    R403_ORIGIN,
     R429_PAIRING,
-    SECURITY_PAIRING,
-    SECURITY_SESSION,
 )
 from app.api.docs.steam import (
     STEAM_ACCEPT,

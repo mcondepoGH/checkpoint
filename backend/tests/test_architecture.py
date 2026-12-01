@@ -23,9 +23,6 @@ FORBIDDEN = {
 ALLOWED = {
     # Transitoria: `shared.api.docs` reexporta los esquemas de `api/docs`, que pasarán a los módulos (subtarea 4).
     ("shared.api.docs", "api"),
-    ("shared.api.docs.install", "api"),
-    # Transitoria: `deps` tipa el contexto con `AppContext` (composición); se resuelve al mover `context.py` a la raíz.
-    ("shared.api.deps", "services"),
 }
 
 
@@ -44,7 +41,17 @@ def _imports(path: Path):
 def _imports_of(source: str, mod: str, is_package: bool = False):
     pkg = mod.split(".") if is_package else mod.split(".")[:-1]
     out = set()
-    for n in ast.walk(ast.parse(source)):
+    tree = ast.parse(source)
+    typing_only = {  # imports bajo `if TYPE_CHECKING:` solo tipan: no cuentan como dependencia
+        id(c)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.If) and isinstance(n.test, ast.Name) and n.test.id == "TYPE_CHECKING"
+        for b in n.body
+        for c in ast.walk(b)
+    }
+    for n in ast.walk(tree):
+        if id(n) in typing_only:
+            continue
         if isinstance(n, ast.Import):
             out |= {a.name[len("app.") :] for a in n.names if a.name.startswith("app.")}
         elif isinstance(n, ast.ImportFrom):

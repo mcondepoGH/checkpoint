@@ -2,15 +2,17 @@
 
 import json
 import logging
-from typing import NamedTuple, Optional
+from typing import TYPE_CHECKING, NamedTuple, Optional
 
 from fastapi import APIRouter, Depends, Request
 
 from app.shared.config.models import describe
 from app.core import settings
 from app.core.errors import ApiError
-from app.services.context import AppContext
 from app.shared.users import apikey, avatar
+
+if TYPE_CHECKING:  # solo para tipar: shared no depende de la raíz de composición en tiempo de ejecución
+    from app.services.context import AppContext
 
 api_log = logging.getLogger(
     "checkpoint.api"
@@ -18,7 +20,7 @@ api_log = logging.getLogger(
 COOKIE = "checkpoint_session"
 
 
-def get_ctx(request: Request) -> AppContext:
+def get_ctx(request: Request) -> "AppContext":
     """Estado compartido de la app (`create_app` lo deja en `app.state.ctx`)."""
     return request.app.state.ctx
 

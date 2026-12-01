@@ -2,10 +2,10 @@
 Se pasa tal cual al decorador de la ruta: solo `summary`/`description`/`responses`."""
 
 from app.services.hooks import MANIFEST_MAX_FILES, ManifestEntry
+from app.shared.api.docs.common import error_response, ok
 from app.shared.api.docs.models import (
     ClosedResult,
     CommitResult,
-    ErrorBody,
     FingerprintResult,
     GameItem,
     HubManifest,
@@ -16,49 +16,6 @@ from app.shared.api.docs.models import (
     WatchItem,
 )
 
-
-def _ok(model, description: str, *examples: tuple) -> dict:
-    """Respuesta 200 solo para el esquema (no valida ni filtra la respuesta real). examples = (clave, resumen, valor)."""
-    ex = {k: {"summary": s, "value": v} for k, s, v in examples}
-    return {"model": model, "description": description, "content": {"application/json": {"examples": ex}}}
-
-
-def _err(code: str, params: dict = None) -> dict:
-    return {"detail": {"code": code, "params": params or {}}}
-
-
-def error_response(description: str, *examples: tuple, headers: dict = None) -> dict:
-    """Respuesta de error documentada: `examples` = (clave, resumen, código, params)."""
-    ex = {k: {"summary": s, "value": _err(c, p)} for k, s, c, p in examples}
-    out = {"model": ErrorBody, "description": description, "content": {"application/json": {"examples": ex}}}
-    if headers:
-        out["headers"] = headers
-    return out
-
-
-R401 = error_response(
-    "API key ausente, mal formada, inválida, revocada o regenerada (todo es el mismo 401), de una clase que este "
-    "endpoint no acepta (la de usuario `ck_...` en un endpoint de dispositivo, o la de dispositivo `ckd_...` en uno de "
-    "usuario), de un dispositivo borrado o que ya no es `http`, o se usó la cookie de sesión. Se comprueba antes que "
-    "nada: no revela si el juego existe ni qué clase de key era. Cada fallo cuenta para el límite por IP.",
-    ("invalid", "Sin key, key inválida, revocada o de otra clase", "err.apikey.invalid", None),
-    headers={
-        "WWW-Authenticate": {"description": "Siempre `Bearer`.", "schema": {"type": "string", "example": "Bearer"}}
-    },
-)
-
-R429 = error_response(
-    "Demasiados fallos de key seguidos desde esta IP. Tras 3 fallos bloquea 5 s y cada fallo posterior duplica la "
-    "espera (10, 20, 40 s...) hasta 900 s (15 min). Mientras dura, responde 429 incluso con una key válida. Es en "
-    "memoria y por IP: un acierto reinicia el contador.",
-    ("blocked", "IP bloqueada temporalmente", "err.main.too_many_attempts", {"seconds": 5}),
-    headers={
-        "Retry-After": {
-            "description": "Segundos hasta poder reintentar (5 a 900).",
-            "schema": {"type": "integer", "example": 5},
-        }
-    },
-)
 
 R400 = error_response(
     "Falta `device` (y el juego está en más de un dispositivo) o la referencia es ambigua.",
@@ -157,7 +114,7 @@ PING = dict(
     description="Devuelve `200` si la API key es válida. Úsalo para probar la key y la conexión con el hub: no cambia "
     "nada ni toca ningún juego.",
     responses={
-        200: _ok(
+        200: ok(
             Ping,
             "La key es válida (de usuario o de dispositivo).",
             ("ok", "Key de usuario", {"ok": True, "user": "admin", "protocol": 1, "min_plugin_protocol": 1}),
@@ -176,7 +133,7 @@ WATCHES = dict(
     "dispositivo y, al cerrarse, hace el checkpoint solo. Son en memoria (se pierden si el hub se "
     "reinicia). Lista vacía si no hay ninguna. Solo lectura, sin datos sensibles.",
     responses={
-        200: _ok(
+        200: ok(
             list[WatchItem],
             "Lista de vigilancias (puede estar vacía).",
             (
@@ -293,7 +250,7 @@ OPENED = dict(
     ),
     openapi_extra=_RESULT_BODY,
     responses={
-        200: _ok(
+        200: ok(
             OpenedResult,
             "La sincronización terminó (con éxito o no) o superó el tiempo máximo. Mira `outcome`.",
             ("ok", "Éxito: se copió el save más nuevo", _OPENED_OK),
@@ -414,7 +371,7 @@ FINGERPRINT = dict(
         }
     },
     responses={
-        200: _ok(
+        200: ok(
             FingerprintResult,
             "Decisión para el dispositivo. Mira `action`.",
             ("upload", "Gana el dispositivo", {**_FP, "action": "upload"}),
@@ -489,7 +446,7 @@ CLOSED = dict(
     response_model_exclude_none=True,
     openapi_extra=_RESULT_BODY,
     responses={
-        200: _ok(
+        200: ok(
             ClosedResult,
             "Cierre registrado (`ok`) u omitido por juego desactivado (`skipped`).",
             ("ok", "Cierre registrado", _CLOSED_OK),
@@ -577,7 +534,7 @@ MANIFEST = dict(
     ),
     response_model=HubManifest,
     responses={
-        200: _ok(
+        200: ok(
             HubManifest,
             "Manifiesto del hub (`manifest` vacío si el hub no tiene nada de ese juego).",
             (
@@ -668,7 +625,7 @@ UPLOAD = dict(
         }
     },
     responses={
-        200: _ok(
+        200: ok(
             UploadResult,
             "Trozo recibido. Mira `complete`.",
             (
@@ -766,7 +723,7 @@ COMMIT = dict(
         }
     },
     responses={
-        200: _ok(
+        200: ok(
             CommitResult,
             "Hub actualizado (`ok`) o ya igual (`unchanged`).",
             ("ok", "Hub reemplazado", _COMMIT_OK),
@@ -855,7 +812,7 @@ RESOLUTION = dict(
         }
     },
     responses={
-        200: _ok(
+        200: ok(
             ResolutionResult,
             "Resolución pendiente guardada.",
             (
@@ -896,7 +853,7 @@ GAMES = dict(
     "sincroniza nada y no devuelve dispositivos ni ajustes. Con clave de dispositivo incluye la ruta del guardado en ese "
     "dispositivo (`path`: cadena, o `null` si no tiene ruta) y solo la de ese dispositivo; con la de usuario no hay `path`.",
     responses={
-        200: _ok(
+        200: ok(
             list[GameItem],
             "Lista de juegos (puede estar vacía).",
             (

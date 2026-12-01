@@ -6,6 +6,8 @@ requires-python = ">=3.12"
 
 [tool.importlinter]
 root_package = "app"
+# Los imports bajo `if TYPE_CHECKING:` no cuentan: solo tipan (p. ej. `shared.api.deps` tipa el contexto con `AppContext`).
+exclude_type_checking_imports = true
 
 # Capas: la composición (main, cli, context, spa) por encima de modules, y cada capa solo importa las de abajo.
 [[tool.importlinter.contracts]]
