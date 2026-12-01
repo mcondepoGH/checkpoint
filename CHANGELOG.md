@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 2.9.1-rc.1 (2026-12-01)
+
+### Arreglos
+
+- La poda de versiones respeta el límite en todos los caminos. Antes solo se podaba tras crear una versión en algunos casos, y una versión de más (el contador en 6/5) podía quedarse para siempre. Ahora también se poda tras una sincronización parcial, con el juego ya sincronizado, tras reubicar datos huérfanos, tras restaurar de la papelera y al guardar o restaurar la configuración (bajar el límite se aplica al momento). Si borrar una versión falla, se intenta con la siguiente hasta llegar al límite. Pendiente de probar en el hub.
+
 ## 2.9.0 (2026-12-01)
 
 Consolida las versiones preliminares 2.9.0-rc.1 y 2.9.0-rc.2.
