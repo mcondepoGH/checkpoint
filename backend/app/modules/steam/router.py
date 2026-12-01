@@ -6,7 +6,7 @@
 - `session`: sugerencias y descartes para la web (cookie + Origin en las escrituras, como `/api/pairing/pending`).
 
 Toda respuesta lleva `Cache-Control: no-store`. La lógica está en `services/steam.py`; documentación en
-`api/docs/steam.py`."""
+`docs.py`."""
 
 import logging
 
@@ -15,9 +15,10 @@ from starlette.concurrency import run_in_threadpool
 
 from app.shared.config.store import InvalidConfig
 from app.core.errors import ApiError, error_response
-from app.services import steam as svc
+from app.modules.steam import service as svc
 from app.services.context import AppContext
-from app.shared.api import docs
+from app.modules.steam import docs
+from app.shared.api.docs.common import R401, R401_SESSION, R403_ORIGIN, R429
 from app.shared.api.deps import Principal, body_json, get_ctx, hook_device, require
 
 api_log = logging.getLogger(
@@ -35,13 +36,13 @@ device = APIRouter(
     prefix="/api/steam",
     tags=[docs.STEAM_TAG],
     dependencies=[Depends(_no_store)],
-    responses={401: docs.R401, 429: docs.R429},
+    responses={401: R401, 429: R429},
 )
 session = APIRouter(
     prefix="/api/steam",
     tags=[docs.STEAM_SESSION_TAG],
     dependencies=[Depends(require), Depends(_no_store)],
-    responses={401: docs.R401_SESSION, 403: docs.R403_ORIGIN},
+    responses={401: R401_SESSION, 403: R403_ORIGIN},
 )
 
 

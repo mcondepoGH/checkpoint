@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.modules.games import docs as games_docs
 from app.modules.pairing import docs as pairing_docs
+from app.modules.steam import docs as steam_docs
 from app.shared.api import docs as apidocs
 from app.core import settings
 from app.shared.api.auth import Auth
@@ -132,8 +133,8 @@ def test_openapi_only_has_the_api_key_paths(client):
         games_docs.GAMES_TAG,
         pairing_docs.PAIRING_TAG,
         pairing_docs.PAIRING_SESSION_TAG,
-        apidocs.STEAM_TAG,
-        apidocs.STEAM_SESSION_TAG,
+        steam_docs.STEAM_TAG,
+        steam_docs.STEAM_SESSION_TAG,
     ]
     assert {p: [op["tags"] for op in v.values()] for p, v in j["paths"].items()} == {
         **{p: [[apidocs.TAG]] for p in HOOK_PATHS - {"/api/games", "/api/hook/{game}/files"}},
@@ -142,11 +143,11 @@ def test_openapi_only_has_the_api_key_paths(client):
         "/api/pairing/requests": [[pairing_docs.PAIRING_TAG]],
         "/api/pairing/requests/{request_id}": [[pairing_docs.PAIRING_TAG]],
         **{p: [[pairing_docs.PAIRING_SESSION_TAG]] for p in PAIRING_PATHS if p.startswith("/api/pairing/pending")},
-        "/api/steam/library": [[apidocs.STEAM_TAG]],
-        "/api/steam/games": [[apidocs.STEAM_TAG]],
-        "/api/steam/games/{game}/enabled": [[apidocs.STEAM_TAG]],
-        "/api/steam/games/{game}/path": [[apidocs.STEAM_TAG]],
-        **{p: [[apidocs.STEAM_SESSION_TAG]] for p in STEAM_SESSION_PATHS},
+        "/api/steam/library": [[steam_docs.STEAM_TAG]],
+        "/api/steam/games": [[steam_docs.STEAM_TAG]],
+        "/api/steam/games/{game}/enabled": [[steam_docs.STEAM_TAG]],
+        "/api/steam/games/{game}/path": [[steam_docs.STEAM_TAG]],
+        **{p: [[steam_docs.STEAM_SESSION_TAG]] for p in STEAM_SESSION_PATHS},
     }
 
 
@@ -420,8 +421,8 @@ def test_every_api_route_is_public_tag_or_hidden(app):
                 games_docs.GAMES_TAG,
                 pairing_docs.PAIRING_TAG,
                 pairing_docs.PAIRING_SESSION_TAG,
-                apidocs.STEAM_TAG,
-                apidocs.STEAM_SESSION_TAG,
+                steam_docs.STEAM_TAG,
+                steam_docs.STEAM_SESSION_TAG,
             }
             & set(r.tags or [])
         )
@@ -430,7 +431,7 @@ def test_every_api_route_is_public_tag_or_hidden(app):
         )
         if in_public:
             assert r.include_in_schema and (
-                path.startswith((apidocs.API_PREFIX, pairing_docs.PAIRING_PREFIX, apidocs.STEAM_PREFIX))
+                path.startswith((apidocs.API_PREFIX, pairing_docs.PAIRING_PREFIX, steam_docs.STEAM_PREFIX))
                 or path == games_docs.GAMES_PATH
             ), path
             public.add(path)

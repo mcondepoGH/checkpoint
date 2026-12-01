@@ -13,7 +13,7 @@ from app.shared.api.auth import Auth
 from app.shared.config.models import validate_config
 from app.core import settings
 from app.main import create_app
-from app.services import steam
+from app.modules.steam import service as steam
 from test_hook_fingerprint import PW, Env
 
 CFG = {

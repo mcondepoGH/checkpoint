@@ -14,7 +14,7 @@ from app.services.hooks import HookService
 from app.modules.pairing.service import PairingService
 from app.shared.sync.runs import RunRegistry, game_busy
 from app.modules.updates.service import SelfUpdater, sync_running
-from app.services.steam import SteamService
+from app.modules.steam.service import SteamService
 
 
 class AppContext:

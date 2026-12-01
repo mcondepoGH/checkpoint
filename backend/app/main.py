@@ -20,7 +20,6 @@ from app.api.routers import (
     profile,
     session,
     spa,
-    steam,
     sync,
 )
 from app.api.routers import scheduler as scheduler_router
@@ -35,6 +34,8 @@ from app.modules.system import router as system
 from app.modules.deck import router as deck
 from app.modules.pairing import docs as pairing_docs
 from app.modules.pairing import router as pairing
+from app.modules.steam import docs as steam_docs
+from app.modules.steam import router as steam
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys
@@ -73,8 +74,8 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
                 "name": pairing_docs.PAIRING_SESSION_TAG,
                 "description": pairing_docs.PAIRING_SESSION_TAG_DESCRIPTION,
             },
-            {"name": docs.STEAM_TAG, "description": docs.STEAM_TAG_DESCRIPTION},
-            {"name": docs.STEAM_SESSION_TAG, "description": docs.STEAM_SESSION_TAG_DESCRIPTION},
+            {"name": steam_docs.STEAM_TAG, "description": steam_docs.STEAM_TAG_DESCRIPTION},
+            {"name": steam_docs.STEAM_SESSION_TAG, "description": steam_docs.STEAM_SESSION_TAG_DESCRIPTION},
         ],
         docs_url=None,
         redoc_url=None,

@@ -28,22 +28,6 @@ from app.api.docs.examples import (
     WATCHES,
     error_response,
 )
-from app.api.docs.steam import (
-    STEAM_ACCEPT,
-    STEAM_DISMISS,
-    STEAM_DISMISSED,
-    STEAM_FORGET,
-    STEAM_GAME_CREATE,
-    STEAM_GAME_ENABLED,
-    STEAM_GAME_PATH,
-    STEAM_LIBRARY,
-    STEAM_PREFIX,
-    STEAM_SESSION_TAG,
-    STEAM_SESSION_TAG_DESCRIPTION,
-    STEAM_SUGGESTIONS,
-    STEAM_TAG,
-    STEAM_TAG_DESCRIPTION,
-)
 from app.shared.api.docs.install import (
     API_PREFIX,
     ASSETS,
@@ -63,20 +47,6 @@ from app.shared.api.docs.install import (
 )
 
 __all__ = [
-    "STEAM_ACCEPT",
-    "STEAM_DISMISS",
-    "STEAM_DISMISSED",
-    "STEAM_FORGET",
-    "STEAM_GAME_CREATE",
-    "STEAM_GAME_ENABLED",
-    "STEAM_GAME_PATH",
-    "STEAM_LIBRARY",
-    "STEAM_PREFIX",
-    "STEAM_SESSION_TAG",
-    "STEAM_SESSION_TAG_DESCRIPTION",
-    "STEAM_SUGGESTIONS",
-    "STEAM_TAG",
-    "STEAM_TAG_DESCRIPTION",
     "R401_SESSION",
     "R403_ORIGIN",
     "SECURITY_PAIRING",
