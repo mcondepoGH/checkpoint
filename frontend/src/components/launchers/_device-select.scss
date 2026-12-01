@@ -1,0 +1,86 @@
+@use '../../styles/variables' as v;
+
+// Selector de dispositivo: botón (nombre a la izquierda, etiqueta y chevron a la derecha) y lista desplegable.
+.device-select {
+  position: relative;
+  min-width: 0;
+}
+.device-select-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.4rem 0.7rem;
+  box-sizing: border-box;
+  text-align: left;
+  font: inherit;
+  font-size: v.$fs-body;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.22);
+  }
+  .ico {
+    flex: none;
+  }
+  &[aria-expanded='true'] .ico {
+    transform: rotate(180deg);
+  }
+}
+.device-select-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+}
+.device-select-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-select-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px -8px var(--glow);
+  &:focus {
+    outline: none;
+  }
+}
+.device-select-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  font-size: v.$fs-body;
+  cursor: pointer;
+  &.active {
+    background: var(--surface-2);
+  }
+  &[aria-selected='true'] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+}

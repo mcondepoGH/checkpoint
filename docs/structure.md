@@ -82,12 +82,12 @@ frontend/src/
 │   ├── profile/             Avatar, ProfileMenu, ApiKeySection, LanguageSelect, photo.js, _profile.scss
 │   ├── updates/             UpdateBadge, UpdateDialog, UpdateCheck
 │   ├── watch/               WatchSummary, watch.js
-│   ├── config/              DeviceCard (con rama para dispositivos http), DeviceKey (clave de un dispositivo http), PairingRequests (solicitudes de
+│   ├── config/              VersionsLimit («Versiones guardadas» de General, con su propio Guardar: solo `max_versions` sobre la config guardada), DeviceCard (con rama para dispositivos http), DeviceKey (clave de un dispositivo http), PairingRequests (solicitudes de
 │   │                        vinculación pendientes), SteamSuggestions (sugerencias y descartes de appid de Steam), Orphans (datos sin dispositivo ni juego en Configuración > General: lista, papelera, restaurar y reubicar un juego huérfano en un juego existente; `OrphanList` solo pinta), DeckPlugin (botón «Descargar plugin», versión y tamaño; se deshabilita si el hub no lleva el zip), GameCard (ficha del juego: dispositivos y ruta por dispositivo elegido; los appids de Steam, por dispositivo y luego el general, van en las opciones avanzadas; en el borrador `steamAppids` por clave de dispositivo), IdNote, SaveDialog, YamlDialog, BackupsDialog,
 │   │                        DiffView, draft.js, useConfigDraft.js, _config.scss
 │   ├── autosync/            AutoSync, AutoSyncLog, runLog.js, _autosync.scss
-│   ├── launchers/           LauncherBlock (selectores de juego y dispositivo), launchers.js
-│   ├── keyhelp/             PublicKey, keyhelpSteps.js
+│   ├── launchers/           LauncherBlock (selectores de juego y dispositivo, enlace al registro de General), DeviceSelect (selector de dispositivo con la etiqueta dentro; teclado en deviceSelectKeys.js), launchers.js
+│   ├── keyhelp/             SshConnection (bloque «Conexión SSH» de Lanzadores: pasos y clave pública), KeyHelp (los 3 pasos y los comandos por sistema), keyhelpSteps.js
 │   ├── sync/                ConflictDialog, HttpConflicts (aviso de conflicto/resolución de un juego solo http), httpConflict.js
 │   └── versions/            VersionList (tarjeta «Actual» del hub, sin Restaurar, y versiones anteriores; un origen que ya no es un dispositivo sale como «dispositivo desconocido (id)»)
 ├── hooks/                   useI18n, useWatches, usePairing (consulta cada 5 s las solicitudes pendientes), useSteam (ídem con las sugerencias de Steam), useTheme

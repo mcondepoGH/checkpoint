@@ -47,6 +47,9 @@ const block = (initial, o = {}, lang = 'es') =>
     lang,
   );
 const WITH = { loaded: true, key: KEY };
+// Opción del selector de dispositivo (nombre + etiqueta dentro) con la lista abierta.
+const opt = (name, tag) => `<span class="device-select-name">${name}</span><span class="badge">${tag}</span>`;
+const OPEN = { initialDeviceOpen: true };
 
 test('LauncherBlock: URL del hub parcial no rompe el render y marca el error', () => {
   for (const hub of ['', 'h', 'http:', 'http://', 'http://:', 'http://[', 'ftp://x', '  ']) {
@@ -119,10 +122,10 @@ test('CopyBox: caja de solo lectura + botón de icono con aria-label; copiado = 
 });
 
 test('Lanzador con key: pestañas de plataforma, URL del hub y comando Steam con %command% del juego elegido', { skip }, () => {
-  const h = block(WITH, {}, 'es');
+  const h = block(WITH, OPEN, 'es');
   for (const l of ['Steam / Steam Deck', 'Lutris', 'Heroic', 'Windows (Playnite)']) assert.ok(has(h, `>${l}</button>`), l);
   assert.ok(has(h, 'Opciones de lanzamiento') && has(h, 'El cierre lo vigila el hub solo'));
-  assert.ok(has(h, 'URL del hub') && has(h, '>Deck · SSH</option>') && has(h, '>Dispositivo</label>'), 'selector de dispositivo');
+  assert.ok(has(h, 'URL del hub') && has(h, opt('Deck', 'SSH')) && has(h, '>Dispositivo</label>'), 'selector de dispositivo');
   assert.ok(
     has(h, `Bearer ${KEY}`) && has(h, 'http://hub.example.lan:8088/api/hook/juego-1a2b3c4d/opened?device=mi-pc') && has(h, '; %command%'),
   );
@@ -156,13 +159,13 @@ test('Lanzador: cargando y error de API', { skip }, () => {
 });
 
 test('Un solo bloque con selector de juego (varios juegos) y de dispositivo, cada uno con su label', { skip }, () => {
-  const h = block(WITH);
+  const h = block(WITH, OPEN);
   assert.equal((h.match(/class="launcher-panel"/g) || []).length, 1);
   assert.match(h, /<label for="([^"]+)">Juego<\/label><select[^>]*id="\1"/);
-  assert.match(h, /<label for="([^"]+)">Dispositivo<\/label><select[^>]*id="\1"/);
+  assert.match(h, /<label for="([^"]+)">Dispositivo<\/label><div class="device-select"><button[^>]*id="\1"/);
   assert.ok(has(h, '>Juego</option>') && has(h, '>Otro juego</option>'), 'opciones de juego');
   assert.ok(has(h, '/api/hook/juego-1a2b3c4d/opened?device=mi-pc') && !has(h, '/api/hook/otro-9f8e7d6c/opened'), 'solo el juego elegido');
-  assert.ok(has(h, '>Deck · SSH</option>') && has(h, '>Mi PC · SSH</option>'));
+  assert.ok(has(h, opt('Deck', 'SSH')) && has(h, opt('Mi PC', 'SSH')));
   assert.equal(h.split(KEY).length - 1, 1, 'una sola orden');
   const o = block(WITH, { initialGame: 'otro-9f8e7d6c' });
   assert.ok(has(o, '/api/hook/otro-9f8e7d6c/opened?device=mi-pc') && !has(o, '/api/hook/juego-1a2b3c4d/opened'));
@@ -170,8 +173,8 @@ test('Un solo bloque con selector de juego (varios juegos) y de dispositivo, cad
 
 test('Selector de dispositivo visible también con un solo dispositivo', { skip }, () => {
   const h = block(WITH, { initialGame: 'otro-9f8e7d6c' });
-  assert.ok(has(h, '>Dispositivo</label>') && has(h, '>Mi PC · SSH</option>'), h);
-  assert.ok(has(one(CLIENT), '>Sobremesa · Cliente</option>'));
+  assert.ok(has(h, '>Dispositivo</label>') && has(h, opt('Mi PC', 'SSH')), h);
+  assert.ok(has(one(CLIENT), opt('Sobremesa', 'Cliente')));
 });
 
 test('URL del hub: oculta sin dispositivos SSH ni locales (solo cliente, http sin tipo o Deck); visible con alguno', { skip }, () => {
@@ -193,7 +196,7 @@ test('URL del hub: oculta sin dispositivos SSH ni locales (solo cliente, http si
 test('Al cambiar de juego, un dispositivo que no está en el nuevo pasa al primero válido', { skip }, () => {
   const games = [game({ devices: [PC, CLIENT] }), { ...OTHER, devices: [CLIENT] }];
   const h = R('LauncherBlock', { games, active: true, initial: WITH, initialGame: 'otro-9f8e7d6c', defaultHub: 'http://x:1' });
-  assert.ok(has(h, 'checkpoint-client run') && has(h, '>Sobremesa · Cliente</option>') && !has(h, 'Mi PC'), h);
+  assert.ok(has(h, 'checkpoint-client run') && has(h, opt('Sobremesa', 'Cliente')) && !has(h, 'Mi PC'), h);
 });
 
 test('Las pestañas de plataforma están una sola vez, con su panel', { skip }, () => {
@@ -700,13 +703,13 @@ test('Lanzador: solo Deck -> deckOnly; Deck más SSH -> solo el SSH en el select
   const h = one(DECK);
   assert.ok(has(h, 'no necesita órdenes') && !has(h, 'checkpoint-client run') && !has(h, 'Authorization'));
   assert.ok(has(one(DECK, {}, WITH, 'en'), 'needs no commands'));
-  const m = firstRow(block(WITH, { game: { devices: [PC, DECK] } }));
-  assert.ok(has(m, 'device=mi-pc') && has(m, '>Mi PC · SSH</option>') && !has(m, 'Deck · ') && !has(m, 'device=deck'));
+  const m = firstRow(block(WITH, { game: { devices: [PC, DECK] }, ...OPEN }));
+  assert.ok(has(m, 'device=mi-pc') && has(m, opt('Mi PC', 'SSH')) && !has(m, '>Deck<') && !has(m, 'device=deck'));
 });
 
-test('Lanzador: con varios dispositivos el selector lleva el tipo como texto', { skip }, () => {
-  const h = firstRow(block(WITH, { game: { devices: [PC, CLIENT] } }));
-  assert.ok(has(h, 'Dispositivo') && has(h, 'Mi PC · SSH') && has(h, 'Sobremesa · Cliente'), h);
+test('Lanzador: con varios dispositivos cada opción del selector lleva su etiqueta dentro', { skip }, () => {
+  const h = firstRow(block(WITH, { game: { devices: [PC, CLIENT] }, ...OPEN }));
+  assert.ok(has(h, 'Dispositivo') && has(h, opt('Mi PC', 'SSH')) && has(h, opt('Sobremesa', 'Cliente')), h);
 });
 
 test('Lanzador: sin API key el cliente tiene órdenes y el SSH muestra noKey', { skip }, () => {

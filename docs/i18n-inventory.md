@@ -37,7 +37,7 @@ Comprobaciones automáticas (`frontend/test/locales.test.mjs`, `render-locales.t
 | Sincronizar | `pages/Sync.jsx`, `GameCard.jsx`, `ConflictDialog.jsx`, `DiffView.jsx`, `SaveDialog.jsx` |
 | Versiones | `pages/Versions.jsx` |
 | Configuración | `pages/Settings.jsx`, `DeviceCard.jsx`, `IdNote.jsx`, `YamlDialog.jsx`, `BackupsDialog.jsx`, `draft.js` |
-| Guía de clave SSH | `PublicKey.jsx` |
+| Guía de clave SSH | `SshConnection.jsx`, `KeyHelp.jsx` |
 | Registro automático | `AutoSync.jsx`, `AutoSyncLog.jsx` |
 | Estados vacíos | `EmptyState.jsx` (contenedor sin texto propio; los textos viven en cada pantalla) |
 | Formato compartido | `format.js` (`RESULT_TEXT`, `ON_CONFLICT_OPTIONS`) |

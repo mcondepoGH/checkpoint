@@ -6,7 +6,8 @@ import { LAUNCHERS, clientCommandsFor, commandsFor, loadHubUrl, normalizeHubUrl,
 import { errText, rich, useI18n } from '#src/hooks/useI18n.js';
 import Field from '#src/components/ui/Field.jsx';
 import Icon from '#src/components/ui/Icon.jsx';
-import { Alert, Badge, CopyBox, Input, Select, Tabs } from '#src/components/ui/index.js';
+import { Alert, CopyBox, Input, Select, Tabs } from '#src/components/ui/index.js';
+import DeviceSelect from './DeviceSelect.jsx';
 import { DEVICE_BADGE_KEY, deviceKind } from '#src/lib/devicekind.js';
 
 const storage = () => {
@@ -23,7 +24,7 @@ const defaultUrl = () => (typeof window !== 'undefined' ? window.location.origin
 // `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http?, agent?, local?, os? }] }] (`id` vacío = sin guardar: no da comandos).
 // `active`: panel abierto (solo entonces pide la key).
 // `defaultHub`: URL por defecto (si no, el origen de la página). `initial` ({ key, loaded, error }) y `api`
-// permiten pintar cada estado en pruebas sin red; `initialTab` abre otra pestaña de plataforma; `initialGame` (sel) abre otro juego (pruebas).
+// permiten pintar cada estado en pruebas sin red; `initialTab` abre otra pestaña de plataforma; `initialGame` (sel) abre otro juego e `initialDeviceOpen` abre la lista de dispositivos (pruebas).
 // `onShowLog`: pasa a General y lleva al registro de ejecuciones (donde salen los avisos de los lanzadores).
 export default function LauncherBlock({
   games,
@@ -33,6 +34,7 @@ export default function LauncherBlock({
   defaultHub,
   initialTab = LAUNCHERS[0],
   initialGame,
+  initialDeviceOpen = false,
   onShowLog,
 }) {
   const { t } = useI18n();
@@ -97,7 +99,16 @@ export default function LauncherBlock({
             )}
           </>
         )}
-        <GamePanel games={games} game={game} onGame={setGameSel} tab={tab} onTab={setTab} url={url} apiKey={keyState.key} />
+        <GamePanel
+          games={games}
+          game={game}
+          onGame={setGameSel}
+          tab={tab}
+          onTab={setTab}
+          url={url}
+          apiKey={keyState.key}
+          deviceOpen={initialDeviceOpen}
+        />
       </>
     );
   }
@@ -132,7 +143,7 @@ function LogNote({ onShowLog }) {
 }
 
 // Juego y dispositivo elegidos: selectores, pestañas de plataforma y orden.
-function GamePanel({ games, game, onGame, tab, onTab, url, apiKey }) {
+function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, deviceOpen }) {
   const { t } = useI18n();
   const uid = useId();
   // La Deck con plugin sincroniza sola (el hub responde 400 `err.hook.device_push_only` a `opened`): sin órdenes.
@@ -231,15 +242,15 @@ function GamePanel({ games, game, onGame, tab, onTab, url, apiKey }) {
           <>
             <Field label={t('launcher.device')}>
               {(p) => (
-                <Select
+                <DeviceSelect
                   {...p}
                   value={current.id}
-                  onChange={(e) => setDevice(e.target.value)}
-                  options={devices.map((d) => ({ value: d.id, label: `${d.name} · ${t(DEVICE_BADGE_KEY[deviceKind(d)])}` }))}
+                  onChange={setDevice}
+                  open={deviceOpen}
+                  options={devices.map((d) => ({ value: d.id, label: d.name, tag: t(DEVICE_BADGE_KEY[deviceKind(d)]) }))}
                 />
               )}
             </Field>
-            <Badge>{t(DEVICE_BADGE_KEY[kind])}</Badge>
           </>
         )}
       </div>
