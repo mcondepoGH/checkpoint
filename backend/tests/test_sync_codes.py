@@ -15,7 +15,7 @@ from tests.test_api import client, login  # noqa: F401
 from tests.test_sync import CFG, env  # noqa: F401
 
 APP = Path(__file__).parents[1] / "app"
-ES = json.loads((Path(__file__).parents[2] / "frontend/src/locales/es.json").read_text(encoding="utf-8"))
+ES = json.loads((Path(__file__).parents[2] / "frontend/src/shared/locales/es.json").read_text(encoding="utf-8"))
 
 
 def has(code):

@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Cambios
+
+- Frontend reestructurado en `app/`, `modules/<módulo>/` y `shared/` (estructura «react-modular»), sin cambios de comportamiento, de textos ni visuales: cada módulo expone su API por `index.js`, los tests y los estilos van junto a su componente y `test/architecture.test.mjs` vigila las reglas. Los catálogos de idioma pasan a `frontend/src/shared/locales/`.
+
 ## 2.10.0 (2026-12-01)
 
 Consolida las versiones preliminares 2.9.1-rc.1 y 2.10.0-rc.1.

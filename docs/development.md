@@ -57,7 +57,7 @@ npm i --no-save --cpu=wasm32 @rolldown/binding-wasm32-wasi@1.2.18 @napi-rs/wasm-
 export NAPI_RS_FORCE_WASI=true
 node --no-liftoff node_modules/vite/bin/vite.js build      # en lugar de npm run build
 node scripts/check-bundle-size.mjs
-node --no-liftoff --test "test/**/*.test.mjs"              # en lugar de npm test
+node --no-liftoff --test "src/**/*.test.mjs" "test/**/*.test.mjs"   # en lugar de npm test
 ```
 
 - La versión del binding debe ser la de `rolldown` que instala `npm ci` (`npm ls rolldown`); `1.2.18` es la de `vite` 8.3.7.
@@ -66,7 +66,7 @@ node --no-liftoff --test "test/**/*.test.mjs"              # en lugar de npm tes
 
 ## Formato, lint y auditorías
 
-- Frontend: `npm run lint` (ESLint), `npm run format` y `npm run format:check` (Prettier, incluye los SCSS; los JSON de `src/locales` quedan fuera).
+- Frontend: `npm run lint` (ESLint), `npm run format` y `npm run format:check` (Prettier, incluye los SCSS; los JSON de `src/shared/locales` quedan fuera).
 - Backend: `ruff check .` y `ruff format .` (o `--check`) desde `backend/`; configuración en `backend/ruff.toml`.
 - Cobertura: `pytest --cov=app --cov-fail-under=90` (backend) y `npm run test:coverage` (frontend: líneas ≥ 90 %, ramas ≥ 88 % sobre `src/**`). Tamaño del bundle: `npm run build && npm run check:size` (umbrales en `frontend/scripts/check-bundle-size.mjs`).
 - Las auditorías ya no están en `ci.yml`: las hacen workflows propios (gitleaks y CodeQL, además de `audit.yml`). El workflow `audit.yml` ejecuta `npm audit` y `pip-audit` (los `requirements.txt` y, además, las dependencias de ejecución de cada `pyproject.toml` sin `requirements.txt`, como el cliente de Linux) (`--audit-level=high` en producción, también cada semana, más un lote mensual de desarrollo) y deja informes JSON; `security-issues.yml` los convierte, junto con los de gitleaks, en un issue con plazo por hallazgo (los de Trivy y de paquetes, agrupados por paquete y versión, máximo 10 nuevos por ejecución; 48 h crítico y alto, siguiente versión moderado, mensual bajo; un secreto, inmediato; ajustable con las variables `SLA_CRITICAL_HIGH_HOURS`, `SLA_MODERATE` y `SLA_LOW`). Gitleaks usa el binario oficial con versión y SHA-256 fijados: al actualizarlo cambia `GITLEAKS_VERSION` y `GITLEAKS_SHA256` a la vez (Dependabot no lo mantiene). Dependabot abre PRs que se revisan a mano: mensuales en npm y pip (backend, `checkpoint-client` y `checkpoint-core`; un PR con las minor y patch agrupadas y uno aparte por cada major, salvo `react` con `react-dom` y `vite` con `@vitejs/*`, que llegan agrupados como majors porque son dependencias de pares acopladas y un PR suelto rompe `npm ci`; hay que probar cada major a mano) y semanales y agrupados en docker y github-actions (en github-actions, con 7 días de espera tras publicarse cada versión, `upload-artifact` y `download-artifact` en su propio grupo y sus majors, igual que los majors y minors de `codeql-action`, subidos a mano). Los majors de `eslint` y `@eslint/js` se ignoran porque `eslint-plugin-jsx-a11y` y `eslint-plugin-react` solo admiten eslint hasta la 9; hay que revisarlo cuando admitan la 10 (ver el comentario de `.github/dependabot.yml`). Los majors de `react` y `react-dom` también se ignoran por ahora: React 19 añade ~80 KB al bundle propio y hace fallar el presupuesto de `check:size`; al levantar la regla hay que subir ese presupuesto (ver el comentario de `.github/dependabot.yml`).
@@ -115,7 +115,7 @@ Tras la primera publicación, el paquete de GHCR es privado por defecto: cámbia
 
 ## Escala tipográfica
 
-Los tamaños de texto viven como tokens en `frontend/src/styles/_variables.scss` (`$fs-*`, en rem con html a 16 px). No uses tamaños sueltos.
+Los tamaños de texto viven como tokens en `frontend/src/app/styles/_variables.scss` (`$fs-*`, en rem con html a 16 px). No uses tamaños sueltos.
 
 | Token | px | Uso |
 |---|---|---|
@@ -132,7 +132,7 @@ Excepciones explícitas: `$fs-input-mobile` (1rem = 16 px, evita el zoom de iOS)
 
 ## Componentes de UI
 
-Los elementos que se repiten viven en `frontend/src/components/ui/` (importa desde `components/ui/index.js`), cada uno con su partial SCSS al lado (`frontend/src/components/ui/_<componente>.scss`). Para cambiar el aspecto de todos los usos, edita el partial; para cambiar el marcado, el componente. No escribas a mano `className="btn"`, `badge`, `alert`, etc.
+Los elementos que se repiten viven en `frontend/src/shared/ui/<Nombre>/` (importa cada uno desde su fichero, p. ej. `#src/shared/ui/Button/Button.jsx`), cada uno con su partial SCSS en su carpeta (`frontend/src/shared/ui/<Nombre>/_<componente>.scss`). Para cambiar el aspecto de todos los usos, edita el partial; para cambiar el marcado, el componente. No escribas a mano `className="btn"`, `badge`, `alert`, etc.
 
 | Componente | Props | Estilos |
 |---|---|---|
@@ -145,14 +145,14 @@ Los elementos que se repiten viven en `frontend/src/components/ui/` (importa des
 | `Switch` | `label` + props del input | `_switch.scss` |
 | `Tabs` | `tabs` (`[{ id, label, short?, dot? }]`), `value`, `onChange`, `label`; los hijos son el panel activo. `variant="subnav"`: subnavegación subrayada (Configuración), distinta del filtro normal; `keepMounted` + `panels` (`{ id: nodo }`): todos los paneles, los inactivos con `hidden` sin desmontar (un valor null no se pinta); `short`: etiqueta corta en ≤640 px; `dot`: punto de aviso con ese texto para lectores de pantalla. Roles `tablist`/`tab`/`tabpanel`, flechas, Inicio y Fin | `_tabs.scss` |
 | `CopyBox` | `value`, `label`, `what` (qué se copia: el botón dice «Copiar {what}», p. ej. «Copiar comando de Steam» o «Copiar clave API»), `describedBy`; caja de código monoespaciada que ajusta líneas + botón copiar (`copy` → `check` 2 s, `clipboard.js` con fallback) | `_copybox.scss` |
-| `WatchBar` | `state` (`waiting`, `running`, `settling`, `stale`), `since` (opcional), hijos = texto; franja inferior de la tarjeta con icono decorativo + texto, color por estado (el icono se dibuja sin glifos de fuente: punto y anillo por CSS, `spinner` y `alert` de `Icon`; alineado con la primera línea del texto); la tarjeta lleva el borde con `watchCardClass(estado)` de `src/components/watch/watch.js` | `_watch.scss` |
-| `WatchStatus` | `state` (igual), hijos = texto; punto decorativo + texto en línea (filas de la lista de la cabecera), `running` pulsa | `_watch.scss` |
+| `WatchBar` (en `modules/sync/components/`) | `state` (`waiting`, `running`, `settling`, `stale`), `since` (opcional), hijos = texto; franja inferior de la tarjeta con icono decorativo + texto, color por estado (el icono se dibuja sin glifos de fuente: punto y anillo por CSS, `spinner` y `alert` de `Icon`; alineado con la primera línea del texto); la tarjeta lleva el borde con `watchCardClass(estado)` de `src/components/watch/watch.js` | `_watch.scss` |
+| `WatchStatus` (en `modules/sync/components/`) | `state` (igual), hijos = texto; punto decorativo + texto en línea (filas de la lista de la cabecera), `running` pulsa | `_watch.scss` |
 | `WatchSummary` (componente de la app, no genérico) | `watch` (`{now, watches}` de `useWatches`), `config`; chip «● Vigilando · N ▾» en la barra superior con lista desplegable (juego, dispositivo, estado con `WatchStatus`); oculto sin vigilancia; Esc, clic fuera y salir del foco lo cierran. En móvil (<=640 px) es punto + número («99+»; el texto completo va en `aria-label`) y la lista ocupa el ancho de la barra con 8 px de margen y scroll propio; chip y filas de 44 px (`$touch-watch`, local) | `_watch.scss` |
 | `Input` | props del input (texto sin autocompletar ni corrector por defecto); acepta `ref` | `_control.scss` |
 
 Registro de ejecuciones (`AutoSyncLog`): cada entrada es un `<li class="run">` con cabecera en rejilla (fecha y hora, origen —etiqueta `Pill` de color con texto: Manual, Programado o Launcher; `startup` cuenta como Programado y `hook`/`hook_closed` como Launcher, el valor guardado no cambia—, duración —«—» si es 0 o falta— y una única `Badge` de estado) y, debajo, una línea por juego (nombre y dispositivo si consta) con su mensaje; solo se repite la `Badge` en una fila de juego si hay resultados distintos. Todo lo que no es correcto lleva icono además de texto, y el motivo sale una sola vez (el resumen de una entrada con `code` no se repite si su juego dice lo mismo). Con más de 3 juegos, los correctos van plegados tras un botón-resumen con `aria-expanded` («N juegos: 12 correctos, 1 error») y los omitidos, con error o abortados se ven siempre. Encima de la lista, un filtro por origen (`Tabs`: Todos, Manual, Programado, Launcher; estado local, sin llamar al servidor; los orígenes desconocidos solo salen en «Todos»). Tipos y resultados desconocidos se muestran tal cual. El estilo vive en `_autosync.scss` (la etiqueta de origen, en `_pill.scss`); las columnas de la cabecera usan `minmax(..., max-content)` y en <=640 px pasa a dos líneas.
 
-La consulta de `/api/watches` (cada 5 s, solo con la pestaña visible) vive en un único hook, `useWatches` (`src/hooks/useWatches.js`), llamado desde `App`: el contador de la barra y las tarjetas de Sincronizar reciben los mismos datos, sin peticiones duplicadas.
+La consulta de `/api/watches` (cada 5 s, solo con la pestaña visible) vive en un único hook, `useWatches` (`src/modules/sync/hooks/useWatches.js`), llamado desde `App`: el contador de la barra y las tarjetas de Sincronizar reciben los mismos datos, sin peticiones duplicadas.
 
 Aviso de actualización: en pantallas anchas (>=480 px) es el botón de la barra; por debajo sale de la barra y pasa al menú del perfil como entrada «Actualizar a vX.Y.Z» (abre el mismo diálogo), y el avatar muestra un punto con texto accesible mientras haya actualización aplicable.
 
@@ -160,4 +160,4 @@ Menú del perfil (`ProfileMenu`), de arriba abajo, con separador fino y rótulo 
 
 El perfil usa estos componentes: la sección «API key» es un bloque con fondo `--surface-2` (encabezado con icono `key`), la key completa en un cuadro monoespaciado que ajusta en varias líneas, `CopyBox` para la key y para los comandos de la subpestaña Lanzadores (copia con icono `copy` → `check` 2 s), `Button` y `Button variant="danger"` (Regenerar / Revocar, mismo ancho) y `Alert compact` para el aviso de HTTP.
 
-Los tests `frontend/test/components/ui/ui-components.test.mjs` fijan las clases y atributos que producen.
+Los tests `frontend/test/ui-components.test.mjs` fijan las clases y atributos que producen.
