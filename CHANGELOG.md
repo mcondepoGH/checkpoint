@@ -2,9 +2,11 @@
 
 ## Sin publicar
 
+## 2.9.0-rc.2 (2026-12-01)
+
 ### Novedades
 
-- Plugin de la Deck: al suspender la Deck con un juego abierto se trata como cerrarlo (se sube el checkpoint y el hub deja de mostrar «Jugando») y al reanudar como abrirlo de nuevo. Usa la señal `PrepareForSleep` de systemd-logind, porque Steam no avisa de la suspensión. Se retira el log de diagnóstico de suspender y reanudar de la 2.9.0-rc.1. Pendiente de probar en una Deck real.
+- Plugin de la Deck 1.6.0-rc.2: al suspender la Deck con un juego abierto se trata como cerrarlo (se sube el checkpoint y el hub deja de mostrar «Jugando») y al reanudar como abrirlo de nuevo. Usa la señal `PrepareForSleep` de systemd-logind, porque Steam no avisa de la suspensión. Se retira el log de diagnóstico de suspender y reanudar de la 2.9.0-rc.1. Pendiente de probar en una Deck real.
 
 ## 2.9.0-rc.1 (2026-12-01)
 
