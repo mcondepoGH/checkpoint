@@ -8,14 +8,14 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.core import settings
 from app.main import create_app
-from app.sync import engine as sync
-from app.sync import locking
-from app.sync.baseline import load_baseline
-from app.sync.engine import fingerprint, save_baseline
-from app.sync.fingerprint import fingerprint_from_manifest
+from app.shared.sync import engine as sync
+from app.shared.sync import locking
+from app.shared.sync.baseline import load_baseline
+from app.shared.sync.engine import fingerprint, save_baseline
+from app.shared.sync.fingerprint import fingerprint_from_manifest
 
 PW = "correct horse"
 

@@ -6,10 +6,10 @@ import logging
 
 from fastapi import Depends, Path, Response
 
-from ...core.errors import ApiError
-from ...services.context import AppContext
-from ...users import apikey
-from ..deps import current_user, get_ctx, internal_router
+from app.core.errors import ApiError
+from app.services.context import AppContext
+from app.shared.users import apikey
+from app.shared.api.deps import current_user, get_ctx, internal_router
 
 api_log = logging.getLogger(
     "checkpoint.api"

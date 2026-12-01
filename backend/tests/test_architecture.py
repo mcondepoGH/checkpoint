@@ -1,9 +1,9 @@
 """Reglas de dependencia entre capas del backend, comprobadas con `ast` (sin importar los módulos).
 
 - `core` no importa de ninguna otra capa.
-- `sync`, `config` y `users` no importan de `api` ni de `services`.
+- `shared` (config, users, sync y api común) no importa de `api` ni de `services`.
 - `services` no importa de `api`.
-- `api` puede importar de `config`, `users`, `sync`, `core` y `services`.
+- `api` puede importar de `shared`, `core` y `services`.
 """
 
 import pytest
@@ -11,20 +11,21 @@ import ast
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "app"
-LAYERS = {"api", "services", "sync", "config", "users", "core"}
+LAYERS = {"api", "services", "shared", "core"}
 
 FORBIDDEN = {
     "core": LAYERS - {"core"},
-    "sync": {"api", "services"},
-    "config": {"api", "services"},
-    "users": {"api", "services"},
+    "shared": {"api", "services"},
     "services": {"api"},
 }
 
 # Excepciones explícitas (módulo importador, capa o módulo importado). Cada una debe tener motivo.
 ALLOWED = {
-    # El planificador registra en el historial de cada usuario el resultado de sus ejecuciones.
-    ("sync.scheduler", "users.history"),
+    # Transitoria: `shared.api.docs` reexporta los esquemas de `api/docs`, que pasarán a los módulos (subtarea 4).
+    ("shared.api.docs", "api"),
+    ("shared.api.docs.install", "api"),
+    # Transitoria: `deps` tipa el contexto con `AppContext` (composición); se resuelve al mover `context.py` a la raíz.
+    ("shared.api.deps", "services"),
 }
 
 
@@ -82,13 +83,15 @@ def test_documented_exception_still_needed():
     """Si la excepción deja de usarse, hay que borrarla de ALLOWED."""
     for mod, imp in ALLOWED:
         path = APP / (mod.replace(".", "/") + ".py")
-        assert imp in _imports(path), f"{mod} ya no importa {imp}: quita la excepción"
+        if not path.exists():
+            path = APP / mod.replace(".", "/") / "__init__.py"
+        assert any(i == imp or i.startswith(imp + ".") for i in _imports(path)), (
+            f"{mod} ya no importa {imp}: quita la excepción"
+        )
 
 
 def test_import_parser_resolves_relative_imports():
-    src = (
-        "from ..api import auth\nfrom . import x\nfrom ..services.runs import y\nimport app.users.history\nimport os\n"
-    )
+    src = "from ..api import auth\nfrom . import x\nfrom ..services.runs import y\nimport app.shared.users.history\nimport os\n"
     assert _imports_of(src, "core.mod") == {
         "api",
         "api.auth",
@@ -96,7 +99,7 @@ def test_import_parser_resolves_relative_imports():
         "core.x",
         "services.runs",
         "services.runs.y",
-        "users.history",
+        "shared.users.history",
     }
 
 

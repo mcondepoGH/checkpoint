@@ -8,11 +8,11 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.users import history
+from app.shared.users import history
 from app.core import settings
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.main import create_app
-from app.sync.engine import fingerprint, save_baseline
+from app.shared.sync.engine import fingerprint, save_baseline
 
 PW = "correct horse"
 
@@ -59,7 +59,7 @@ class Env:
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    from app.sync import engine as sync
+    from app.shared.sync import engine as sync
     from fakes import LocalTransport
 
     real = sync.get_transport
@@ -159,7 +159,7 @@ def test_resolves_by_id_and_by_name_and_device_by_name(client):
 
 def test_run_in_progress_409(client):
     client.env.seed()
-    from app.sync import locking
+    from app.shared.sync import locking
 
     h = locking.acquire(settings.DATA_DIR / "locks" / "g1.lock")  # otro proceso con el lock del juego
     try:
@@ -173,7 +173,7 @@ def test_run_in_progress_409(client):
 def test_run_in_progress_with_manual_run(client):
     client.env.seed()
     gate = threading.Event()
-    import app.services.runs as m
+    import app.shared.sync.runs as m
 
     real = m.run_sync
     m.run_sync = lambda *a, **k: (gate.wait(5), real(*a, **k))[1]
@@ -219,7 +219,7 @@ def test_auth_401_before_404_and_no_cookie(client):
 def test_offline_device_aborts_with_200(client, monkeypatch):
     client.env.seed()
     from fakes import LocalTransport
-    from app.sync import engine as sync
+    from app.shared.sync import engine as sync
 
     monkeypatch.setattr(sync, "get_transport", lambda dev: LocalTransport(client.env.laptop, down=True))
     r = opened(client)
@@ -231,7 +231,7 @@ def test_offline_device_aborts_with_200(client, monkeypatch):
 
 def test_unexpected_error_is_200(client, monkeypatch):
     client.env.seed()
-    from app.sync import engine as sync
+    from app.shared.sync import engine as sync
 
     monkeypatch.setattr(sync, "get_transport", lambda dev: 1 / 0)
     r = opened(client)

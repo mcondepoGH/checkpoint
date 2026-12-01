@@ -8,13 +8,13 @@ from fastapi import Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from ...core.errors import ApiError
-from ...services.context import AppContext
-from ...services.runs import start_manual_sync
-from ...services.status import read_statuses
-from ...sync.scheduler import iso, utcnow
-from ...sync import resolution
-from ..deps import body_json_limited, get_ctx, internal_router
+from app.core.errors import ApiError
+from app.services.context import AppContext
+from app.shared.sync.runs import start_manual_sync
+from app.shared.sync.status import read_statuses
+from app.shared.time import iso, utcnow
+from app.shared.sync import resolution
+from app.shared.api.deps import body_json_limited, get_ctx, internal_router
 
 api_log = logging.getLogger(
     "checkpoint.api"

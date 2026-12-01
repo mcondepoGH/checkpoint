@@ -6,10 +6,10 @@ import logging
 
 from fastapi import APIRouter, Depends
 
-from ...services.context import AppContext
-from ...services.status import read_statuses
-from .. import docs
-from ..deps import Principal, get_ctx, hook_any
+from app.services.context import AppContext
+from app.shared.sync.status import read_statuses
+from app.shared.api import docs
+from app.shared.api.deps import Principal, get_ctx, hook_any
 
 api_log = logging.getLogger(
     "checkpoint.api"

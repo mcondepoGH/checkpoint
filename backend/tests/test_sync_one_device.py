@@ -5,9 +5,17 @@ import shutil
 
 import pytest
 
-from app.config.models import parse_config
-from app.sync.engine import decide, fingerprint, list_versions, load_baseline, restore_version, run_sync, save_baseline
-from app.sync.engine import run_sync as _rs
+from app.shared.config.models import parse_config
+from app.shared.sync.engine import (
+    decide,
+    fingerprint,
+    list_versions,
+    load_baseline,
+    restore_version,
+    run_sync,
+    save_baseline,
+)
+from app.shared.sync.engine import run_sync as _rs
 from fakes import LocalTransport
 
 CFG = parse_config(
@@ -124,7 +132,7 @@ def test_dry_run_no_toca_nada(env):
 
 
 def test_decide_un_dispositivo():
-    from app.sync.engine import Fingerprint
+    from app.shared.sync.engine import Fingerprint
 
     a, b, vacio = Fingerprint("A", 1, 1), Fingerprint("B", 1, 1), Fingerprint(None, 0, 0)
     assert decide({"pc": a, "hub": a}, {})["kind"] == "same"
@@ -208,7 +216,7 @@ def test_dos_dispositivos_sin_cambios_automatico_repone_la_ruta_ausente(tmp_path
 
 def test_scheduler_ciclo_omite_y_queda_en_el_resumen(tmp_path, monkeypatch):
     from app.core import settings
-    from app.sync.scheduler import Scheduler
+    from app.shared.sync.scheduler import Scheduler
 
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "data")
     e = Env(tmp_path)
@@ -227,7 +235,7 @@ def test_scheduler_ciclo_omite_y_queda_en_el_resumen(tmp_path, monkeypatch):
 
 
 def test_juego_desactivado_aborta_incluso_en_dry_run(env):
-    from app.sync.engine import SyncAbort
+    from app.shared.sync.engine import SyncAbort
 
     cfg = parse_config(
         {

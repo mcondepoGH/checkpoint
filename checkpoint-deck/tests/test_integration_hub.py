@@ -22,7 +22,7 @@ try:
     import httpx
     import uvicorn
 
-    from app.api.auth import Auth
+    from app.shared.api.auth import Auth
     from app.core import settings
     from app.main import create_app
     from test_hook_fingerprint import PW, Env

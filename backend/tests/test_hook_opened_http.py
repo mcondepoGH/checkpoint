@@ -7,7 +7,7 @@ from datetime import timedelta
 from fastapi.testclient import TestClient
 
 from app.core import settings
-from app.users import history
+from app.shared.users import history
 from test_hook_fingerprint import PW, Env, client, code, env  # noqa: F401 (fixtures)
 
 

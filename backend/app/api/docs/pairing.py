@@ -4,7 +4,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from .examples import _ok, error_response
+from app.api.docs.examples import _ok, error_response
 
 PAIRING_TAG = "Vinculación de dispositivos (público)"
 PAIRING_SESSION_TAG = "Vinculación de dispositivos (sesión)"

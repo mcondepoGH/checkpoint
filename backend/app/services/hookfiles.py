@@ -18,9 +18,9 @@ from typing import AsyncIterator, Iterator, Optional, Tuple
 
 from starlette.concurrency import run_in_threadpool
 
-from ..core import settings
-from ..core.errors import ApiError
-from ..sync.safepath import UnsafePath, resolve_inside
+from app.core import settings
+from app.core.errors import ApiError
+from app.shared.sync.safepath import UnsafePath, resolve_inside
 
 CHUNK = 1 << 20
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")

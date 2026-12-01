@@ -8,10 +8,10 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.core import settings
 from app.main import create_app
-from app.users import apikey
+from app.shared.users import apikey
 from test_hook_fingerprint import PW, Env, code
 
 CFG = {
@@ -230,7 +230,7 @@ def test_games_device_key_paths_verbatim(cl):
 
 
 def test_every_hook_route_requires_a_key(cl):
-    from app.api.docs import iter_api_routes
+    from app.shared.api.docs import iter_api_routes
 
     paths = []
     for r in iter_api_routes(cl.app.routes):

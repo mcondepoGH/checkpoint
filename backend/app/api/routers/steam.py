@@ -13,12 +13,12 @@ import logging
 from fastapi import APIRouter, Depends, Path, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from ...config.store import InvalidConfig
-from ...core.errors import ApiError, error_response
-from ...services import steam as svc
-from ...services.context import AppContext
-from .. import docs
-from ..deps import Principal, body_json, get_ctx, hook_device, require
+from app.shared.config.store import InvalidConfig
+from app.core.errors import ApiError, error_response
+from app.services import steam as svc
+from app.services.context import AppContext
+from app.shared.api import docs
+from app.shared.api.deps import Principal, body_json, get_ctx, hook_device, require
 
 api_log = logging.getLogger(
     "checkpoint.api"

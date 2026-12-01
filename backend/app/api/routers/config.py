@@ -5,14 +5,14 @@ import logging
 from fastapi import Depends, Request
 from fastapi.responses import StreamingResponse
 
-from ...config.models import validate_config
-from ...config.store import Conflict, InvalidConfig, config_events_gen, diff_configs, parse_text, render_yaml
-from ...core import bootstrap, runtime
-from ...core.errors import ApiError, error_response
-from ...services.context import AppContext
-from ...services.versions import prune_all
-from ...services.devices import check_device, prune_device_keys, prune_removed_device_data
-from ..deps import body_json, get_ctx, internal_router
+from app.shared.config.models import validate_config
+from app.shared.config.store import Conflict, InvalidConfig, config_events_gen, diff_configs, parse_text, render_yaml
+from app.core import bootstrap, runtime
+from app.core.errors import ApiError, error_response
+from app.services.context import AppContext
+from app.services.versions import prune_all
+from app.services.devices import check_device, prune_device_keys, prune_removed_device_data
+from app.shared.api.deps import body_json, get_ctx, internal_router
 
 api_log = logging.getLogger(
     "checkpoint.api"

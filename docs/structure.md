@@ -226,7 +226,7 @@ Paquete Python `checkpoint_core` con lo que debe ser idéntico en el plugin de l
 checkpoint-core/
 ├── pyproject.toml, pytest.ini, README.md
 ├── src/checkpoint_core/
-│   ├── manifest.py    manifiesto local `[{path,sha256,size,mtime}]` (`build_manifest`, `LocalManifestError`) con las mismas reglas que `backend/app/sync/fingerprint.py`
+│   ├── manifest.py    manifiesto local `[{path,sha256,size,mtime}]` (`build_manifest`, `LocalManifestError`) con las mismas reglas que `backend/app/shared/sync/fingerprint.py`
 │   ├── urls.py        `normalize_hub_url`, `HubUrlError`
 │   ├── names.py       `normalize_device_name`, `DeviceNameError`, `NAME_MAX` (reglas de `name_error` del hub)
 │   ├── redaction.py   `redact` y `describe_error`: claves `ck_`/`ckd_` y secretos; cada cliente suma sus patrones con `extra` (el plugin, los steamid)

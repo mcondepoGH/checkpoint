@@ -7,8 +7,8 @@ import threading
 
 import pytest
 
-from app.sync import locking
-from app.sync.locking import LockBusy, acquire, locked
+from app.shared.sync import locking
+from app.shared.sync.locking import LockBusy, acquire, locked
 
 solo_posix = pytest.mark.skipif(sys.platform == "win32", reason="fcntl no existe en Windows")
 solo_windows = pytest.mark.skipif(sys.platform != "win32", reason="msvcrt solo existe en Windows")
@@ -55,7 +55,7 @@ def test_flock_compatible_con_fcntl_directo(tmp_path):
 def test_flock_entre_procesos(tmp_path):
     p = tmp_path / "g.lock"
     code = (
-        "import sys,time;sys.path.insert(0,%r);from app.sync.locking import acquire;"
+        "import sys,time;sys.path.insert(0,%r);from app.shared.sync.locking import acquire;"
         "h=acquire(%r,'flock');print('ok',flush=True);time.sleep(30)"
         % (os.path.dirname(os.path.dirname(os.path.dirname(locking.__file__))), str(p))
     )
@@ -137,7 +137,7 @@ def test_sin_fcntl_ni_msvcrt_elige_excl(monkeypatch, tmp_path):
 def test_msvcrt_real_entre_procesos(tmp_path):
     p = tmp_path / "g.lock"
     code = (
-        "import sys,time;sys.path.insert(0,%r);from app.sync.locking import acquire;"
+        "import sys,time;sys.path.insert(0,%r);from app.shared.sync.locking import acquire;"
         "h=acquire(%r);print('ok',flush=True);time.sleep(30)"
         % (os.path.dirname(os.path.dirname(os.path.dirname(locking.__file__))), str(p))
     )
@@ -189,7 +189,7 @@ def test_backend_msvcrt_simulado(monkeypatch, tmp_path):
 
 
 def test_sync_usa_el_lock_portable_y_aborta_si_ocupado(tmp_path):
-    from app.sync.engine import SyncAbort, _game_lock
+    from app.shared.sync.engine import SyncAbort, _game_lock
 
     with _game_lock(tmp_path, "g"):
         with pytest.raises(SyncAbort, match="in_progress"):

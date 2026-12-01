@@ -13,7 +13,7 @@ import sys
 import tempfile
 from xml.sax.saxutils import escape
 
-from ..core.runtime import platform_name
+from app.core.runtime import platform_name
 
 TASK_NAME = "Checkpoint"
 TIMEOUT = 20  # s por llamada a schtasks

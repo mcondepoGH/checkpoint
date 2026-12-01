@@ -3,7 +3,7 @@
 import unicodedata
 from typing import Any
 
-NAME_MAX = 64  # igual que `NAME_MAX` del hub (backend/app/config/models.py)
+NAME_MAX = 64  # igual que `NAME_MAX` del hub (backend/app/shared/config/models.py)
 
 
 class DeviceNameError(ValueError):

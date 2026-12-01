@@ -27,7 +27,7 @@ def put(root: Path, rel: str, data: bytes = b"x", mtime: int = 1_700_000_000):
 def hub_fp():
     sys.path.insert(0, str(BACKEND))
     try:
-        from app.sync import fingerprint as f
+        from app.shared.sync import fingerprint as f
     except Exception as e:  # pragma: no cover
         pytest.skip(f"backend del hub no disponible: {e!r}")
     return f

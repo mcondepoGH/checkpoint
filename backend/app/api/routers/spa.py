@@ -2,9 +2,9 @@
 
 from fastapi.responses import FileResponse
 
-from ...core import settings
-from ...core.errors import ApiError
-from ..deps import public_router
+from app.core import settings
+from app.core.errors import ApiError
+from app.shared.api.deps import public_router
 
 # index.html nunca se cachea: así un despliegue nuevo se ve al recargar (los assets con hash sí se cachean).
 NO_CACHE = {"Cache-Control": "no-cache"}

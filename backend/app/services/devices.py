@@ -6,13 +6,13 @@ import time
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from ..config.models import ConfigError, Device, normalize_path, pyd_body
-from ..core import bootstrap, runtime, settings
-from ..core.errors import describe_code
-from ..core.redact import redact
-from ..users import apikey
-from ..sync.cleanup import purge_device_metadata
-from ..sync.transport import TransportError, get_transport, local_folder_status
+from app.shared.config.models import ConfigError, Device, normalize_path, pyd_body
+from app.core import bootstrap, runtime, settings
+from app.core.errors import describe_code
+from app.core.redact import redact
+from app.shared.users import apikey
+from app.shared.sync.cleanup import purge_device_metadata
+from app.shared.sync.transport import TransportError, get_transport, local_folder_status
 
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: detalle por endpoint (sin secretos)
 

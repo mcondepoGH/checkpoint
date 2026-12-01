@@ -94,7 +94,7 @@ def test_copia_desconocida_y_no_valida(client):
 
 def test_copia_no_valida(client, monkeypatch):
     login(client)
-    from app.config import store as configstore
+    from app.shared.config import store as configstore
 
     monkeypatch.setattr(configstore.ConfigStore, "read_backup", lambda self, n: "devices: [")
     r = client.post("/api/config/diff", json={"backup": "x"})
@@ -162,7 +162,7 @@ def test_juego_desconocido_y_ambiguo(client):
 
 
 def test_juego_ambiguo(client, monkeypatch):
-    from app.config.models import ConfigError
+    from app.shared.config.models import ConfigError
 
     login(client)
     put_cfg(client)
@@ -195,7 +195,7 @@ def test_ejecucion_en_curso_409(client, monkeypatch):
     cfg = {**CFG, "games": {"g": GAME("G")}}
     assert put_cfg(client, cfg).status_code == 200
     gate = threading.Event()
-    monkeypatch.setattr("app.services.runs.run_sync", lambda *a, **k: gate.wait(5) or {"result": "ok"})
+    monkeypatch.setattr("app.shared.sync.runs.run_sync", lambda *a, **k: gate.wait(5) or {"result": "ok"})
     try:
         assert client.post("/api/sync/g", json={}).status_code == 200
         r = client.post("/api/sync/g", json={})
@@ -205,7 +205,7 @@ def test_ejecucion_en_curso_409(client, monkeypatch):
 
 
 def test_restaurar_version_falla_400(client, monkeypatch):
-    from app.sync.engine import SyncAbort
+    from app.shared.sync.engine import SyncAbort
 
     login(client)
     cfg = {**CFG, "games": {"g": GAME("G")}}

@@ -3,18 +3,18 @@ comprobador de actualizaciones. Los routers lo reciben con `Depends(get_ctx)` (v
 
 from typing import Callable, Optional
 
-from ..config.models import Config, describe
-from ..config.store import ConfigStore
-from ..core import updates
-from ..core.errors import ApiError
-from ..sync.scheduler import Scheduler
-from .games import resolve_game_id
-from . import orphans
-from .hooks import HookService
-from .pairing import PairingService
-from .runs import RunRegistry, game_busy
-from .selfupdate import SelfUpdater, sync_running
-from .steam import SteamService
+from app.shared.config.models import Config, describe
+from app.shared.config.store import ConfigStore
+from app.core import updates
+from app.core.errors import ApiError
+from app.shared.sync.scheduler import Scheduler
+from app.services.games import resolve_game_id
+from app.services import orphans
+from app.services.hooks import HookService
+from app.services.pairing import PairingService
+from app.shared.sync.runs import RunRegistry, game_busy
+from app.services.selfupdate import SelfUpdater, sync_running
+from app.services.steam import SteamService
 
 
 class AppContext:

@@ -5,8 +5,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.core import settings
-from app.sync.scheduler import Scheduler, compute_next_run, iso, validate_settings
-from app.sync.engine import SyncAbort
+from app.shared.sync.scheduler import Scheduler, compute_next_run, validate_settings
+from app.shared.time import iso
+from app.shared.sync.engine import SyncAbort
 
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 CUR = {"enabled": False, "interval_hours": 24.0, "run_on_start": False}
@@ -90,7 +91,7 @@ def test_defaults_lose_to_saved(tmp_path, monkeypatch):
 # ---- registro de ejecuciones ----
 import json  # noqa: E402
 
-from app.users import history  # noqa: E402
+from app.shared.users import history  # noqa: E402
 
 
 def _entry(i, started=NOW, result="ok"):
@@ -190,7 +191,7 @@ def test_history_failure_does_not_break_cycle(sched, monkeypatch):
 
 def test_cycle_omits_disabled_silently(tmp_path, monkeypatch):
     """Un juego desactivado no llega al runner, ni a `busy`, ni al resumen/historial (ciclo programado y arranque)."""
-    from app.users import history
+    from app.shared.users import history
 
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     calls, busy_q = [], []
@@ -226,7 +227,7 @@ def test_loop_runs_maintenance_even_with_cycles_disabled(monkeypatch):
     """El bucle despierta cada MAINT_EVERY_S aunque el ciclo esté apagado y ejecuta las tareas de mantenimiento."""
     import asyncio
 
-    from app.sync import scheduler as sched_mod
+    from app.shared.sync import scheduler as sched_mod
 
     s = sched_mod.Scheduler(lambda: None, lambda g: False)
     s.cfg["enabled"] = False

@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from .runtime import platform_name, running_in_docker
+from app.core.runtime import platform_name, running_in_docker
 
 SSH_TIMEOUT = 8  # s de conexión SSH
 HOOK_PLAYING_TTL = (

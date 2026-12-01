@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from app.core import bootstrap
-from app.sync.engine import SyncAbort, resolve_game, run_sync
-from app.sync.transport import PosixTransport, TransportError, local_folder_status, local_path
+from app.shared.sync.engine import SyncAbort, resolve_game, run_sync
+from app.shared.sync.transport import PosixTransport, TransportError, local_folder_status, local_path
 from fakes import LocalTransport
 from tests.test_api import client, login  # noqa: F401
 from tests.test_sync import CFG, env  # noqa: F401
@@ -27,7 +27,8 @@ def has(code):
 
 def test_codes_in_es_json():
     src = "".join(
-        f.read_text(encoding="utf-8") for f in [*sorted((APP / "sync").rglob("*.py")), APP / "core" / "bootstrap.py"]
+        f.read_text(encoding="utf-8")
+        for f in [*sorted((APP / "shared" / "sync").rglob("*.py")), APP / "core" / "bootstrap.py"]
     )
     src += (APP / "main.py").read_text(encoding="utf-8")
     codes = set(re.findall(r'"(err\.(?:sync|transport|bootstrap)\.[a-z_]+)"', src))
@@ -70,10 +71,10 @@ def test_transport_error_stderr_goes_in_detail_not_in_code():
 def test_posix_ssh_failure_is_coded(monkeypatch):
     monkeypatch.setattr(bootstrap, "ensure_host_key", lambda h, p: False)
     monkeypatch.setattr(
-        "app.sync.transport.base._run",
+        "app.shared.sync.transport.base._run",
         lambda a, timeout=0, stdin=None: subprocess.CompletedProcess(a, 255, b"", b"boom"),
     )
-    from app.config.models import Device
+    from app.shared.config.models import Device
 
     with pytest.raises(TransportError) as e:
         PosixTransport(Device(name="E", host="10.0.0.5", user="u", os="linux")).check()
@@ -84,7 +85,7 @@ def test_bootstrap_error_is_coded_and_wrapped_by_transport(monkeypatch):
     with pytest.raises(bootstrap.BootstrapError) as e:
         bootstrap.ensure_host_key("a b", 22)
     assert e.value.body() == {"code": "err.bootstrap.host_invalid", "params": {}}
-    from app.config.models import Device
+    from app.shared.config.models import Device
 
     def boom(h, p):
         raise bootstrap.BootstrapError("err.bootstrap.hostkey_unavailable", host=h, port=p)

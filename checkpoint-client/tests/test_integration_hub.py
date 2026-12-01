@@ -22,10 +22,10 @@ try:
     import httpx
     import uvicorn
 
-    from app.api.auth import Auth
+    from app.shared.api.auth import Auth
     from app.core import settings as hub_settings
     from app.main import create_app
-    from app.sync import fingerprint as hub_fp
+    from app.shared.sync import fingerprint as hub_fp
     from test_hook_fingerprint import PW, Env
 except Exception as e:  # pragma: no cover - depende del entorno
     pytest.skip(f"hub real no disponible: {e!r}", allow_module_level=True)

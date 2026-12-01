@@ -7,8 +7,8 @@ import threading
 import pytest
 import yaml
 
-from app.users import history
-from app.sync import locking
+from app.shared.users import history
+from app.shared.sync import locking
 from app.core import settings
 from test_hook_close import cl, hist, hopen, mk, wait_for, watches  # noqa: F401 (fixtures)
 from test_hook_opened import PW
@@ -75,7 +75,7 @@ def test_never_seen_one_entry_and_hook_status_last(cl, sim):
 
 # ---- b. ocupado ----
 def test_closed_while_run_in_progress_is_skipped_busy_and_run_untouched(cl, sim, monkeypatch):
-    import app.services.runs as m
+    import app.shared.sync.runs as m
 
     seen_running(cl)  # `opened` con 409 si ya hay un run: primero se arma la vigilancia y luego arranca el run manual
     session(cl)
@@ -136,7 +136,7 @@ def test_game_removed_from_config_logs_game_removed(cl, sim):
 
 # ---- d. fallo del checkpoint ----
 def test_checkpoint_exception_logs_only_the_type_never_the_message(cl, sim, monkeypatch, caplog):
-    import app.services.runs as m
+    import app.shared.sync.runs as m
 
     seen_running(cl)
 

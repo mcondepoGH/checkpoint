@@ -185,7 +185,7 @@ DQ = "Dragon Quest VII"
 
 def join_cfg(hub, **games):
     """Sustituye o añade juegos en la config guardada (misma vía que `PUT /api/config`: `ConfigStore.save`)."""
-    from app.config.models import validate_config
+    from app.shared.config.models import validate_config
 
     snap = hub.ctx.store.snapshot()
     data = snap.cfg.model_dump(exclude_none=True)
@@ -327,7 +327,7 @@ def test_join_needs_a_device_key(hub):
 
 
 def test_join_retries_on_a_config_race(hub, monkeypatch):
-    from app.config.store import Conflict, ConfigStore
+    from app.shared.config.store import Conflict, ConfigStore
 
     real, calls = ConfigStore.save, []
 
@@ -343,7 +343,7 @@ def test_join_retries_on_a_config_race(hub, monkeypatch):
 
 
 def test_put_config_is_not_affected_by_the_join_rules(hub):
-    from app.config.models import validate_config
+    from app.shared.config.models import validate_config
 
     data = hub.ctx.store.snapshot().cfg.model_dump(exclude_none=True)
     data["games"]["twin"] = {"name": "only other", "devices": ["deck"], "paths": {"deck": "/z"}}
@@ -450,8 +450,8 @@ def seed_state(hub, game="hades", dev="deck"):
     """Deja baseline y conflicto + resolución de `dev` (y de `deck2`, que no debe tocarse) en `game`."""
     from datetime import datetime, timezone
 
-    from app.sync import resolution
-    from app.sync.baseline import load_baseline, save_baseline
+    from app.shared.sync import resolution
+    from app.shared.sync.baseline import load_baseline, save_baseline
 
     d = settings.DATA_DIR
     save_baseline(d, game, {dev: "aaa", "deck2": "bbb", "hub": "ccc"})
@@ -519,7 +519,7 @@ def test_change_path_body_too_big_is_413(hub):
 
 
 def test_change_path_invalid_path_is_422_and_changes_nothing(hub):
-    from app.sync.baseline import load_baseline
+    from app.shared.sync.baseline import load_baseline
 
     seed_state(hub)
     for bad in ("relativa/x", "/a/../b", "/", "/a\\x*?"):
@@ -531,8 +531,8 @@ def test_change_path_invalid_path_is_422_and_changes_nothing(hub):
 
 
 def test_change_path_drops_baseline_and_resolution_of_that_device_only(hub):
-    from app.sync import resolution
-    from app.sync.baseline import load_baseline
+    from app.shared.sync import resolution
+    from app.shared.sync.baseline import load_baseline
 
     seed_state(hub)
     assert set_path(hub, "hades").status_code == 200
@@ -543,9 +543,9 @@ def test_change_path_drops_baseline_and_resolution_of_that_device_only(hub):
 
 
 def test_change_path_same_path_is_200_without_effects(hub, monkeypatch):
-    from app.config.store import ConfigStore
-    from app.sync import resolution
-    from app.sync.baseline import load_baseline
+    from app.shared.config.store import ConfigStore
+    from app.shared.sync import resolution
+    from app.shared.sync.baseline import load_baseline
 
     seed_state(hub)
     saves = []
@@ -569,7 +569,7 @@ def test_change_path_is_allowed_with_the_game_disabled_and_keeps_it_disabled(hub
 
 
 def test_change_path_with_a_run_in_progress_is_409_and_changes_nothing(hub):
-    from app.sync.baseline import load_baseline
+    from app.shared.sync.baseline import load_baseline
 
     seed_state(hub)
     hub.ctx.runs.create("hades", False, "Hades")  # ejecución sin terminar
@@ -587,8 +587,8 @@ def test_change_path_with_the_scheduler_busy_is_409(hub):
 
 
 def test_change_path_with_the_game_lock_taken_is_409_and_changes_nothing(hub):
-    from app.sync import locking
-    from app.sync.baseline import load_baseline
+    from app.shared.sync import locking
+    from app.shared.sync.baseline import load_baseline
 
     seed_state(hub)
     h = locking.acquire(settings.DATA_DIR / "locks" / "hades.lock")
@@ -612,7 +612,7 @@ def test_change_path_leaves_the_hub_and_the_game_state_alone(hub):
 
 
 def test_change_path_retries_on_a_config_race(hub, monkeypatch):
-    from app.config.store import Conflict, ConfigStore
+    from app.shared.config.store import Conflict, ConfigStore
 
     real, calls = ConfigStore.save, []
 
@@ -629,8 +629,8 @@ def test_change_path_retries_on_a_config_race(hub, monkeypatch):
 
 
 def test_change_path_gives_up_after_the_retries_and_keeps_the_baseline(hub, monkeypatch):
-    from app.config.store import Conflict, ConfigStore
-    from app.sync.baseline import load_baseline
+    from app.shared.config.store import Conflict, ConfigStore
+    from app.shared.sync.baseline import load_baseline
 
     seed_state(hub)
 

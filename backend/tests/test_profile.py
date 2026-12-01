@@ -6,10 +6,10 @@ import struct
 import pytest
 from fastapi.testclient import TestClient
 
-from app.users import avatar
+from app.shared.users import avatar
 from app.core import settings
-from app.users.avatar import user_dir
-from app.api.auth import Auth
+from app.shared.users.avatar import user_dir
+from app.shared.api.auth import Auth
 from app.main import create_app
 
 PW = "correct horse"

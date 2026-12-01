@@ -2,11 +2,11 @@
 
 import pytest
 
-from app.config.models import classic_devices, parse_config, validate_config
-from app.config.store import parse_text, render_yaml
-from app.sync import engine as sync
-from app.sync.engine import fingerprint, run_sync
-from app.sync.transport import TransportError, get_transport
+from app.shared.config.models import classic_devices, parse_config, validate_config
+from app.shared.config.store import parse_text, render_yaml
+from app.shared.sync import engine as sync
+from app.shared.sync.engine import fingerprint, run_sync
+from app.shared.sync.transport import TransportError, get_transport
 from fakes import LocalTransport, save_config
 
 HTTP = {"name": "Deck", "http": True, "os": "linux"}

@@ -10,13 +10,13 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from ...services.context import AppContext
-from .. import docs
-from ...core import protocol
-from ...core.errors import ApiError
-from ...services.hooks import SYNC_RESULT_MAX_BYTES, parse_sync_result
-from ...sync import resolution
-from ..deps import Principal, body_json_limited, get_ctx, hook_any, hook_device, hook_user
+from app.services.context import AppContext
+from app.shared.api import docs
+from app.core import protocol
+from app.core.errors import ApiError
+from app.services.hooks import SYNC_RESULT_MAX_BYTES, parse_sync_result
+from app.shared.sync import resolution
+from app.shared.api.deps import Principal, body_json_limited, get_ctx, hook_any, hook_device, hook_user
 
 api_log = logging.getLogger(
     "checkpoint.api"

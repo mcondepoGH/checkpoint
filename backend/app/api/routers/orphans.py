@@ -2,11 +2,11 @@
 
 from fastapi import Depends, Request
 
-from ...core import settings
-from ...core.errors import ApiError
-from ...services import orphans as svc
-from ...services.context import AppContext
-from ..deps import body_json, get_ctx, internal_router
+from app.core import settings
+from app.core.errors import ApiError
+from app.services import orphans as svc
+from app.services.context import AppContext
+from app.shared.api.deps import body_json, get_ctx, internal_router
 
 router = internal_router()
 

@@ -10,8 +10,8 @@ Sin zip (modo nativo sin empaquetar) los dos primeros dan 404 `err.deck.plugin_m
 from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 
-from ...core.errors import ApiError
-from ...services import deckplugin
+from app.core.errors import ApiError
+from app.services import deckplugin
 
 router = APIRouter(prefix="/api/deck", include_in_schema=False)  # público: fuera del Swagger de la API key
 HEADERS = {"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"}

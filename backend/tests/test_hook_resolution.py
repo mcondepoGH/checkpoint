@@ -7,12 +7,12 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.core import settings
 from app.main import create_app
-from app.sync import locking
-from app.sync.engine import fingerprint, list_versions, load_baseline, save_baseline
-from app.sync.fingerprint import fingerprint_from_manifest
+from app.shared.sync import locking
+from app.shared.sync.engine import fingerprint, list_versions, load_baseline, save_baseline
+from app.shared.sync.fingerprint import fingerprint_from_manifest
 from test_hook_fingerprint import PW, Env, entry
 
 CFG = {
@@ -400,7 +400,7 @@ def test_resolution_for_disabled_game_is_409(client):
 
 
 def test_resolution_for_an_empty_winner_side_is_409(client):
-    from app.sync import resolution
+    from app.shared.sync import resolution
 
     now = client.app.state.ctx.scheduler.clock()
     resolution.record_conflict(client.env.data, "g1", "deck", "inconsistent", None, "a" * 64, now)

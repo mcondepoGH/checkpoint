@@ -17,7 +17,7 @@ import time
 import unicodedata
 from typing import Callable, Dict, List, Optional
 
-from ..config.models import (
+from app.shared.config.models import (
     AGENTS,
     RESERVED_SLUGS,
     ConfigError,
@@ -27,9 +27,9 @@ from ..config.models import (
     normalize_path,
     validate_config,
 )
-from ..config.store import Conflict, ConfigStore, InvalidConfig
-from ..core.errors import ApiError
-from ..users import apikey
+from app.shared.config.store import Conflict, ConfigStore, InvalidConfig
+from app.core.errors import ApiError
+from app.shared.users import apikey
 
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: detalle por endpoint (sin secretos)
 

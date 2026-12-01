@@ -6,8 +6,8 @@ from pathlib import Path
 
 import yaml
 
-from app.config.models import atomic_write
-from app.sync.transport import Transport, TransportError
+from app.shared.config.models import atomic_write
+from app.shared.sync.transport import Transport, TransportError
 
 
 def save_config(path, cfg):

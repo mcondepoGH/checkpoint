@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.core import settings, updates
 from app.main import create_app
 from app.services import selfupdate
-from app.services.runs import RunRegistry
+from app.shared.sync.runs import RunRegistry
 
 from test_api import PW, login
 

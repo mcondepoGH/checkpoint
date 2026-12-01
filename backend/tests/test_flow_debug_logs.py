@@ -5,7 +5,7 @@ import logging
 import re
 
 
-from app.users import history
+from app.shared.users import history
 from test_hook_close import cl, hist, hopen, mk, wait_for, watches  # noqa: F401 (fixtures)
 
 FLOW = ("checkpoint.watcher", "checkpoint.hook", "checkpoint.sync", "checkpoint.transport")
@@ -98,7 +98,7 @@ def test_no_secrets_in_flow_logs(cl, caplog):
 
 def test_transport_run_logs_duration_not_args(caplog, monkeypatch):
     import subprocess
-    from app.sync.transport import base as transport
+    from app.shared.sync.transport import base as transport
 
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a[0], 0, b"", b""))
     caplog.set_level(logging.DEBUG, logger="checkpoint.transport")

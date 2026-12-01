@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from app.config import models as C
-from app.config.models import ConfigError, name_error, normalize_path, resolve_ref, validate_config
-from app.config.store import Conflict, InvalidConfig, parse_text
+from app.shared.config import models as C
+from app.shared.config.models import ConfigError, name_error, normalize_path, resolve_ref, validate_config
+from app.shared.config.store import Conflict, InvalidConfig, parse_text
 
 DEV = {"name": "PC", "host": "h", "user": "u", "os": "linux"}
 

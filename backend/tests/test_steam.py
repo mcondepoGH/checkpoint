@@ -9,8 +9,8 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
-from app.config.models import validate_config
+from app.shared.api.auth import Auth
+from app.shared.config.models import validate_config
 from app.core import settings
 from app.main import create_app
 from app.services import steam
@@ -294,7 +294,7 @@ def test_config_changed_is_retried(hub, monkeypatch):
     def flaky(version, cfg):
         calls.append(1)
         if len(calls) == 1:
-            from app.config.store import Conflict
+            from app.shared.config.store import Conflict
 
             raise Conflict("x")
         return real(version, cfg)
@@ -305,7 +305,7 @@ def test_config_changed_is_retried(hub, monkeypatch):
 
 
 def test_config_changed_exhausted_is_409(hub, monkeypatch):
-    from app.config.store import Conflict
+    from app.shared.config.store import Conflict
 
     def always(version, cfg):
         raise Conflict("x")
@@ -413,7 +413,7 @@ def test_accept_404_when_game_removed(hub):
 
 
 def test_accept_config_changed_retries_then_409(hub, monkeypatch):
-    from app.config.store import Conflict
+    from app.shared.config.store import Conflict
 
     lib(hub, [(9, "The Witcher 3 Wild Hunt GOTY")])
     sid = sugg(hub)[0]["id"]

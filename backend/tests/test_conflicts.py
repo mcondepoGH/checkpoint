@@ -6,11 +6,11 @@ import json
 import pytest
 import yaml
 
-from app.users import history
+from app.shared.users import history
 from app.core import settings
-from app.config.models import parse_config, validate_config
-from app.sync.scheduler import Scheduler, validate_settings
-from app.sync.engine import (
+from app.shared.config.models import parse_config, validate_config
+from app.shared.sync.scheduler import Scheduler, validate_settings
+from app.shared.sync.engine import (
     SyncAbort,
     decide,
     fingerprint,
@@ -20,7 +20,7 @@ from app.sync.engine import (
     run_sync,
     save_baseline,
 )
-from app.sync.transport import TransportError
+from app.shared.sync.transport import TransportError
 from fakes import LocalTransport
 from test_sync import CFG, Env, read
 
@@ -393,7 +393,7 @@ def test_partial_failure_keeps_baseline_and_recovers(env):
 
 # ---- decide / pick_resolution (puro) ----
 def test_decide_pure():
-    from app.sync.engine import Fingerprint
+    from app.shared.sync.engine import Fingerprint
 
     fp = lambda h, m=1: Fingerprint(h, m, 1 if h else 0, 1)  # noqa: E731
     assert decide({"a": fp("x"), "hub": fp("x")}, {})["kind"] == "same"
@@ -493,7 +493,7 @@ def test_scheduler_newest_resolves_and_game_override_wins(env, monkeypatch):
 def test_api_resolution_passthrough_and_validation(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
     import app.main as M
-    from app.api.auth import Auth
+    from app.shared.api.auth import Auth
 
     monkeypatch.setattr(settings, "CONFIG_PATH", tmp_path / "config" / "config.yaml")
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "data")
@@ -519,7 +519,7 @@ def test_api_resolution_passthrough_and_validation(tmp_path, monkeypatch):
         seen.update(kw, dry=dry)
         return {"result": "conflict", "message": "x", "conflict": {"sides": []}}
 
-    monkeypatch.setattr("app.services.runs.run_sync", fake)
+    monkeypatch.setattr("app.shared.sync.runs.run_sync", fake)
     c = TestClient(M.create_app(Auth("admin", "pw", 1, rounds=4)))
     assert c.post("/api/login", json={"user": "admin", "password": "pw"}).status_code == 200
     for bad in ("oldest", "device:", 5):
@@ -542,7 +542,7 @@ def test_cli_conflict_exit_code(env, monkeypatch, capsys):
     conflict(env)
     monkeypatch.setattr(C, "load_config", lambda p: CFG)
     monkeypatch.setattr(settings, "DATA_DIR", env.data)
-    from app.sync import engine as S
+    from app.shared.sync import engine as S
 
     monkeypatch.setattr(S, "get_transport", lambda dev: env.tr()["pc" if dev.host == "h1" else "laptop"])
     assert C.main(["sync", "g"]) == 3

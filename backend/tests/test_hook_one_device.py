@@ -7,13 +7,13 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.users import history
+from app.shared.users import history
 from app.core import settings
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.main import create_app
-from app.sync.scheduler import Scheduler
-from app.sync.engine import fingerprint, save_baseline
-from app.config.models import parse_config
+from app.shared.sync.scheduler import Scheduler
+from app.shared.sync.engine import fingerprint, save_baseline
+from app.shared.config.models import parse_config
 
 PW = "correct horse"
 
@@ -55,7 +55,7 @@ class Env:
 
 @pytest.fixture
 def cl(tmp_path, monkeypatch):
-    from app.sync import engine as sync
+    from app.shared.sync import engine as sync
 
     e = Env(tmp_path)
     real = sync.get_transport
@@ -123,7 +123,7 @@ def test_cierre_guarda_checkpoint_en_el_hub(cl):
 
 def test_ciclo_del_scheduler_con_un_dispositivo(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path / "data")
-    from app.sync.engine import run_sync, list_versions
+    from app.shared.sync.engine import run_sync, list_versions
 
     e = Env(tmp_path)
     e.seed("old")

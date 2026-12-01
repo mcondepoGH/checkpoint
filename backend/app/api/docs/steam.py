@@ -4,8 +4,8 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
-from .examples import _ok, error_response
-from .pairing import _body
+from app.api.docs.examples import _ok, error_response
+from app.api.docs.pairing import _body
 
 STEAM_TAG = "Steam (key de dispositivo)"
 STEAM_SESSION_TAG = "Steam (sesión)"

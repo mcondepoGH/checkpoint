@@ -2,12 +2,19 @@
 
 import logging
 
-from ..config.models import Config
-from ..core import settings
-from ..core.errors import ApiError, describe_code
-from ..sync import locking
-from ..sync.engine import SyncAbort, count_versions, current_state, latest_version, list_versions, restore_version
-from ..sync.versions import prune_versions
+from app.shared.config.models import Config
+from app.core import settings
+from app.core.errors import ApiError, describe_code
+from app.shared.sync import locking
+from app.shared.sync.engine import (
+    SyncAbort,
+    count_versions,
+    current_state,
+    latest_version,
+    list_versions,
+    restore_version,
+)
+from app.shared.sync.versions import prune_versions
 
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: detalle por endpoint (sin secretos)
 

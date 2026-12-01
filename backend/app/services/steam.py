@@ -29,12 +29,12 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from ..config.models import atomic_write, valid_appid, validate_config
-from ..config.store import Conflict, ConfigStore, InvalidConfig
-from ..core import settings
-from ..core.errors import ApiError
-from ..sync import locking, resolution
-from ..sync.baseline import drop_baseline
+from app.shared.config.models import atomic_write, valid_appid, validate_config
+from app.shared.config.store import Conflict, ConfigStore, InvalidConfig
+from app.core import settings
+from app.core.errors import ApiError
+from app.shared.sync import locking, resolution
+from app.shared.sync.baseline import drop_baseline
 
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: solo recuentos, nunca nombres ni claves
 

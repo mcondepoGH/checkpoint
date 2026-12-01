@@ -5,8 +5,8 @@ import copy
 
 import yaml
 
-from app.config.models import Config, parse_config, validate_config
-from app.config.store import parse_text
+from app.shared.config.models import Config, parse_config, validate_config
+from app.shared.config.store import parse_text
 from test_steam import bearer, cfg_games, hub  # noqa: F401  (hub es una fixture)
 
 DEV = {"name": "PC", "host": "h", "user": "u", "os": "linux"}

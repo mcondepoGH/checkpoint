@@ -15,12 +15,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from ..config.models import Config
-from ..core import settings
-from ..sync import locking
-from ..sync import trash
-from ..sync.trash import TrashError as TrashError, plain_name
-from ..sync.versions import VERSION_RE, _fmt, _version_key, prune_versions
+from app.shared.config.models import Config
+from app.core import settings
+from app.shared.sync import locking
+from app.shared.sync import trash
+from app.shared.sync.trash import TrashError as TrashError, plain_name
+from app.shared.sync.versions import VERSION_RE, _fmt, _version_key, prune_versions
 
 api_log = logging.getLogger("checkpoint.api")
 

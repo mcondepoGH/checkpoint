@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from app.users import history
+from app.shared.users import history
 from test_hook_close import cl, hist, hopen, mk, wait_for  # noqa: F401 (fixtures)
 from test_hook_close_history import SENSITIVE, seen_running, sim  # noqa: F401 (fixtures)
 

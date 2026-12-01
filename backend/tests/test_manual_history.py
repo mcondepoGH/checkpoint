@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import pytest
 
 from app.core import settings
-from app.services import runs
-from app.sync.engine import SyncAbort
-from app.sync.scheduler import Scheduler
-from app.users import history
+from app.shared.sync import runs
+from app.shared.sync.engine import SyncAbort
+from app.shared.sync.scheduler import Scheduler
+from app.shared.users import history
 
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 

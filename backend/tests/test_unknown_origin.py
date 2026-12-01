@@ -5,11 +5,11 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
-from app.config.models import parse_config
+from app.shared.api.auth import Auth
+from app.shared.config.models import parse_config
 from app.core import settings
 from app.main import create_app
-from app.sync.engine import SyncAbort, list_versions, restore_version
+from app.shared.sync.engine import SyncAbort, list_versions, restore_version
 
 CFG = parse_config(
     {

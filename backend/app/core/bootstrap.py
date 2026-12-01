@@ -11,9 +11,9 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from . import settings
-from .errors import describe_code, error_body
-from .hosts import HOST_RE
+from app.core import settings
+from app.core.errors import describe_code, error_body
+from app.core.hosts import HOST_RE
 
 log = logging.getLogger("checkpoint")
 _lock = threading.Lock()

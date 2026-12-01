@@ -9,12 +9,12 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.core import settings
 from app.main import create_app
-from app.sync import locking, resolution
-from app.sync.baseline import load_baseline, save_baseline
-from app.sync.cleanup import purge_device_metadata
+from app.shared.sync import locking, resolution
+from app.shared.sync.baseline import load_baseline, save_baseline
+from app.shared.sync.cleanup import purge_device_metadata
 
 H = "a" * 64
 

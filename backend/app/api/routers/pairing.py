@@ -15,11 +15,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, Path, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from ...config.store import InvalidConfig
-from ...core.errors import ApiError, error_response
-from ...services.context import AppContext
-from .. import docs
-from ..deps import body_json, client_ip, get_ctx, require
+from app.shared.config.store import InvalidConfig
+from app.core.errors import ApiError, error_response
+from app.services.context import AppContext
+from app.shared.api import docs
+from app.shared.api.deps import body_json, client_ip, get_ctx, require
 
 api_log = logging.getLogger(
     "checkpoint.api"

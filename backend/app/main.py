@@ -11,11 +11,11 @@ from typing import Optional
 from fastapi import FastAPI
 from starlette.concurrency import run_in_threadpool
 
-from .api import docs
-from .api.auth import Auth
-from .api.deps import require
-from .api.middleware import RequestDebugLog
-from .api.routers import (
+from app.shared.api import docs
+from app.shared.api.auth import Auth
+from app.shared.api.deps import require
+from app.shared.api.middleware import RequestDebugLog
+from app.api.routers import (
     config,
     deck,
     devices,
@@ -31,12 +31,12 @@ from .api.routers import (
     system,
     versions,
 )
-from .api.routers import scheduler as scheduler_router
-from .api.routers import updates as updates_router
-from .core import bootstrap, updates
-from .services.context import AppContext
-from .services.devices import prune_device_keys
-from .users import avatar
+from app.api.routers import scheduler as scheduler_router
+from app.api.routers import updates as updates_router
+from app.core import bootstrap, updates
+from app.services.context import AppContext
+from app.services.devices import prune_device_keys
+from app.shared.users import avatar
 
 api_log = logging.getLogger(
     "checkpoint.api"

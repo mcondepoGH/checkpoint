@@ -1,6 +1,6 @@
 """Manifiesto local de la carpeta de un juego: `[{path, sha256, size, mtime}]`.
 
-Replica EXACTAMENTE las reglas del hub (`backend/app/sync/fingerprint.py`: `fingerprint` y `dir_manifest`): solo
+Replica EXACTAMENTE las reglas del hub (`backend/app/shared/sync/fingerprint.py`: `fingerprint` y `dir_manifest`): solo
 ficheros regulares (ni enlaces simbólicos, ni ficheros especiales; las carpetas vacías no cuentan), rutas relativas con
 `/`, orden por componentes de ruta (como `sorted(rglob("*"))`), mtime entero (`int(st_mtime)`), sha256 por bloques de
 1 MiB. El hash del conjunto NO se calcula aquí: lo calcula el hub desde este manifiesto.

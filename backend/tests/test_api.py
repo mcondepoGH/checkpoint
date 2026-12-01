@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core import settings
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.main import create_app
 from app.core.redact import redact
 
@@ -125,7 +125,7 @@ def test_scheduler_endpoints(client):
 
 def test_scheduler_history_endpoint(client):
     from datetime import datetime, timezone
-    from app.users import history
+    from app.shared.users import history
 
     assert client.get("/api/scheduler/history").status_code == 401
     login(client)

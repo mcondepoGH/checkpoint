@@ -10,12 +10,12 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
-from app.config.models import parse_config
+from app.shared.api.auth import Auth
+from app.shared.config.models import parse_config
 from app.core import settings
 from app.main import create_app
 from app.services import orphans
-from app.sync import locking, trash
+from app.shared.sync import locking, trash
 
 sin_symlinks = pytest.mark.skipif(
     sys.platform == "win32", reason="crear symlinks en Windows exige privilegios (WinError 1314)"
@@ -160,7 +160,9 @@ def test_mover_origen_a_la_papelera(tmp_path):
     )
     assert man["items"][0]["size"] == 8 and man["created"]
     assert str(tmp_path) not in json.dumps(man)  # sin rutas completas
-    assert [v["version"] for v in __import__("app.sync.versions", fromlist=["x"]).list_versions(tmp_path, "g")] == [
+    assert [
+        v["version"] for v in __import__("app.shared.sync.versions", fromlist=["x"]).list_versions(tmp_path, "g")
+    ] == [
         V2,
         V1,
     ]

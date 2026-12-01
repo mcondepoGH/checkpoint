@@ -2,8 +2,8 @@
 
 import logging
 
-from ..config.models import Config, ConfigError, resolve_ref
-from ..core.errors import ApiError
+from app.shared.config.models import Config, ConfigError, resolve_ref
+from app.core.errors import ApiError
 
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: detalle por endpoint (sin secretos)
 

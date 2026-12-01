@@ -9,10 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.users import history
+from app.shared.users import history
 from app.core import settings
-from app.sync.scheduler import Scheduler, validate_settings
-from app.sync.engine import SyncAbort
+from app.shared.sync.scheduler import Scheduler, validate_settings
+from app.shared.sync.engine import SyncAbort
 
 APP = Path(__file__).parents[1] / "app"
 ES = json.loads((Path(__file__).parents[2] / "frontend/src/shared/locales/es.json").read_text(encoding="utf-8"))
@@ -28,7 +28,7 @@ def has(code):
 
 
 def test_codes_in_es_json():
-    src = (APP / "sync/scheduler.py").read_text(encoding="utf-8") + (APP / "users/history.py").read_text(
+    src = (APP / "shared/sync/scheduler.py").read_text(encoding="utf-8") + (APP / "shared/users/history.py").read_text(
         encoding="utf-8"
     )
     codes = set(re.findall(r'"(err\.scheduler\.[a-z_]+)"', src))

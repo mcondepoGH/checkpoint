@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from ..core import settings
+from app.core import settings
 
 FILENAME = "Checkpoint.zip"
 VERSION_MEMBER = "Checkpoint/package.json"  # carpeta raíz del zip: ver checkpoint-deck/scripts/package.sh

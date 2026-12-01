@@ -1,8 +1,8 @@
 """Respuestas de error y documentación de cada operación pública (resúmenes, descripciones y ejemplos).
 Se pasa tal cual al decorador de la ruta: solo `summary`/`description`/`responses`."""
 
-from ...services.hooks import MANIFEST_MAX_FILES, ManifestEntry
-from .models import (
+from app.services.hooks import MANIFEST_MAX_FILES, ManifestEntry
+from app.shared.api.docs.models import (
     ClosedResult,
     CommitResult,
     ErrorBody,

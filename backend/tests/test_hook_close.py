@@ -8,10 +8,10 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.users import history
-from app.sync import locking
+from app.shared.users import history
+from app.shared.sync import locking
 from app.core import settings
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.main import create_app
 from test_hook_opened import Env, PW
 
@@ -45,8 +45,8 @@ class Sim:
 
 @pytest.fixture
 def mk(tmp_path, monkeypatch):
-    from app.sync import engine as sync
-    from app.sync.transport import TransportError
+    from app.shared.sync import engine as sync
+    from app.shared.sync.transport import TransportError
     from fakes import LocalTransport
 
     e = Env(tmp_path)

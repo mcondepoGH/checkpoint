@@ -5,9 +5,9 @@ import logging
 from fastapi import Depends, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from ...core.errors import ApiError
-from ...users import apikey, avatar
-from ..deps import current_user, internal_router
+from app.core.errors import ApiError
+from app.shared.users import apikey, avatar
+from app.shared.api.deps import current_user, internal_router
 
 api_log = logging.getLogger(
     "checkpoint.api"

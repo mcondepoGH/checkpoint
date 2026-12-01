@@ -9,8 +9,8 @@ import threading
 
 import pytest
 
-from app.config.models import parse_config
-from app.sync.engine import (
+from app.shared.config.models import parse_config
+from app.shared.sync.engine import (
     SyncAbort,
     count_versions,
     fingerprint,
@@ -21,7 +21,7 @@ from app.sync.engine import (
     run_sync,
     save_baseline,
 )
-from app.sync.transport import LocalDeviceTransport, TransportError
+from app.shared.sync.transport import LocalDeviceTransport, TransportError
 from fakes import LocalTransport
 
 sin_symlinks = pytest.mark.skipif(
@@ -458,7 +458,7 @@ def test_idempotente_varias_syncs(env):
 # ---- concurrencia ----
 def test_lock_impide_solapamiento(env):
     env.seed()
-    from app.sync.engine import _game_lock
+    from app.shared.sync.engine import _game_lock
 
     with _game_lock(env.data, "g"):
         with pytest.raises(SyncAbort, match="in_progress"):
@@ -590,7 +590,7 @@ def test_limite_de_versiones_y_poda_con_local(tmp_path):
     assert count_versions(e.data, "g") == 2
     names = sorted(p.name for p in (e.data / "versions" / "g").iterdir())
     assert len(names) == 2
-    from app.sync.versions import _version_key
+    from app.shared.sync.versions import _version_key
 
     assert list_versions(e.data, "g")[0]["version"] == max(names, key=_version_key)
 
@@ -664,7 +664,7 @@ def test_el_log_no_filtra_nada_sensible(env):
 
 def test_el_motor_usa_LocalDeviceTransport_real_para_el_local(env, monkeypatch):
     usados = []
-    from app.sync import engine as sync_mod
+    from app.shared.sync import engine as sync_mod
 
     orig = sync_mod.get_transport
 

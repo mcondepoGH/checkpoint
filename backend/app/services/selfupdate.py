@@ -20,8 +20,8 @@ import threading
 from pathlib import Path
 from typing import Callable, Optional
 
-from ..core import runtime, settings, updates
-from ..core.runtime import platform_name
+from app.core import runtime, settings, updates
+from app.core.runtime import platform_name
 
 log = logging.getLogger("checkpoint.api")
 MAX_INSTALLER_BYTES = 400 * 1024 * 1024  # tope de descarga (el instalador real pesa unas decenas de MB)

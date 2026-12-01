@@ -4,9 +4,9 @@ historial (`hook_closed`); no hay pull/push ni sync clásica."""
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.main import create_app
-from app.users import history
+from app.shared.users import history
 from test_hook_fingerprint import PW, Env, client, code, env  # noqa: F401 (fixtures)
 
 

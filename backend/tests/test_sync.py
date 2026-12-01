@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from app.config.models import parse_config
-from app.sync.engine import (
+from app.shared.config.models import parse_config
+from app.shared.sync.engine import (
     SyncAbort,
     fingerprint,
     list_versions,
@@ -14,7 +14,7 @@ from app.sync.engine import (
     run_sync,
     save_baseline,
 )
-from app.sync.locking import acquire
+from app.shared.sync.locking import acquire
 from fakes import LocalTransport
 
 sin_symlinks = pytest.mark.skipif(
@@ -158,7 +158,7 @@ def test_mtime_tie_different_content_is_conflict(env):
 
 
 def test_keep_versions_prunes(env, monkeypatch):
-    import app.sync.versions as versions
+    import app.shared.sync.versions as versions
     from datetime import datetime, timedelta
 
     reloj = [datetime(2026, 1, 1, 10, 0, 0)]
@@ -273,7 +273,7 @@ def test_no_prune_if_sync_fails(env):
 
 
 def test_no_prune_if_error_after_version_saved(env, monkeypatch):
-    from app.sync import engine as S
+    from app.shared.sync import engine as S
 
     for n in OLD:
         _mkver(env, n)
@@ -298,7 +298,7 @@ def test_prune_never_touches_other_games_or_hub(env):
 
 
 def test_prune_numeric_suffix_order(env):
-    from app.sync.engine import prune_versions
+    from app.shared.sync.engine import prune_versions
 
     for n in ["2026-01-01_100000", "2026-01-01_100000-2", "2026-01-01_100000-10", "2026-01-01_100000-1"]:
         _mkver(env, n)
@@ -308,7 +308,7 @@ def test_prune_numeric_suffix_order(env):
 
 
 def test_prune_protects_new_version_and_min_one(env):
-    from app.sync.engine import prune_versions
+    from app.shared.sync.engine import prune_versions
 
     for n in OLD:
         _mkver(env, n)
@@ -322,7 +322,7 @@ def test_prune_protects_new_version_and_min_one(env):
 
 @sin_symlinks
 def test_prune_stays_inside_game_dir_ignores_symlinks(env, tmp_path):
-    from app.sync.engine import prune_versions
+    from app.shared.sync.engine import prune_versions
 
     outside = tmp_path / "outside" / "2026-01-01_100000"
     (outside / "pc").mkdir(parents=True)
@@ -460,8 +460,8 @@ def test_free_names_use_id_paths_only(tmp_path):
 
 def test_nueva_version_en_el_mismo_segundo_tras_podar_sigue_siendo_la_mas_reciente(env, monkeypatch):
     """Con el reloj fijo y poda de la más antigua, la nueva no reutiliza un nombre anterior a las existentes."""
-    import app.sync.versions as versions
-    from app.sync.engine import prune_versions
+    import app.shared.sync.versions as versions
+    from app.shared.sync.engine import prune_versions
 
     class _Reloj:
         @staticmethod
@@ -485,7 +485,7 @@ def test_prune_after_partial_sync_protects_new_version(env):
         _mkver(env, n)
     _conflict(env)
     # el portátil gana; el envío a pc falla -> parcial. El exceso (5 + la nueva) debe podarse igualmente.
-    from app.sync.transport import TransportError
+    from app.shared.sync.transport import TransportError
 
     class Boom(LocalTransport):
         def push(self, *a, **k):
@@ -523,7 +523,7 @@ def test_prune_already_synced_dry_run_does_not_prune(env):
 def test_prune_continues_when_rmtree_fails(env, monkeypatch):
     import shutil
 
-    from app.sync.versions import prune_versions
+    from app.shared.sync.versions import prune_versions
 
     for n in OLD + ["2026-01-06_100000"]:
         _mkver(env, n)
@@ -547,7 +547,7 @@ def test_prune_continues_when_rmtree_fails(env, monkeypatch):
 def test_prune_logs_when_limit_not_reached(env, monkeypatch):
     import shutil
 
-    from app.sync.versions import prune_versions
+    from app.shared.sync.versions import prune_versions
 
     for n in OLD:
         _mkver(env, n)

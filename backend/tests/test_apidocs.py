@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api import docs as apidocs
+from app.shared.api import docs as apidocs
 from app.core import settings
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.main import create_app
 
 PW = "correct horse"
@@ -445,7 +445,7 @@ def test_every_api_route_is_public_tag_or_hidden(app):
 
 def test_new_internal_router_endpoint_is_hidden_by_default():
     """Los routers nuevos (`internal_router`/`public_router`) nacen ocultos del Swagger sin hacer nada más."""
-    from app.api.deps import internal_router, public_router
+    from app.shared.api.deps import internal_router, public_router
 
     for make in (internal_router, public_router):
         router = make()

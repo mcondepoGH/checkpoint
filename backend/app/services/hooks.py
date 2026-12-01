@@ -15,16 +15,16 @@ from typing import AsyncIterator, Callable, List, Optional, Tuple, Union
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, TypeAdapter, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from ..config.models import Config, ConfigError, resolve_ref
-from ..core import settings
-from ..core.errors import ApiError
-from ..sync import engine as sync_engine
-from ..sync import locking
-from ..sync.baseline import load_baseline, save_baseline
-from ..sync import resolution
-from ..sync.decide import decide
-from ..sync.engine import finish_hub_update, write_winner_to_hub
-from ..sync.fingerprint import (
+from app.shared.config.models import Config, ConfigError, resolve_ref
+from app.core import settings
+from app.core.errors import ApiError
+from app.shared.sync import engine as sync_engine
+from app.shared.sync import locking
+from app.shared.sync.baseline import load_baseline, save_baseline
+from app.shared.sync import resolution
+from app.shared.sync.decide import decide
+from app.shared.sync.engine import finish_hub_update, write_winner_to_hub
+from app.shared.sync.fingerprint import (
     SHA256_RE,
     Fingerprint,
     ManifestError,
@@ -34,10 +34,10 @@ from ..sync.fingerprint import (
     fingerprint_from_manifest,
     fingerprint_with_manifest,
 )
-from ..sync.watcher import Watcher, _log_note
-from ..users import history
-from . import hookfiles
-from .runs import RunRegistry, game_busy
+from app.shared.sync.watcher import Watcher, _log_note
+from app.shared.users import history
+from app.services import hookfiles
+from app.shared.sync.runs import RunRegistry, game_busy
 
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: detalle por endpoint (sin secretos)
 hook_log = logging.getLogger("checkpoint.hook")

@@ -5,10 +5,10 @@ import logging
 from fastapi import Depends, Request, Response
 from fastapi.responses import JSONResponse
 
-from ...core import settings
-from ...core.errors import error_response
-from ...services.context import AppContext
-from ..deps import COOKIE, body_json, client_ip, get_ctx, public_router
+from app.core import settings
+from app.core.errors import error_response
+from app.services.context import AppContext
+from app.shared.api.deps import COOKIE, body_json, client_ip, get_ctx, public_router
 
 api_log = logging.getLogger(
     "checkpoint.api"

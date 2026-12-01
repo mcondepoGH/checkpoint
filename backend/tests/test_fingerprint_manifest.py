@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from app.sync.fingerprint import ManifestError, fingerprint, fingerprint_from_manifest
+from app.shared.sync.fingerprint import ManifestError, fingerprint, fingerprint_from_manifest
 
 
 def put(root, rel, content, mtime):

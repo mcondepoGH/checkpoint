@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import cli
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.core import settings
 from app.main import create_app
 

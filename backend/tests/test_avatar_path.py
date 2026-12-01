@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from app.users import avatar
+from app.shared.users import avatar
 from app.core import settings
 
 HOSTILE = [

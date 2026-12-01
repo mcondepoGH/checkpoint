@@ -9,12 +9,12 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
-from app.config.models import validate_config
+from app.shared.api.auth import Auth
+from app.shared.config.models import validate_config
 from app.core import settings
 from app.main import create_app
 from app.services import pairing
-from app.users import apikey
+from app.shared.users import apikey
 from test_hook_fingerprint import PW, Env
 
 CFG = {
@@ -512,7 +512,7 @@ def test_rebind_changes_os_and_agent_in_one_save(hub, monkeypatch):
     cfg = _cfg(hub)
     cfg["devices"]["vacio"] = {"name": "Vacio", "http": True, "os": "linux"}
     (hub.tmp / "config" / "config.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
-    from app.config.store import ConfigStore
+    from app.shared.config.store import ConfigStore
 
     calls = []
     real = ConfigStore.save
@@ -598,7 +598,7 @@ def test_accept_with_invalid_config_file_is_500(hub):
 
 
 def test_accept_retries_on_concurrent_config_change(hub, monkeypatch):
-    from app.config.store import Conflict, ConfigStore
+    from app.shared.config.store import Conflict, ConfigStore
 
     real = ConfigStore.save
     n = [0]
@@ -614,7 +614,7 @@ def test_accept_retries_on_concurrent_config_change(hub, monkeypatch):
 
 
 def test_accept_gives_409_if_config_keeps_changing(hub, monkeypatch):
-    from app.config.store import Conflict, ConfigStore
+    from app.shared.config.store import Conflict, ConfigStore
 
     def always(self, base, cfg):
         raise Conflict("otra")

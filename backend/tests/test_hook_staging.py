@@ -7,12 +7,12 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.core import settings
 from app.core.errors import ApiError
 from app.main import create_app
-from app.sync import engine as sync_engine
-from app.sync import locking
+from app.shared.sync import engine as sync_engine
+from app.shared.sync import locking
 from test_hook_files import anon, code, hdr, put, sha, stage
 from test_hook_fingerprint import PW, Env, client, env  # noqa: F401 (fixtures)
 

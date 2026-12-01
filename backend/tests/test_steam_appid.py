@@ -5,8 +5,8 @@ import copy
 import pytest
 import yaml
 
-from app.config.models import Config, parse_config, validate_config
-from app.config.store import parse_text
+from app.shared.config.models import Config, parse_config, validate_config
+from app.shared.config.store import parse_text
 from test_device_apikey import CFG, bearer, call, cl  # noqa: F401 (fixture cl)
 
 DEV = {"name": "PC", "host": "h", "user": "u", "os": "linux"}

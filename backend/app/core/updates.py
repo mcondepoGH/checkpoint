@@ -19,8 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import runtime, settings
-from .runtime import platform_name
+from app.core import runtime, settings
+from app.core.runtime import platform_name
 
 log = logging.getLogger("checkpoint.updates")
 REPO = "mcondepoGH/checkpoint"

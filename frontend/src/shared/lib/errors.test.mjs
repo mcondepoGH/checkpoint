@@ -43,11 +43,11 @@ test('errorText: sin code usa el texto; code sin traducción usa reason o el cod
   assert.equal(errorText({ code: 'err.zz.nueva', params: {} }, t), 'err.zz.nueva');
 });
 
-// Código de la capa web: main.py, los routers/dependencias de api/ y la lógica de services/.
+// Código de la capa web: main.py, los routers de api/, la lógica de services/ y lo común de shared/ (api, runs y status de sync).
 function apiSources() {
   const root = new URL('../../../../backend/app/', import.meta.url);
   const files = ['main.py'];
-  for (const d of ['api', 'services']) {
+  for (const d of ['api', 'services', 'shared/api', 'shared/sync']) {
     for (const f of fs.readdirSync(new URL(`${d}/`, root), { recursive: true })) if (f.endsWith('.py')) files.push(`${d}/${f}`);
   }
   return files.map((f) => fs.readFileSync(new URL(f, root), 'utf8')).join('\n');
@@ -86,7 +86,7 @@ test('fieldErrorText: string tal cual, {code,params} traducido, vacío -> undefi
 });
 
 test('todos los err.config.* y err.configstore.* que emite el backend existen en es.json', () => {
-  const src = ['config/models.py', 'config/store.py']
+  const src = ['shared/config/models.py', 'shared/config/store.py']
     .map((f) => fs.readFileSync(new URL(`../../../../backend/app/${f}`, import.meta.url), 'utf8'))
     .join('');
   const codes = [...new Set([...src.matchAll(/"(err\.config(?:store)?\.[a-z_]+)"/g)].map((m) => m[1]))];
@@ -97,9 +97,9 @@ test('todos los err.config.* y err.configstore.* que emite el backend existen en
 test('todas las claves err.sync/transport/bootstrap que emite el backend existen en es.json', () => {
   const dir = new URL('../../../../backend/app/', import.meta.url);
   const syncFiles = fs
-    .readdirSync(new URL('sync/', dir), { recursive: true })
+    .readdirSync(new URL('shared/sync/', dir), { recursive: true })
     .filter((f) => f.endsWith('.py'))
-    .map((f) => `sync/${f}`);
+    .map((f) => `shared/sync/${f}`);
   const src = [...syncFiles, 'core/bootstrap.py'].map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).join('\n') + apiSources();
   const codes = [...new Set([...src.matchAll(/"(err\.(?:sync|transport|bootstrap)\.[a-z_]+)"/g)].map((m) => m[1]))].filter(
     (c) => !c.endsWith('_'),

@@ -6,9 +6,9 @@ import stat
 import pytest
 from fastapi.testclient import TestClient
 
-from app.users import apikey, avatar
+from app.shared.users import apikey, avatar
 from app.core import settings
-from app.api.auth import Auth
+from app.shared.api.auth import Auth
 from app.main import create_app
 
 PW = "correct horse"
@@ -151,7 +151,7 @@ def test_hostile_usernames_stay_inside_profile(tmp_path, monkeypatch, name):
 def test_current_user_is_the_single_point(logged, monkeypatch):
     """La gestión de la key resuelve el usuario por `current_user`: sustituirlo cambia de qué usuario es la key."""
     import inspect
-    from app.api import deps
+    from app.shared.api import deps
     from app.api.routers import profile
 
     src = inspect.getsource(deps)
@@ -448,7 +448,7 @@ def test_rate_limit_http_other_ip_is_not_blocked_without_proxy(tmp_path, monkeyp
 
 def test_rate_limit_http_forget_inactive_ips_after_one_hour(tmp_path, monkeypatch):
     """Los fallos de una IP sin actividad desde 1 h tras acabar su bloqueo se olvidan (FAIL_FORGET) al registrar otro fallo."""
-    from app.api import auth as auth_mod
+    from app.shared.api import auth as auth_mod
 
     anon, auth, clock, key = _limited(tmp_path, monkeypatch, trust=True)
     for _ in range(3):

@@ -3,7 +3,7 @@
 import asyncio
 
 
-from app.sync.watcher import Watcher
+from app.shared.sync.watcher import Watcher
 
 POLL, SETTLE, FIRST = 15, 10, 120
 

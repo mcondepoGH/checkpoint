@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core import settings
-from app.sync import locking
-from app.sync.engine import fingerprint, list_versions, load_baseline, save_baseline
-from app.users import history
+from app.shared.sync import locking
+from app.shared.sync.engine import fingerprint, list_versions, load_baseline, save_baseline
+from app.shared.users import history
 from test_hook_fingerprint import Env, client, code, entry, env  # noqa: F401 (fixtures)
 
 
@@ -297,7 +297,7 @@ def test_commit_replaces_hub_and_records_everything(client):
     assert h["device"] == "deck" and h["result"] == "ok" and h["games"]["g1"]["name"] == "Mi Juego"
     assert not stage(e).exists()
     # el hash resultante es el del manifiesto
-    from app.sync.fingerprint import fingerprint_from_manifest
+    from app.shared.sync.fingerprint import fingerprint_from_manifest
 
     assert new.hash == fingerprint_from_manifest(man).hash
 

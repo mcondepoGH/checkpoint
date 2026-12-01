@@ -7,10 +7,16 @@ import time
 
 import pytest
 
-from app.sync.transport import local as T
-from app.config.models import parse_config
-from app.sync.engine import fingerprint, relfiles
-from app.sync.transport import LocalDeviceTransport, TransportError, get_transport, local_folder_status, local_path
+from app.shared.sync.transport import local as T
+from app.shared.config.models import parse_config
+from app.shared.sync.engine import fingerprint, relfiles
+from app.shared.sync.transport import (
+    LocalDeviceTransport,
+    TransportError,
+    get_transport,
+    local_folder_status,
+    local_path,
+)
 
 sin_symlinks = pytest.mark.skipif(
     sys.platform == "win32", reason="crear symlinks en Windows exige privilegios (WinError 1314)"
