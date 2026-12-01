@@ -15,7 +15,7 @@ const { mod: m, skip } = await bundle(
   import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
   import Modal from '#src/shared/ui/Modal/Modal.jsx';
-  import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
+  import UpdateDialog from '#src/modules/updates/components/UpdateDialog/UpdateDialog.jsx';
   import Login from '#src/modules/auth/LoginPage.jsx';
   import { KeyHelp } from '#src/modules/sshkey/components/KeyHelp/KeyHelp.jsx';
   export { React, renderToStaticMarkup, i18n, Tabs, CopyBox, Modal, UpdateDialog, Login, KeyHelp };`,

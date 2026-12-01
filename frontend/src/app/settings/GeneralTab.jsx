@@ -1,8 +1,7 @@
 import React from 'react';
 import { VersionsLimit } from '#src/modules/versions/index.js';
 import { AutoSync } from '#src/modules/autosync/index.js';
-import UpdateCheck from '#src/components/updates/UpdateCheck.jsx';
-import Autostart from '#src/components/updates/Autostart.jsx';
+import { UpdateCheck, Autostart } from '#src/modules/updates/index.js';
 import { Orphans } from '#src/modules/library/index.js';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 import { updatesApplicable } from '#src/shared/lib/updates.js';

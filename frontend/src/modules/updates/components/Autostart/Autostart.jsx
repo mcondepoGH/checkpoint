@@ -3,7 +3,7 @@ import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import { ui } from '#src/shared/lib/errors.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Switch from '#src/shared/ui/Switch/Switch.jsx';
-import { getAutostart, putAutostart } from '#src/lib/api/system.js';
+import { getAutostart, putAutostart } from '#src/modules/updates/api/system.js';
 
 // Tarjeta de Configuración «Arrancar al iniciar sesión»: crea o quita la Tarea Programada de Windows. Solo se pinta con
 // el hub instalado en Windows (el backend dice `supported`); en Docker, Linux y macOS no hay nada que mostrar.

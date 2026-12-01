@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { es, en } from '../../helpers/locales.mjs';
+import { es, en } from '../../../../../test/helpers/locales.mjs';
 import {
   updatesApplicable,
   showBadge,
@@ -18,7 +18,7 @@ import {
 } from '#src/shared/lib/updates.js';
 
 import { createI18n } from '#src/shared/lib/i18n.js';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from '../../../../../test/helpers/bundle.mjs';
 const t = createI18n({ catalogs: { es }, storage: null, languages: ['es'] }).t;
 const tEn = createI18n({ catalogs: { en }, storage: null, languages: ['en'] }).t;
 
@@ -91,9 +91,9 @@ test('canal y marca preliminar: lógica pura', () => {
 const { mod, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import UpdateBadge from '#src/components/updates/UpdateBadge.jsx';
-  import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
-  import UpdateCheck, { CheckNotice } from '#src/components/updates/UpdateCheck.jsx';
+  import UpdateBadge from '#src/modules/updates/components/UpdateBadge/UpdateBadge.jsx';
+  import UpdateDialog from '#src/modules/updates/components/UpdateDialog/UpdateDialog.jsx';
+  import UpdateCheck, { CheckNotice } from '#src/modules/updates/components/UpdateCheck/UpdateCheck.jsx';
   export { React, renderToStaticMarkup, UpdateBadge, UpdateDialog, UpdateCheck, CheckNotice };`,
   { tag: 'ckpt-upd' },
 );
@@ -110,7 +110,7 @@ test('UpdateBadge visible con actualización', { skip }, () => {
 });
 
 test('UpdateBadge conserva onOpen en el botón', { skip }, () => {
-  const src = readFileSync(new URL('../../../src/components/updates/UpdateBadge.jsx', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../UpdateBadge/UpdateBadge.jsx', import.meta.url), 'utf8');
   assert.match(src, /onClick=\{onOpen\}/);
 });
 

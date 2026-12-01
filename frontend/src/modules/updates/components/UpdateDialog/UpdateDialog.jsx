@@ -2,7 +2,7 @@ import React from 'react';
 import Modal from '#src/shared/ui/Modal/Modal.jsx';
 import { safeUrl, isPrerelease, canInstall, INSTALL_BUSY, PHASE_TEXT } from '#src/shared/lib/updates.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
-import useUpdateInstall from '#src/hooks/useUpdateInstall.js';
+import useUpdateInstall from '#src/modules/updates/hooks/useUpdateInstall.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 

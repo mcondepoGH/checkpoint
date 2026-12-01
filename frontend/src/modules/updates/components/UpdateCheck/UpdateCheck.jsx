@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
+import UpdateDialog from '#src/modules/updates/components/UpdateDialog/UpdateDialog.jsx';
 import {
   updatesApplicable,
   updateSummary,

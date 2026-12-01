@@ -1,13 +1,13 @@
 // Tarjeta «Arrancar al iniciar sesión»: oculta hasta que el backend confirma que el hub es el de Windows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle, readSrc } from '../../helpers/bundle.mjs';
-import { en, es } from '../../helpers/locales.mjs';
+import { bundle, readSrc } from '../../../../../test/helpers/bundle.mjs';
+import { en, es } from '../../../../../test/helpers/locales.mjs';
 
 const { mod, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import Autostart from '#src/components/updates/Autostart.jsx';
+  import Autostart from '#src/modules/updates/components/Autostart/Autostart.jsx';
   export { React, renderToStaticMarkup, Autostart };`,
   { tag: 'ckpt-autostart' },
 );
