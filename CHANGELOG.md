@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 2.10.1-rc.1 (2026-12-01)
 
 ### Cambios
 
