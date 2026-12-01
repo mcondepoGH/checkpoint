@@ -2,6 +2,20 @@
 
 ## Sin publicar
 
+## 2.10.0 (2026-12-01)
+
+Consolida las versiones preliminares 2.9.1-rc.1 y 2.10.0-rc.1.
+
+### Novedades
+
+- Ajustes reordenados. «Versiones guardadas» es el primer bloque de Ajustes generales, con su propio botón Guardar (guarda solo el límite y no toca lo que tengas sin guardar en Biblioteca). La clave SSH pasa de Biblioteca a Lanzadores como «Conexión SSH», siempre visible, con los 3 pasos a la vista y los comandos por sistema en «Ver comandos por sistema».
+- Lanzadores: el selector de dispositivo muestra el tipo (SSH, Local, Cliente…) dentro, a la derecha del nombre, y se maneja con teclado. Se quita «Último aviso»: los avisos de los lanzadores están en el registro de Ajustes generales, con un enlace directo. El endpoint `GET /api/games/{game}/hook-status` sigue disponible.
+
+### Arreglos
+
+- La poda de versiones respeta el límite en todos los caminos: sincronización parcial, juego ya sincronizado, reubicar datos huérfanos, restaurar de la papelera y guardar o restaurar la configuración (bajar el límite se aplica al momento). Si borrar una versión falla, se intenta con la siguiente hasta llegar al límite.
+- Conexión SSH: el subtítulo del paso 3 ya no repite el del paso 1, y el botón de copiar la clave dice «Copiado», como el de los comandos.
+
 ## 2.10.0-rc.1 (2026-12-01)
 
 ### Novedades
