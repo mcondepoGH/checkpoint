@@ -24,7 +24,6 @@ from app.api.routers import (
     spa,
     steam,
     sync,
-    system,
 )
 from app.api.routers import scheduler as scheduler_router
 from app.api.routers import updates as updates_router
@@ -34,6 +33,7 @@ from app.modules.orphans import router as orphans
 from app.modules.config import router as config
 from app.modules.games import docs as games_docs
 from app.modules.games import router as games
+from app.modules.system import router as system
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys

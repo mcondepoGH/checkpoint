@@ -6,7 +6,7 @@ from fastapi import Request
 from starlette.concurrency import run_in_threadpool
 
 from app.core.errors import error_response
-from app.services import autostart
+from app.modules.system import service as autostart
 from app.shared.api.deps import body_json, internal_router
 
 api_log = logging.getLogger(

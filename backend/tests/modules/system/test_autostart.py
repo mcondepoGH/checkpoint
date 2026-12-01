@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.shared.api.auth import Auth
 from app.core import settings
 from app.main import create_app
-from app.services import autostart
+from app.modules.system import service as autostart
 
 
 class FakeRun:
