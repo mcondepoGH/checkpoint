@@ -113,8 +113,6 @@ El backend no traduce nada: devuelve códigos y parámetros (`{"code": "err.sync
 
 Se mantienen en español a propósito: la CLI, los logs internos del servidor, el log técnico de cada ejecución (las líneas del registro en vivo de «Sincronizar») y los textos de estado antiguos guardados en `data/` antes de este cambio.
 
-Si tocas el backend, `lint-imports` (desde `backend/`) comprueba que los módulos respetan las capas; ver [`structure.md`](structure.md).
-
 API: `GET /api/public` (sin sesión) devuelve `{"default_lang": "es"|"en"}`.
 
 ## Perfil y foto
