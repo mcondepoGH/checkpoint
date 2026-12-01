@@ -11,3 +11,4 @@ Patrón «líder + Haiku lee + Sonnet escribe». El líder se fija en `.claude/s
 - Los agentes están en `.claude/agents/` (`Explore.md`, `implementer.md`). El fichero de Haiku debe llamarse exactamente `Explore` (`name: Explore`) para sustituir al integrado.
 - `researcher` (Sonnet, Read/Grep/Glob/Bash/WebFetch/WebSearch): consultas web y tareas genéricas; usar en lugar de `general-purpose`, que hereda el modelo del líder (Opus).
 - Son de desarrollo: NO van en la imagen Docker (`.dockerignore` excluye `.claude`) ni en los paquetes del producto (el instalador de Windows y el zip del plugin de la Deck copian solo rutas explícitas).
+- Nunca se construye el ZIP del plugin de la Deck en sesión (lo genera la etapa `deck` del Dockerfile): el hook `.claude/hooks/deck-zip-guard.js` lo bloquea; registro en `docs/development.md`. La skill `.claude/skills/checkpoint-release/` recoge lo específico de las versiones de Checkpoint.

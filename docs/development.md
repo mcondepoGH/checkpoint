@@ -32,6 +32,16 @@ python -m pytest -n 0 --cov=app --cov-fail-under=90                       # cobe
 - En `checkpoint-deck/` no uses `--basetemp=/dev/shm/...`: el plugin rechaza rutas bajo `/dev` y fallan unos 125 tests; deja el directorio temporal por defecto (`pytest -q`: 44 s a 28 s en el NAS con `-n 2`, mismos aprobados; en serie, `-n 0`).
 - Cada carpeta con código tiene su propio `pytest`: `backend/`, `checkpoint-deck/`, `checkpoint-client/` y `checkpoint-core/` (el código puro común al plugin y al cliente; sus reglas se prueban allí una sola vez, ver `structure.md`). En `checkpoint-core/` y `checkpoint-client/`: `pip install -e '.[dev]'` y `pytest`; `ruff check . && ruff format --check .`.
 
+### Hook contra el ZIP del plugin de la Deck
+
+`.claude/hooks/deck-zip-guard.js` (hook `PreToolUse` de Bash, sin dependencias) bloquea con exit 2 construir el ZIP de `checkpoint-deck`: `package.sh`, `npm|pnpm|yarn run zip` y `npm run package` (también con `cd checkpoint-deck &&`, `--prefix` o `-C`). El ZIP lo genera solo la etapa `deck` del Dockerfile. No bloquea `rollup -c`, `npm run build`, `pytest` ni leer `package.sh`. Pruebas: `node --test .claude/hooks/deck-zip-guard.test.mjs`.
+
+`.claude/settings.json` no está versionado; en otra máquina, regístralo ahí:
+
+```json
+"hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/deck-zip-guard.js\"" } ] } ] }
+```
+
 ## Formato, lint y auditorías
 
 - Frontend: `npm run lint` (ESLint), `npm run format` y `npm run format:check` (Prettier, incluye los SCSS; los JSON de `src/locales` quedan fuera).
