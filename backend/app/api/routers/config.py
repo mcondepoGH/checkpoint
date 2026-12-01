@@ -10,7 +10,7 @@ from app.shared.config.store import Conflict, InvalidConfig, config_events_gen, 
 from app.core import bootstrap, runtime
 from app.core.errors import ApiError, error_response
 from app.services.context import AppContext
-from app.services.versions import prune_all
+from app.modules.versions.service import prune_all
 from app.services.devices import check_device, prune_device_keys, prune_removed_device_data
 from app.shared.api.deps import body_json, get_ctx, internal_router
 

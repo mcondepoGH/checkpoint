@@ -29,10 +29,10 @@ from app.api.routers import (
     steam,
     sync,
     system,
-    versions,
 )
 from app.api.routers import scheduler as scheduler_router
 from app.api.routers import updates as updates_router
+from app.modules.versions import router as versions
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.services.devices import prune_device_keys
