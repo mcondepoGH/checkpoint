@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+### Cambios
+
+- Backend reorganizado por módulos (core, shared, modules) con import-linter; sin cambios de comportamiento.
+
 ## 2.10.1-rc.1 (2026-12-01)
 
 ### Cambios

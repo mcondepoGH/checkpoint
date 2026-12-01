@@ -8,7 +8,7 @@ Las listas de «Frontend» y «Backend» (más abajo) son el inventario original
 |---|---|
 | Frontend (`App`, `Login`, `Sync`, `Versions`, `Settings` y todos los componentes) | **Migrado** a `t()` con claves jerárquicas (`frontend/src/shared/locales/es.json` y `en.json`, mismas claves: 860 en v2.10.0) |
 | `format.js` (`RESULT_TEXT`, `ON_CONFLICT_OPTIONS`), `updates.js` (`CHANNEL_*`, `updateSummary`), `draft.js` (`NAME_HINT`, `LOCAL_*`, `localErrors`) | **Migrado**: guardan claves o `{code, params}` y se traducen al pintar; ids y valores (`skip`, `newest`, `stable`, `beta`) estables |
-| Backend: validación, API, sync/transporte, scheduler, historial, servicios (`config/`, `api/`, `sync/`, `services/`, `core/`, `users/`; antes `config.py`, `configstore.py`, `main.py`, `auth.py`, `sync.py`, `transport.py`, `bootstrap.py`, `scheduler.py`, `history.py`) | **Migrado** a `code` + `params` (`err.<módulo>.<causa>`, 264 claves `err.*`); el backend no traduce |
+| Backend: validación, API, sync/transporte, scheduler, historial, servicios (`shared/{config,api,sync,users}/`, `modules/`, `core/`; antes `config.py`, `configstore.py`, `main.py`, `auth.py`, `sync.py`, `transport.py`, `bootstrap.py`, `scheduler.py`, `history.py`) | **Migrado** a `code` + `params` (`err.<módulo>.<causa>`, 264 claves `err.*`); el backend no traduce |
 | Fechas, tamaños, duraciones y plurales | **Migrado**: `Intl` según el idioma activo; `files` con `Intl.PluralRules` |
 | Idioma por defecto | **Hecho**: `CHECKPOINT_LANG` + `GET /api/public` |
 | Backend: `cli.py` | **Fuera a propósito**: la CLI sigue en español |
@@ -17,6 +17,8 @@ Las listas de «Frontend» y «Backend» (más abajo) son el inventario original
 | Plugin de la Deck (`checkpoint-deck/src/texts.ts` y el resto de `src/`) | **Fuera de alcance**: textos solo en español, sin i18n; este inventario no los cubre |
 | Datos: ids de juego/dispositivo, nombres puestos por el usuario, rutas, valores `skip`/`newest`/`hub`, comandos de la guía SSH y de los lanzadores (`keyhelp.*`, `launcher.cmd.*`), nombres propios (Windows, Linux, Debian / Ubuntu, Arch Linux, Steam, Lutris, Heroic, Checkpoint, YAML, GitHub) | **No se traducen** |
 | `status/*.json` e historial guardados antes del cambio | Se leen con su `message` antiguo (en español) como respaldo |
+
+Los imports del backend los vigila `lint-imports` (desde `backend/`, con import-linter de `requirements-dev.txt`); ver [`structure.md`](structure.md).
 
 Comprobaciones automáticas (`frontend/test/locales/locales.test.mjs`, `render-locales.test.mjs`): paridad de claves y `{params}` entre idiomas, existencia de todos los códigos `err.*` que emite el backend, JSX sin literales y pantallas renderizadas en inglés sin palabras en español.
 
@@ -46,11 +48,11 @@ Rutas bajo `frontend/src/` (backend bajo `backend/app/`).
 | Perfil | `modules/profile/components/ApiKeySection`, `LanguageSelect` |
 | Estados vacíos | `shared/ui/EmptyState/EmptyState.jsx` (contenedor sin texto propio; los textos viven en cada pantalla) |
 | Formato compartido | `shared/lib/format.js` (`RESULT_TEXT`, `ON_CONFLICT_OPTIONS`), `shared/lib/updates.js`, `modules/library/lib/orphans.js`, `pairing.js`, `steam.js` y `devicekey.js` |
-| Backend: validación | `config/models.py`, `config/store.py`, `core/settings.py` |
-| Backend: API | `main.py`, `api/` (`routers/`, `middleware.py`, `deps.py`), `core/errors.py` |
-| Backend: sync/transporte | `sync/` (`engine.py`, `transport/`, `decide.py`, `resolution.py`, `versions.py`, `trash.py`...), `core/bootstrap.py`, `core/runtime.py` |
-| Backend: servicios | `services/` (`devices`, `games`, `hooks`, `orphans`, `pairing`, `steam`, `versions`, `selfupdate`...) |
-| Backend: scheduler/historial | `sync/scheduler.py`, `users/history.py` |
+| Backend: validación | `shared/config/models.py`, `shared/config/store.py`, `core/settings.py` |
+| Backend: API | `main.py`, `modules/*/router.py`, `shared/api/` (`middleware.py`, `deps.py`), `core/errors.py` |
+| Backend: sync/transporte | `shared/sync/` (`engine.py`, `transport/`, `decide.py`, `resolution.py`, `versions.py`, `trash.py`...), `core/bootstrap.py`, `core/runtime.py` |
+| Backend: servicios | `modules/*/service.py` (`devices`, `games`, `hook`, `orphans`, `pairing`, `steam`, `versions`, `updates`...) |
+| Backend: scheduler/historial | `shared/sync/scheduler.py`, `shared/users/history.py` |
 | Backend: CLI | `cli.py` |
 | Backend: actualizaciones | `core/updates.py` |
 | Backend: otros | `core/redact.py` |

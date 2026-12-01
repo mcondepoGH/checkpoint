@@ -131,7 +131,7 @@ La API que usa la API key (la de usuario y la de dispositivo `http`: `/api/hook/
 - **Probar:** pulsa «Authorize», pega tu API key (sin el prefijo `Bearer`; hay un campo por clase de key) y usa «Try it out». Ojo: `POST .../opened` con una key de usuario (`ck_`) **ejecuta de verdad** una sincronización previa y arma el vigilante de cierre del juego; con una de dispositivo (`ckd_`) solo marca el juego como «jugando».
 - **Sin internet:** Swagger UI va empaquetada en la imagen (`swagger-ui-dist`, versión fijada en `frontend/package.json`; el build de Vite la copia a `docs-assets/` y el backend la sirve en `/api/docs-assets/`). No se carga nada de CDNs ni de terceros.
 - **Idioma:** los textos de la documentación están en español; los códigos `err.*` van sin traducir.
-- **Mantenimiento:** toda ruta `/api/*` nueva queda fuera del esquema por defecto; para publicarla hay que ponerle un tag público (`TAG` o `GAMES_TAG` en `backend/app/shared/api/docs/install.py`). `backend/tests/test_apidocs.py` falla si el esquema deja de tener exactamente las rutas de la API key.
+- **Mantenimiento:** toda ruta `/api/*` nueva queda fuera del esquema por defecto; para publicarla hay que ponerle un tag público (`TAG` en `backend/app/modules/hook/docs.py` o `GAMES_TAG` en `backend/app/modules/games/docs.py`; las claves de key aceptada, `KEY_KINDS`, en `backend/app/shared/api/docs/install.py`). `backend/tests/shared/api/test_apidocs.py` falla si el esquema deja de tener exactamente las rutas de la API key.
 
 ## Descargar el plugin de Steam Deck
 
