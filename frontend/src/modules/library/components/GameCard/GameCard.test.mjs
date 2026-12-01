@@ -4,12 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bundle, SRC } from '../../helpers/bundle.mjs';
+import { bundle, SRC } from '../../../../../test/helpers/bundle.mjs';
 
 const { mod, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import GameCard from '#src/components/config/GameCard.jsx';
+  import GameCard from '#src/modules/library/components/GameCard/GameCard.jsx';
   export { React, renderToStaticMarkup, GameCard };`,
   { tag: 'ckpt-render' },
 );

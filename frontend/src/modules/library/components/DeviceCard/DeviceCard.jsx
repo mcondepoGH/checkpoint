@@ -1,9 +1,9 @@
 import React, { useId } from 'react';
 import Field from '#src/shared/ui/Field/Field.jsx';
 import { LOCAL_DOCKER_MSG, LOCAL_HELP, LOCAL_LABEL, NAME_HINT, NAME_MAX, OS_OPTIONS, localPatch } from '#src/shared/lib/draft.js';
-import IdNote from './IdNote.jsx';
-import DeviceKey from './DeviceKey.jsx';
-import { lockReason } from '#src/lib/devicekey.js';
+import IdNote from '#src/modules/library/components/IdNote/IdNote.jsx';
+import DeviceKey from '#src/modules/library/components/DeviceKey/DeviceKey.jsx';
+import { lockReason } from '#src/modules/library/lib/devicekey.js';
 import { DEVICE_BADGE_KEY, deviceKind } from '#src/shared/lib/devicekind.js';
 import { fieldErrorText } from '#src/shared/lib/errors.js';
 import { errText, rich, useI18n } from '#src/shared/hooks/useI18n.js';

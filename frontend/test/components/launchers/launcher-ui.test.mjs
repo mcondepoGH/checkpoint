@@ -8,7 +8,7 @@ const { mod: m, skip } = await bundle(
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
   import LauncherBlock from '#src/components/launchers/LauncherBlock.jsx';
-  import GameCard from '#src/components/config/GameCard.jsx';
+  import GameCard from '#src/modules/library/components/GameCard/GameCard.jsx';
   import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
   import { EntryMessage, EntryDetail, RunEntry, RunLog } from '#src/components/autosync/AutoSyncLog.jsx';

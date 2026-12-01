@@ -11,11 +11,11 @@ import {
   selectedItems,
   targetGame,
   totalSize,
-} from '#src/lib/orphans.js';
+} from '#src/modules/library/lib/orphans.js';
 import { listOrphans, listTrash, relocateOrphan, restoreTrash, trashOrphans } from '#src/shared/api/orphans.js';
 import { errorText } from '#src/shared/lib/errors.js';
 import { createI18n } from '#src/shared/lib/i18n.js';
-import { en, es } from '../helpers/locales.mjs';
+import { en, es } from '../../../../test/helpers/locales.mjs';
 
 const it = (o = {}) => ({ id: 'origin:g:x', kind: 'origin', game: 'g', source: 'x', size: 10, only_copy: false, token: 'tk', ...o });
 

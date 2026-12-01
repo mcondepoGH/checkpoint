@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import usePairing from '#src/hooks/usePairing.js';
-import { canAccept, existingNoteKey, formatRemaining, remainingSeconds } from '#src/lib/pairing.js';
+import usePairing from '#src/modules/library/hooks/usePairing.js';
+import { canAccept, existingNoteKey, formatRemaining, remainingSeconds } from '#src/modules/library/lib/pairing.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';

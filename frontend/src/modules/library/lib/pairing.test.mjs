@@ -8,8 +8,8 @@ import {
   formatRemaining,
   normalizePending,
   remainingSeconds,
-} from '#src/lib/pairing.js';
-import { es, en, flat } from '../helpers/locales.mjs';
+} from '#src/modules/library/lib/pairing.js';
+import { es, en, flat } from '../../../../test/helpers/locales.mjs';
 
 const raw = (o = {}) => ({ id: 'r1', name: 'Deck', os: 'linux', code: '123456', ip: '192.0.2.9', expires_in: 120, existing: 'none', ...o });
 

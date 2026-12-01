@@ -1,13 +1,13 @@
 // Bloque «Sugerencias de Steam» (SteamList) renderizado a HTML.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from '../../../../../test/helpers/bundle.mjs';
 
 const { mod, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { SteamList } from '#src/components/config/SteamSuggestions.jsx';
-  import { normalizeSuggestions, normalizeDismissed } from '#src/lib/steam.js';
+  import { SteamList } from '#src/modules/library/components/SteamSuggestions/SteamSuggestions.jsx';
+  import { normalizeSuggestions, normalizeDismissed } from '#src/modules/library/lib/steam.js';
   export { React, renderToStaticMarkup, SteamList, normalizeSuggestions, normalizeDismissed };`,
   { tag: 'ckpt-steam' },
 );
@@ -93,7 +93,7 @@ test('avisos: éxito, borrador sucio y error', { skip }, () => {
 });
 
 test('en inglés se pinta con el mismo conjunto de claves', { skip }, async () => {
-  const { es, en, flat } = await import('../../helpers/locales.mjs');
+  const { es, en, flat } = await import('../../../../../test/helpers/locales.mjs');
   const keys = (c) =>
     flat(c)
       .map(([k]) => k)

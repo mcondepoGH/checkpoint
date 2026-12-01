@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useReducer, useRef, useState } from 'react';
-import * as pairingApi from '#src/lib/api/pairing.js';
+import * as pairingApi from '#src/modules/library/api/pairing.js';
 import { copyText } from '#src/shared/lib/clipboard.js';
-import { copyKey, initialState, reduce, run, wantsOpen } from '#src/lib/devicekey.js';
+import { copyKey, initialState, reduce, run, wantsOpen } from '#src/modules/library/lib/devicekey.js';
 import { isInsecure } from '#src/shared/lib/apikey.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';

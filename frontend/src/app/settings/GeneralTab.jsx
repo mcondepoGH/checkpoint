@@ -3,7 +3,7 @@ import { VersionsLimit } from '#src/modules/versions/index.js';
 import AutoSync from '#src/components/autosync/AutoSync.jsx';
 import UpdateCheck from '#src/components/updates/UpdateCheck.jsx';
 import Autostart from '#src/components/updates/Autostart.jsx';
-import Orphans from '#src/components/config/Orphans.jsx';
+import { Orphans } from '#src/modules/library/index.js';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 import { updatesApplicable } from '#src/shared/lib/updates.js';
 

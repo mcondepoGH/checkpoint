@@ -30,7 +30,7 @@ test('General: «Versiones guardadas» es el primer bloque, antes de la sincroni
 });
 
 test('Biblioteca ya no edita las versiones guardadas ni usa maxVersions como campo', () => {
-  const s = readSrc('app', 'settings', 'LibraryTab.jsx');
+  const s = readSrc('app', 'settings', 'LibraryTab.jsx') + readSrc('modules', 'library', 'components', 'LibraryPanel', 'LibraryPanel.jsx');
   assert.ok(!s.includes('settings.versions') && !s.includes('MAX_VERSIONS_LIMIT') && !s.includes('VERSIONS_HINT'));
 });
 

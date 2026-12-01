@@ -13,8 +13,8 @@ const { mod: m, skip } = await bundle(
   import { i18n, initDefaultLang } from '#src/shared/hooks/useI18n.js';
   import Login from '#src/modules/auth/LoginPage.jsx';
   import LanguageSelect from '#src/components/profile/LanguageSelect.jsx';
-  import DeviceCard from '#src/components/config/DeviceCard.jsx';
-  import GameCard from '#src/components/config/GameCard.jsx';
+  import DeviceCard from '#src/modules/library/components/DeviceCard/DeviceCard.jsx';
+  import GameCard from '#src/modules/library/components/GameCard/GameCard.jsx';
   import ConflictDialog from '#src/modules/sync/components/ConflictDialog/ConflictDialog.jsx';
   import DiffView from '#src/app/settings/DiffView.jsx';
   import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';

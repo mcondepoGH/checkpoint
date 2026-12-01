@@ -2,12 +2,12 @@
 // si no está disponible (p. ej. instalación solo de producción) el test se salta.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from '../../../../../test/helpers/bundle.mjs';
 
 const { mod, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import DeviceCard from '#src/components/config/DeviceCard.jsx';
+  import DeviceCard from '#src/modules/library/components/DeviceCard/DeviceCard.jsx';
   export { React, renderToStaticMarkup, DeviceCard };`,
   { tag: 'ckpt-render' },
 );

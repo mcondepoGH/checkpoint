@@ -10,7 +10,7 @@ import {
   selectedItems,
   targetGame,
   totalSize,
-} from '#src/lib/orphans.js';
+} from '#src/modules/library/lib/orphans.js';
 import { fmtDateTime, fmtSize } from '#src/shared/lib/format.js';
 import { ui } from '#src/shared/lib/errors.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';

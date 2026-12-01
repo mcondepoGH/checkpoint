@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyKey, initialState, lockReason, reduce, run } from '#src/lib/devicekey.js';
+import { copyKey, initialState, lockReason, reduce, run } from '#src/modules/library/lib/devicekey.js';
 
 const api = (o = {}) => ({
   get: async () => ({ exists: true, key: 'ckd_secreta' }),
@@ -78,7 +78,7 @@ test('bloqueo: dispositivo nuevo o tarjeta con cambios', () => {
 });
 
 test('wantsOpen: abierto sin clave o recién generada; cerrado con clave existente y sin cargar', async () => {
-  const { wantsOpen } = await import('#src/lib/devicekey.js');
+  const { wantsOpen } = await import('#src/modules/library/lib/devicekey.js');
   assert.equal(wantsOpen(initialState), false);
   assert.equal(wantsOpen(reduce(initialState, await run(api(), 'load'))), false);
   assert.equal(wantsOpen(reduce(initialState, await run(api(), 'show'))), false);

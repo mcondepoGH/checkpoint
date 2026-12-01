@@ -1,13 +1,13 @@
 // Pantalla de datos sin dispositivo ni juego (OrphanList) y aviso en Versiones, renderizados a HTML.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from './helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import { OrphanList } from '#src/components/config/Orphans.jsx';
+  import { OrphanList } from '#src/modules/library/components/Orphans/Orphans.jsx';
   import { OrphansNotice } from '#src/modules/versions/VersionsPage.jsx';
   export { React, renderToStaticMarkup, i18n, OrphanList, OrphansNotice };`,
   { navigator: true, tag: 'ckpt-orphans' },

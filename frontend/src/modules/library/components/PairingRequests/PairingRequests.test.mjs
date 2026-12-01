@@ -1,15 +1,15 @@
 // Solicitudes de vinculación (PairingList) y tarjeta http con su bloque de clave, renderizadas a HTML.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from '../../../../../test/helpers/bundle.mjs';
 
 const { mod, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { PairingList } from '#src/components/config/PairingRequests.jsx';
-  import DeviceKey from '#src/components/config/DeviceKey.jsx';
-  import DeviceCard from '#src/components/config/DeviceCard.jsx';
-  import { normalizePending } from '#src/lib/pairing.js';
+  import { PairingList } from '#src/modules/library/components/PairingRequests/PairingRequests.jsx';
+  import DeviceKey from '#src/modules/library/components/DeviceKey/DeviceKey.jsx';
+  import DeviceCard from '#src/modules/library/components/DeviceCard/DeviceCard.jsx';
+  import { normalizePending } from '#src/modules/library/lib/pairing.js';
   export { React, renderToStaticMarkup, PairingList, DeviceKey, DeviceCard, normalizePending };`,
   { tag: 'ckpt-pairing' },
 );

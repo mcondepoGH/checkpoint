@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STEAM_POLL_MS, failureOf, normalizeDismissed, normalizeSuggestions, showBlock } from '#src/lib/steam.js';
+import { STEAM_POLL_MS, failureOf, normalizeDismissed, normalizeSuggestions, showBlock } from '#src/modules/library/lib/steam.js';
 import { startPolling } from '#src/shared/lib/poll.js';
-import { es, en, flat } from '../helpers/locales.mjs';
+import { es, en, flat } from '../../../../test/helpers/locales.mjs';
 
 const sug = (o = {}) => ({
   id: 's1',

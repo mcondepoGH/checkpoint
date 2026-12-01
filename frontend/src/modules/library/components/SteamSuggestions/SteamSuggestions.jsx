@@ -1,6 +1,6 @@
 import React from 'react';
-import useSteam from '#src/hooks/useSteam.js';
-import { showBlock } from '#src/lib/steam.js';
+import useSteam from '#src/modules/library/hooks/useSteam.js';
+import { showBlock } from '#src/modules/library/lib/steam.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';

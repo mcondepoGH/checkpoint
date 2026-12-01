@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import Field from '#src/shared/ui/Field/Field.jsx';
 import { MAX_VERSIONS_LIMIT, NAME_HINT, NAME_MAX, VERSIONS_HINT, pruneAppids } from '#src/shared/lib/draft.js';
-import IdNote from './IdNote.jsx';
+import IdNote from '#src/modules/library/components/IdNote/IdNote.jsx';
 import { ON_CONFLICT_OPTIONS } from '#src/shared/lib/format.js';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
