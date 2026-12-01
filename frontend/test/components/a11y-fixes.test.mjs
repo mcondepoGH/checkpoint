@@ -16,7 +16,7 @@ const { mod: m, skip } = await bundle(
   import Modal from '#src/components/ui/Modal.jsx';
   import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
   import Login from '#src/pages/Login.jsx';
-  import { KeyHelp } from '#src/components/keyhelp/PublicKey.jsx';
+  import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
   export { React, renderToStaticMarkup, i18n, Tabs, CopyBox, Modal, UpdateDialog, Login, KeyHelp };`,
   { navigator: true, tag: 'ckpt-a11y' },
 );

@@ -660,12 +660,11 @@
     }
   },
   "keyhelp": {
-    "summary": "SSH public key",
-    "intro": "Copy it and add it to <code>authorized_keys</code> on each device. Press <b>?</b> to see the steps.",
-    "infoAria": "Info: steps to register the key",
-    "infoTitle": "Info",
+    "title": "SSH connection",
+    "keyLabel": "SSH public key",
+    "commands": { "show": "Show commands per system", "hide": "Hide commands" },
+    "intro": "Checkpoint signs in to each remote device over SSH with its own key, without a password. Do these 3 steps once per device.",
     "placeholder": "PASTE_THE_KEY_HERE",
-    "lead": "Checkpoint uses its own SSH key to log in, without a password, to each device and copy its saved games. The <b>public</b> part must be registered on each device.",
     "s1": {
       "title": "Copy the key",
       "hint": "On this web page.",
@@ -684,13 +683,13 @@
     "windowsNote": "Keep the default shell (cmd.exe) and use a local user.",
     "s3": {
       "title": "Check the connection",
+      "hint": "On the device's card (Library).",
       "text": "On the device card, press <b>{test}</b>. It should answer <code>{ok}</code>. The first time, it saves the device's fingerprint."
     },
     "warn": "Paste only the public key (one line starting with <code>ssh-ed25519</code>). NEVER a private key.",
     "inOrder": "Run them in order, one at a time.",
     "pickOne": "Pick only one of the options, depending on the firewall you use.",
     "alt": { "ufw": "If you use ufw", "firewalld": "If you use firewalld" },
-    "copied": "Copied",
     "step": {
       "winServer": {
         "title": "Enable the OpenSSH server",

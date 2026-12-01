@@ -104,7 +104,8 @@ test('Punto de aviso accesible en Biblioteca solo con cambios sin guardar', { sk
 test('Lanzadores: solo el contenido (sin plegado Mostrar/Ocultar) y el botón de GameCard ya no existe', { skip }, () => {
   m.i18n.setLocale('es');
   const h = m.renderToStaticMarkup(m.React.createElement(m.Launchers, { games: [], selected: '', onSelect() {} }));
-  assert.ok(has(h, 'Lanzadores</h3>') && !has(h, 'Mostrar') && !has(h, 'Ocultar') && !has(h, 'aria-expanded'));
+  assert.ok(has(h, 'Lanzadores</h3>') && !has(h, 'Mostrar') && !has(h, 'Ocultar'));
+  assert.ok(!has(h.slice(h.indexOf('launchers-panel')), 'aria-expanded'), 'el card de lanzadores no se pliega');
   assert.ok(has(h, 'deck-plugin'));
   assert.ok(!/onShowLaunchers|showLaunchers|launchers-section|launchersOpen/.test(readSrc('pages', 'Settings.jsx')));
 });

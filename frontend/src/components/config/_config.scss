@@ -52,50 +52,10 @@
   color: var(--text);
 }
 
-.pubkey {
-  summary {
-    cursor: pointer;
-    font-weight: 600;
-  }
-}
 .keyhelp {
   margin: 0.5rem 0;
-  .keyhelp-head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .keyhelp-intro {
-    flex: 1 1 14rem;
-    min-width: 0;
-    p {
-      margin: 0;
-    }
-  }
-  .chip {
-    flex: none;
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    &[aria-expanded='true'] {
-      border-color: var(--accent);
-      color: var(--accent);
-      box-shadow: 0 0 10px -2px var(--glow);
-    }
-    &:focus-visible {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow:
-        0 0 0 3px rgba(34, 211, 238, 0.22),
-        0 0 14px -2px var(--accent);
-    }
+  .keyhelp-intro p {
+    margin: 0 0 0.75rem;
   }
   .keyhelp-panel {
     margin-top: 0.75rem;
@@ -314,15 +274,20 @@ button.ab-chip {
 }
 
 .keyhelp .keyhelp-panel {
+  margin-bottom: 1rem;
   padding: 1.25rem;
   p {
     margin: 0 0 0.5rem;
   }
 }
-.keyhelp .keyhelp-lead {
-  margin-bottom: 1.25rem;
+.keyhelp .keysteps {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
 }
-.keyhelp .keysteps,
 .keyhelp .keysubsteps {
   list-style: none;
   margin: 0 0 1rem;
@@ -406,7 +371,7 @@ button.ab-chip {
   word-break: break-all;
 }
 
-// Móvil: guía SSH y bloques de código sin desbordes; chip de ayuda y resumen con objetivo táctil de 40 px.
+// Móvil: guía SSH y bloques de código sin desbordes; pasos apilados y botones con objetivo táctil de 40 px.
 .keyhelp .codeblock pre {
   min-width: 0;
 }
@@ -428,14 +393,11 @@ button.ab-chip {
   color: var(--muted);
 }
 @media (max-width: v.$bp-sm) {
-  .pubkey summary {
-    min-height: v.$touch;
-    display: flex;
-    align-items: center;
+  .keyhelp .keysteps {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .keyhelp .chip {
-    width: v.$touch;
-    height: v.$touch;
+  .keyhelp .keyhelp-toggle {
+    min-height: v.$touch;
   }
   .keyhelp .keyhelp-panel {
     padding: 0.75rem;

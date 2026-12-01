@@ -19,12 +19,12 @@ const { mod: m, skip } = await bundle(
   import DiffView from '#src/components/config/DiffView.jsx';
   import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
   import UpdateBadge from '#src/components/updates/UpdateBadge.jsx';
-  import PublicKey from '#src/components/keyhelp/PublicKey.jsx';
+  import SshConnection from '#src/components/keyhelp/SshConnection.jsx';
   import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
   import Avatar from '#src/components/profile/Avatar.jsx';
   import Sync from '#src/pages/Sync.jsx';
   import Versions from '#src/pages/Versions.jsx';
-  export { React, renderToStaticMarkup, i18n, initDefaultLang, Login, LanguageSelect, DeviceCard, GameCard, ConflictDialog, DiffView, UpdateDialog, UpdateBadge, PublicKey, ProfileMenu, Avatar, Sync, Versions };`,
+  export { React, renderToStaticMarkup, i18n, initDefaultLang, Login, LanguageSelect, DeviceCard, GameCard, ConflictDialog, DiffView, UpdateDialog, UpdateBadge, SshConnection, ProfileMenu, Avatar, Sync, Versions };`,
   { tag: 'ckpt-render' },
 );
 
@@ -115,7 +115,7 @@ const screens = () => [
   ['DiffView vacío', h(m.DiffView, { diff: { empty: true } })],
   ['UpdateDialog', h(m.UpdateDialog, { info: { ...NEW, prerelease: true }, onClose() {} })],
   ['UpdateBadge', h(m.UpdateBadge, { info: NEW, onOpen() {} })],
-  ['PublicKey', h(m.PublicKey, {})],
+  ['SshConnection', h(m.SshConnection, {})],
   ['ProfileMenu abierto', h(m.ProfileMenu, { ...PROFILE, open: true })],
   ['ProfileMenu abierto con foto', h(m.ProfileMenu, { ...PROFILE, open: true, profile: { name: 'admin', photo: { version: 'abc' } } })],
   ['Sync', h(m.Sync, { config: { devices: {}, games: {} }, onGoSettings() {} })],

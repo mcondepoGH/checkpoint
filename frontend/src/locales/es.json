@@ -660,12 +660,11 @@
     }
   },
   "keyhelp": {
-    "summary": "Clave pública SSH",
-    "intro": "Cópiala y añádela a <code>authorized_keys</code> de cada dispositivo. Pulsa <b>?</b> para ver los pasos.",
-    "infoAria": "Info: pasos para dar de alta la clave",
-    "infoTitle": "Info",
+    "title": "Conexión SSH",
+    "keyLabel": "Clave pública SSH",
+    "commands": { "show": "Ver comandos por sistema", "hide": "Ocultar comandos" },
+    "intro": "Checkpoint entra por SSH en cada dispositivo remoto con su propia clave, sin contraseña. Haz estos 3 pasos una vez por dispositivo.",
     "placeholder": "PEGA_AQUÍ_LA_CLAVE",
-    "lead": "Checkpoint usa su propia clave SSH para entrar, sin contraseña, a cada dispositivo y copiar sus partidas. Hay que dar de alta la parte <b>pública</b> en cada dispositivo.",
     "s1": {
       "title": "Copia la clave",
       "hint": "En esta web.",
@@ -684,13 +683,13 @@
     "windowsNote": "Deja el shell por defecto (cmd.exe) y usa un usuario local.",
     "s3": {
       "title": "Comprueba la conexión",
+      "hint": "En la tarjeta del dispositivo (Biblioteca).",
       "text": "En la tarjeta del dispositivo, pulsa <b>{test}</b>. Debe responder <code>{ok}</code>. La primera vez guarda la huella del dispositivo."
     },
     "warn": "Pega solo la clave pública (una línea que empieza por <code>ssh-ed25519</code>). NUNCA una clave privada.",
     "inOrder": "Ejecútalos en orden, uno por uno.",
     "pickOne": "Elige solo una de las opciones, según el firewall que uses.",
     "alt": { "ufw": "Si usas ufw", "firewalld": "Si usas firewalld" },
-    "copied": "Copiada",
     "step": {
       "winServer": {
         "title": "Activar el servidor OpenSSH",

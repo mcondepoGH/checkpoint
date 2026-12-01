@@ -28,7 +28,7 @@ const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/hooks/useI18n.js';
-  import { KeyHelp } from '#src/components/keyhelp/PublicKey.jsx';
+  import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
   export { React, renderToStaticMarkup, i18n, KeyHelp };`,
   { plugins: [stubButtons], tag: 'ckpt-keyhelp' },
 );
@@ -63,7 +63,7 @@ function panel({ sys, distro, lang = 'es', pubKey = KEY, open = true }) {
 
 const expected = (sys, distro, k = KEY) => osSteps(sys, distro, k).flatMap((s) => s.cmds.map((c) => c.text));
 
-test('panel cerrado por defecto: sin cards ni comandos; abierto con `open`', { skip }, () => {
+test('comandos por sistema plegados por defecto (los 3 pasos siempre visibles); abiertos con `open`', { skip }, () => {
   const closed = panel({ sys: 'Linux', distro: 'Arch Linux', open: false });
   assert.ok(!closed.html.includes('<pre>') && !closed.html.includes('id="keyhelp-panel"') && closed.html.includes('aria-expanded="false"'));
   const open = panel({ sys: 'Linux', distro: 'Arch Linux' });
