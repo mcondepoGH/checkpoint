@@ -183,7 +183,7 @@ def test_413_max_mb_is_a_whole_number_for_whole_mib(client, monkeypatch):
 def test_upload_never_buffers_the_whole_body():
     import inspect
 
-    from app.api.routers import hook
+    from app.modules.hook import router as hook
 
     src = inspect.getsource(hook.hook_upload)
     assert "request.stream()" in src and "request.body" not in src and "request.json" not in src

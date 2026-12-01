@@ -1,7 +1,7 @@
 """Respuestas de error y documentación de cada operación pública (resúmenes, descripciones y ejemplos).
 Se pasa tal cual al decorador de la ruta: solo `summary`/`description`/`responses`."""
 
-from app.services.hooks import MANIFEST_MAX_FILES, ManifestEntry
+from app.modules.hook.service import MANIFEST_MAX_FILES, ManifestEntry
 from app.shared.api.docs.common import error_response, ok
 from app.shared.api.docs.models import (
     ClosedResult,
@@ -13,6 +13,14 @@ from app.shared.api.docs.models import (
     ResolutionResult,
     UploadResult,
     WatchItem,
+)
+
+API_PREFIX = "/api/hook/"
+TAG = "Avisos del lanzador (API key)"
+
+TAG_DESCRIPTION = (
+    "Rutas `/api/hook/*`: se autentican solo con una API key (Bearer; de usuario o de dispositivo según la ruta, ver "
+    "cada operación), sin cookie ni comprobación de Origin."
 )
 
 

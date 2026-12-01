@@ -20,10 +20,7 @@ FORBIDDEN = {
 }
 
 # Excepciones explícitas (módulo importador, capa o módulo importado). Cada una debe tener motivo.
-ALLOWED = {
-    # Transitoria: `shared.api.docs` reexporta los esquemas de `api/docs`, que pasarán a los módulos (subtarea 4).
-    ("shared.api.docs", "api"),
-}
+ALLOWED = set()
 
 
 def _module_name(path: Path) -> str:

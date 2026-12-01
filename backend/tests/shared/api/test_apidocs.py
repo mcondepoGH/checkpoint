@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.modules.games import docs as games_docs
+from app.modules.hook import docs as hook_docs
 from app.modules.pairing import docs as pairing_docs
 from app.modules.steam import docs as steam_docs
 from app.shared.api import docs as apidocs
@@ -129,7 +130,7 @@ def test_openapi_only_has_the_api_key_paths(client):
     assert j["info"]["title"] == "API de Checkpoint (avisos del lanzador)"
     assert j["info"]["version"] == (Path(__file__).resolve().parents[4] / "VERSION").read_text(encoding="utf-8").strip()
     assert [t["name"] for t in j["tags"]] == [
-        apidocs.TAG,
+        hook_docs.TAG,
         games_docs.GAMES_TAG,
         pairing_docs.PAIRING_TAG,
         pairing_docs.PAIRING_SESSION_TAG,
@@ -137,8 +138,8 @@ def test_openapi_only_has_the_api_key_paths(client):
         steam_docs.STEAM_SESSION_TAG,
     ]
     assert {p: [op["tags"] for op in v.values()] for p, v in j["paths"].items()} == {
-        **{p: [[apidocs.TAG]] for p in HOOK_PATHS - {"/api/games", "/api/hook/{game}/files"}},
-        "/api/hook/{game}/files": [[apidocs.TAG], [apidocs.TAG]],  # GET (bajada) y PUT (subida)
+        **{p: [[hook_docs.TAG]] for p in HOOK_PATHS - {"/api/games", "/api/hook/{game}/files"}},
+        "/api/hook/{game}/files": [[hook_docs.TAG], [hook_docs.TAG]],  # GET (bajada) y PUT (subida)
         "/api/games": [[games_docs.GAMES_TAG]],
         "/api/pairing/requests": [[pairing_docs.PAIRING_TAG]],
         "/api/pairing/requests/{request_id}": [[pairing_docs.PAIRING_TAG]],
@@ -282,7 +283,7 @@ def test_openapi_pairing_operations(client):
 def test_openapi_closed_operation(client):
     j = client.get("/api/openapi.json").json()
     op = j["paths"]["/api/hook/{game}/closed"]["post"]
-    assert op["tags"] == [apidocs.TAG] and op["summary"] and op["security"] == [{"bearerAuth": []}]
+    assert op["tags"] == [hook_docs.TAG] and op["summary"] and op["security"] == [{"bearerAuth": []}]
     assert {"200", "401", "403", "404", "409", "429"} <= set(op["responses"]) and op["requestBody"][
         "required"
     ] is False  # cuerpo opcional: resultado de la sync
@@ -297,7 +298,7 @@ def test_openapi_closed_operation(client):
 def test_openapi_fingerprint_operation(client):
     j = client.get("/api/openapi.json").json()
     op = j["paths"]["/api/hook/{game}/fingerprint"]["post"]
-    assert op["tags"] == [apidocs.TAG] and op["summary"] and op["security"] == [{"bearerAuth": []}]
+    assert op["tags"] == [hook_docs.TAG] and op["summary"] and op["security"] == [{"bearerAuth": []}]
     assert {"200", "400", "401", "404", "409", "422", "429"} <= set(op["responses"])
     assert "Validation Error" not in str(op["responses"]["422"])
     assert {p["name"]: p["in"] for p in op["parameters"]} == {
@@ -339,7 +340,7 @@ def test_openapi_file_operations(client, key):
     path, method = key
     codes, model = FILE_OPS[key]
     op = client.get("/api/openapi.json").json()["paths"][path][method]
-    assert op["tags"] == [apidocs.TAG] and op["summary"] and op["description"]
+    assert op["tags"] == [hook_docs.TAG] and op["summary"] and op["description"]
     assert op["security"] == [{"bearerAuth": []}]
     assert (codes | {"401", "429"}) <= set(op["responses"])
     assert {p["name"] for p in op["parameters"]} >= {"game", "device"}
@@ -417,7 +418,7 @@ def test_every_api_route_is_public_tag_or_hidden(app):
             continue
         in_public = bool(
             {
-                apidocs.TAG,
+                hook_docs.TAG,
                 games_docs.GAMES_TAG,
                 pairing_docs.PAIRING_TAG,
                 pairing_docs.PAIRING_SESSION_TAG,
@@ -431,7 +432,7 @@ def test_every_api_route_is_public_tag_or_hidden(app):
         )
         if in_public:
             assert r.include_in_schema and (
-                path.startswith((apidocs.API_PREFIX, pairing_docs.PAIRING_PREFIX, steam_docs.STEAM_PREFIX))
+                path.startswith((hook_docs.API_PREFIX, pairing_docs.PAIRING_PREFIX, steam_docs.STEAM_PREFIX))
                 or path == games_docs.GAMES_PATH
             ), path
             public.add(path)

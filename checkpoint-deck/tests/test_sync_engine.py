@@ -11,7 +11,7 @@ import pytest
 
 from test_integration_hub import PW, real_hub  # noqa: F401  (fixture del hub real; omite el módulo si no hay hub)
 
-from app.services import hookfiles  # noqa: E402  (el backend ya está en sys.path por test_integration_hub)
+from app.modules.hook import hookfiles  # noqa: E402  (el backend ya está en sys.path por test_integration_hub)
 
 import checkpoint_client as hc
 import checkpoint_sync as se

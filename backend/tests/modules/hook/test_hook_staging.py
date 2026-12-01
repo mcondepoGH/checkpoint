@@ -283,7 +283,7 @@ def test_staging_env_out_of_range_is_system_exit(var, vals):
 
 # ---- 3. commit y PUT del mismo dispositivo: el commit toma también el lock del stage ----
 def test_put_during_commit_is_409_upload_busy_and_hub_gets_what_was_verified(client, monkeypatch):
-    from app.services import hooks as hooks_mod
+    from app.modules.hook import service as hooks_mod
     from test_hook_files import commit, e_of, full_upload
 
     e = client.env
@@ -331,7 +331,7 @@ def test_stage_lock_released_after_commit_failure_and_other_device_not_blocked(c
 
 
 def test_stage_lock_is_per_device_stage(client):
-    from app.services import hookfiles
+    from app.modules.hook import hookfiles
 
     with hookfiles.stage_lock(stage(client.env)):
         with hookfiles.part_lock(stage(client.env).parent / "otro", "a.sav"):

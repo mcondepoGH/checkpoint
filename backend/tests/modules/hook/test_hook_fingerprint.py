@@ -186,7 +186,7 @@ def test_same_is_idempotent_and_does_not_rewrite(client, monkeypatch):
     e = client.env
     e.write_hub("nuevo")
     assert fp(client, [entry("s.sav", "nuevo")]).status_code == 200
-    from app.services import hooks
+    from app.modules.hook import service as hooks
 
     def boom(*a, **k):
         raise AssertionError("no debe reescribir")
@@ -342,7 +342,7 @@ def test_400_body_not_a_json_list(client):
 
 
 def test_too_many_entries_422(client, monkeypatch):
-    from app.services import hooks
+    from app.modules.hook import service as hooks
 
     monkeypatch.setattr(hooks, "MANIFEST_MAX_FILES", 2)
     r = fp(client, [entry("a", "1"), entry("b", "2"), entry("c", "3")])
@@ -452,7 +452,7 @@ def test_manifest_param_other_values_are_ignored(client, v):
 
 
 def test_manifest_param_reads_the_hub_once(client, monkeypatch):
-    from app.services import hooks as hooks_mod
+    from app.modules.hook import service as hooks_mod
 
     client.env.write_hub("nuevo")
     client.env.baseline()

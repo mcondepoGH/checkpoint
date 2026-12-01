@@ -16,7 +16,6 @@ from app.shared.api.auth import Auth
 from app.shared.api.deps import require
 from app.shared.api.middleware import RequestDebugLog
 from app.api.routers import (
-    hook,
     profile,
     session,
     spa,
@@ -36,6 +35,8 @@ from app.modules.pairing import docs as pairing_docs
 from app.modules.pairing import router as pairing
 from app.modules.steam import docs as steam_docs
 from app.modules.steam import router as steam
+from app.modules.hook import docs as hook_docs
+from app.modules.hook import router as hook
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys
@@ -67,7 +68,7 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
         version=updates.installed_version(),
         description=docs.DESCRIPTION,
         openapi_tags=[
-            {"name": docs.TAG, "description": docs.TAG_DESCRIPTION},
+            {"name": hook_docs.TAG, "description": hook_docs.TAG_DESCRIPTION},
             {"name": games_docs.GAMES_TAG, "description": games_docs.GAMES_TAG_DESCRIPTION},
             {"name": pairing_docs.PAIRING_TAG, "description": pairing_docs.PAIRING_TAG_DESCRIPTION},
             {

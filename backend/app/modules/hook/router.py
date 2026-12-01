@@ -1,5 +1,5 @@
 """API externa (la de la API key, `/api/hook/*`): única parte que sale en el Swagger. Autenticación Bearer, sin cookie
-ni Origin. Para añadir un endpoint público nuevo, cuélgalo de este router y documéntalo en `api/docs/examples.py`;
+ni Origin. Para añadir un endpoint público nuevo, cuélgalo de este router y documéntalo en `docs.py`;
 cualquier otro router sale oculto por defecto (`deps.internal_router`)."""
 
 import json
@@ -11,10 +11,11 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.services.context import AppContext
-from app.shared.api import docs
+from app.modules.hook import docs
+from app.shared.api.docs.common import R401, R429
 from app.core import protocol
 from app.core.errors import ApiError
-from app.services.hooks import SYNC_RESULT_MAX_BYTES, parse_sync_result
+from app.modules.hook.service import SYNC_RESULT_MAX_BYTES, parse_sync_result
 from app.shared.sync import resolution
 from app.shared.api.deps import Principal, body_json_limited, get_ctx, hook_any, hook_device, hook_user
 
@@ -26,7 +27,7 @@ api_log = logging.getLogger(
 # cada ruta acepta una clase de key distinta: `hook_user` (usuario: watches), `hook_any` (ping, opened: con `ckd_` es el aviso de
 # apertura de un http) o `hook_device` (dispositivo http: fingerprint, manifest, files, commit, closed). `test_apidocs` comprueba que
 # ninguna ruta de /api/hook queda sin autenticar.
-router = APIRouter(prefix="/api/hook", tags=[docs.TAG], responses={401: docs.R401, 429: docs.R429})
+router = APIRouter(prefix="/api/hook", tags=[docs.TAG], responses={401: R401, 429: R429})
 
 
 @router.get("/ping", **docs.PING)

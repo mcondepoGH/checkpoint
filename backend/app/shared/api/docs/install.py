@@ -16,9 +16,8 @@ from app.core import settings
 from app.core.errors import ApiError
 from app.shared.api.docs.common import COOKIE_NAME, SECURITY_PAIRING, SECURITY_SESSION
 
-TAG = "Avisos del lanzador (API key)"
 SECURITY = "bearerAuth"  # un solo Bearer: la key de USUARIO (`ck_...`) o la de DISPOSITIVO http (`ckd_...`)
-# Qué key acepta cada ruta publicada (debe coincidir con la dependencia de `routers/hook.py` y `routers/games.py`):
+# Qué key acepta cada ruta publicada (debe coincidir con la dependencia de `modules/hook/router.py` y `modules/games/router.py`):
 # "user" = solo `ck_`, "device" = solo `ckd_`, "any" = las dos. `patch_schema` falla con una ruta sin clasificar.
 KEY_KINDS = {
     "/api/hook/ping": "any",
@@ -38,7 +37,7 @@ KEY_KINDS = {
     "/api/pairing/pending": "session",
     "/api/pairing/pending/{request_id}/accept": "session",
     "/api/pairing/pending/{request_id}/reject": "session",
-    # Asociación de juegos de Steam (`routers/steam.py`): la Deck con su key `ckd_`; la web con sesión.
+    # Asociación de juegos de Steam (`modules/steam/router.py`): la Deck con su key `ckd_`; la web con sesión.
     "/api/steam/library": "device",
     "/api/steam/games": "device",
     "/api/steam/games/{game}/enabled": "device",
@@ -62,7 +61,6 @@ KEY_NOTES = {
     "session": "**Credencial:** la sesión web (cookie `checkpoint_session`; las escrituras comprueban `Origin`). Una API "
     "key no vale aquí.",
 }
-API_PREFIX = "/api/hook/"
 DOCS_URL = "/api/docs"
 OPENAPI_URL = "/api/openapi.json"
 ASSETS_URL = "/api/docs-assets"
@@ -112,10 +110,6 @@ DESCRIPTION = (
     "(`PUT /api/steam/games/{game}/path`).\n\n"
     "**Solo se documenta la API de la API key, la vinculación y la asociación de Steam.** El resto de rutas `/api/*` son internas de la web "
     "y pueden cambiar sin aviso."
-)
-TAG_DESCRIPTION = (
-    "Rutas `/api/hook/*`: se autentican solo con una API key (Bearer; de usuario o de dispositivo según la ruta, ver "
-    "cada operación), sin cookie ni comprobación de Origin."
 )
 
 

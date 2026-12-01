@@ -36,7 +36,7 @@ from app.shared.sync.fingerprint import (
 )
 from app.shared.sync.watcher import Watcher, _log_note
 from app.shared.users import history
-from app.services import hookfiles
+from app.modules.hook import hookfiles
 from app.shared.sync.runs import RunRegistry, game_busy
 
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: detalle por endpoint (sin secretos)
