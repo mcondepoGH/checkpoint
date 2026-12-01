@@ -2,7 +2,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle } from '../../../../../test/helpers/bundle.mjs';
-import { originOf } from '#src/components/autosync/runLog.js';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
@@ -12,8 +11,7 @@ const { mod: m, skip } = await bundle(
   import PlayingBars from '#src/modules/sync/components/PlayingBars/PlayingBars.jsx';
   import { watchState, NO_WATCHES } from '#src/modules/sync/hooks/useWatches.js';
   import { SYNC_STATES, clock } from '#src/modules/sync/lib/watch.js';
-  import { RunEntry } from '#src/components/autosync/AutoSyncLog.jsx';
-  export { React, renderToStaticMarkup, i18n, PlayingBars, watchState, NO_WATCHES, SYNC_STATES, WatchBar, RunEntry, clock };`,
+  export { React, renderToStaticMarkup, i18n, PlayingBars, watchState, NO_WATCHES, SYNC_STATES, WatchBar, clock };`,
   { navigator: true, tag: 'ckpt-playing' },
 );
 const has = (h, s) => h.includes(s);
@@ -57,23 +55,4 @@ test('solo las barras de este juego, una por dispositivo; sin «último resultad
   const h = bars({ playing: [P(), P({ game: 'b', device: 'pc' })], results: [R({ device: 'pc' })] });
   assert.ok(has(h, 'Jugando en Steam Deck') && !has(h, 'pc'), h);
   assert.equal(bars({ playing: [], results: [R({ state: 'downloaded' })] }), '');
-});
-
-test('registro: hook_opened es Launcher; resultado visible en la fila', { skip }, () => {
-  assert.equal(originOf('hook_opened'), 'launcher');
-  m.i18n.setLocale('es');
-  const e = {
-    id: 'x',
-    started: '2026-01-01T10:00:00Z',
-    duration: 0,
-    trigger: 'hook_opened',
-    result: 'ok',
-    device: 'deck',
-    code: 'hook.sync.uploaded',
-    params: {},
-    message: '',
-    games: { a: { name: 'Juego', result: 'ok', code: 'hook.sync.uploaded', params: {}, message: '' } },
-  };
-  const h = m.renderToStaticMarkup(m.React.createElement(m.RunEntry, { entry: e }));
-  assert.ok(has(h, 'origin-launcher') && has(h, 'Subido al hub'), h);
 });

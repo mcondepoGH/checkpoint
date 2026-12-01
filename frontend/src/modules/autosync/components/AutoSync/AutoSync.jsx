@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Field from '#src/shared/ui/Field/Field.jsx';
-import AutoSyncLog from './AutoSyncLog.jsx';
+import './_autosync.scss';
+import AutoSyncLog from '#src/modules/autosync/components/AutoSyncLog/AutoSyncLog.jsx';
 import { fmtDateTime, ON_CONFLICT_OPTIONS } from '#src/shared/lib/format.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import { ui } from '#src/shared/lib/errors.js';

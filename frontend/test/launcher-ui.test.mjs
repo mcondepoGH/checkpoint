@@ -11,7 +11,7 @@ const { mod: m, skip } = await bundle(
   import GameCard from '#src/modules/library/components/GameCard/GameCard.jsx';
   import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
-  import { EntryMessage, EntryDetail, RunEntry, RunLog } from '#src/components/autosync/AutoSyncLog.jsx';
+  import { EntryMessage, EntryDetail, RunEntry, RunLog } from '#src/modules/autosync/components/AutoSyncLog/AutoSyncLog.jsx';
   export { React, renderToStaticMarkup, i18n, LauncherBlock, GameCard, Tabs, CopyBox, EntryMessage, EntryDetail, RunEntry, RunLog };`,
   { navigator: true, tag: 'ckpt-launcher' },
 );
@@ -585,7 +585,7 @@ test('Registro: entrada antigua (solo message, sin device ni code) y tipo descon
 
 test('Registro: SCSS del registro sin font-size suelto y con rejilla colapsable en móvil', { skip }, async () => {
   const fs = await import('node:fs');
-  const scss = fs.readFileSync(new URL('../src/components/autosync/_autosync.scss', import.meta.url), 'utf8');
+  const scss = fs.readFileSync(new URL('../src/modules/autosync/components/AutoSync/_autosync.scss', import.meta.url), 'utf8');
   const log = scss.slice(scss.indexOf('.autosync-log'));
   assert.doesNotMatch(log, /font-size: *[\d.]/);
   assert.match(log, /font-size: v\.\$fs-/);
@@ -625,7 +625,7 @@ const LOG = [
 ];
 
 test('Filtro por origen: lógica pura (Programado = scheduled + startup, Launcher = hook + hook_closed, desconocido solo en Todos)', async () => {
-  const { filterEntries, FILTERS } = await import('#src/components/autosync/runLog.js');
+  const { filterEntries, FILTERS } = await import('#src/modules/autosync/lib/runLog.js');
   assert.deepEqual(FILTERS, ['all', 'manual', 'scheduled', 'launcher']);
   const ids = (f) =>
     filterEntries(LOG, f)

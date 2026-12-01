@@ -3,7 +3,16 @@ import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
 import { fmtDateTime, fmtDuration, RESULT_CLASS, resultText } from '#src/shared/lib/format.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import { recordText } from '#src/shared/lib/errors.js';
-import { FOLD_AFTER, MSG_ICON, FILTERS, countSummary, detailModel, filterEntries, isHookNote, originOf } from './runLog.js';
+import {
+  FOLD_AFTER,
+  MSG_ICON,
+  FILTERS,
+  countSummary,
+  detailModel,
+  filterEntries,
+  isHookNote,
+  originOf,
+} from '#src/modules/autosync/lib/runLog.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Badge from '#src/shared/ui/Badge/Badge.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
