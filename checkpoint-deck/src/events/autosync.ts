@@ -2,7 +2,7 @@
 // - `startGameWatch` (con `onRaw` opcional para diagnosticar los eventos que el filtro descarta): escucha a Steam (`SteamClient.GameSessions.RegisterForAppLifetimeNotifications`, API INTERNA sin
 //   contrato estable: una actualización de Steam puede romperla; los toasts confirman que funciona en una Deck real) y avisa al backend con (appid, abierto).
 // - `startNoticePump` + `noticeText`: recoge los avisos que deja el backend (`take_notices`) y los convierte en toasts.
-import { LastNotice, TOAST_MAX, syncError } from "./texts";
+import { LastNotice, TOAST_MAX, syncError } from "../texts";
 
 export { TOAST_MAX };
 

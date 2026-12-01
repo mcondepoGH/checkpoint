@@ -1,4 +1,4 @@
-// Lógica pura de «Sugerencias de guardado» (src/suggestions.ts). Sin Decky ni React.
+// Lógica pura de «Sugerencias de guardado» (src/utils/suggestions.ts). Sin Decky ni React.
 // Se compila con el esbuild del frontend del hub (../frontend/node_modules); sin él, se omite.
 // Ejecutar: node --test tests/suggestions.test.mjs
 import test from 'node:test';
@@ -20,7 +20,7 @@ const skip = esbuild ? false : 'falta ../frontend/node_modules/esbuild';
 
 async function load() {
   const out = join(mkdtempSync(join(tmpdir(), 'sg-')), 'sg.mjs');
-  const r = await esbuild.build({ entryPoints: [join(here, '../src/suggestions.ts')], bundle: true, format: 'esm', write: false });
+  const r = await esbuild.build({ entryPoints: [join(here, '../src/utils/suggestions.ts')], bundle: true, format: 'esm', write: false });
   writeFileSync(out, r.outputFiles[0].text);
   return import(pathToFileURL(out));
 }

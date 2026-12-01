@@ -1,4 +1,4 @@
-// Borradores del formulario «Configurar» (src/drafts.ts). Sin Decky ni React.
+// Borradores del formulario «Configurar» (src/utils/drafts.ts). Sin Decky ni React.
 // Se compila con el esbuild del frontend del hub (../frontend/node_modules); sin él, se omite.
 // Ejecutar: node --test tests/drafts.test.mjs
 import test from 'node:test';
@@ -20,7 +20,7 @@ const skip = esbuild ? false : 'falta ../frontend/node_modules/esbuild';
 
 async function load() {
   const out = join(mkdtempSync(join(tmpdir(), 'dr-')), 'dr.mjs');
-  const r = await esbuild.build({ entryPoints: [join(here, '../src/drafts.ts')], bundle: true, format: 'esm', write: false });
+  const r = await esbuild.build({ entryPoints: [join(here, '../src/utils/drafts.ts')], bundle: true, format: 'esm', write: false });
   writeFileSync(out, r.outputFiles[0].text);
   const m = await import(pathToFileURL(out));
   m.drafts.clear();

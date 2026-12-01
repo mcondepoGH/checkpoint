@@ -1,4 +1,4 @@
-// copyText (src/clipboard.ts): navigator.clipboard -> execCommand -> false, sin lanzar nunca. `navigator` y `document` falsos.
+// copyText (src/utils/clipboard.ts): navigator.clipboard -> execCommand -> false, sin lanzar nunca. `navigator` y `document` falsos.
 // Se compila con el esbuild del frontend del hub (../frontend/node_modules); sin él, se omite.
 // Ejecutar: node --test tests/clipboard.test.mjs
 import test from 'node:test';
@@ -20,7 +20,7 @@ const skip = esbuild ? false : 'falta ../frontend/node_modules/esbuild';
 
 async function load() {
   const out = join(mkdtempSync(join(tmpdir(), 'cb-')), 'cb.mjs');
-  const r = await esbuild.build({ entryPoints: [join(here, '../src/clipboard.ts')], bundle: true, format: 'esm', write: false });
+  const r = await esbuild.build({ entryPoints: [join(here, '../src/utils/clipboard.ts')], bundle: true, format: 'esm', write: false });
   writeFileSync(out, r.outputFiles[0].text);
   return import(pathToFileURL(out));
 }

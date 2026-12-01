@@ -12,7 +12,7 @@ import {
   TabId,
   Tone,
   tabDotCount,
-} from "./texts";
+} from "../texts";
 
 export interface Badge {
   tone: Tone;

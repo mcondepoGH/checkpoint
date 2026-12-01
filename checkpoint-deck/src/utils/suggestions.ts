@@ -1,6 +1,6 @@
 // Lógica pura de «Sugerencias de guardado» (sin Decky ni React): elegir la mejor ruta de un juego, decidir qué botón
 // le toca (segura / dudosa / no encontrada) y filtrar los juegos que ya están en el hub.
-import type { SavePath } from "./texts";
+import type { SavePath } from "../texts";
 
 export interface SaveGame {
   source: "steam" | "lutris";

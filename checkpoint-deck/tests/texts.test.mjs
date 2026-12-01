@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,6 +16,19 @@ try {
   /* sin esbuild: se omite */
 }
 const skip = esbuild ? false : 'falta ../frontend/node_modules/esbuild';
+
+// Lo que antes era un solo `src/index.tsx`: ahora vive repartido por carpetas. Los tests de código fuente leen su concatenación
+// (todo `src/` salvo los módulos que ya eran ficheros propios).
+const OWN = new Set(['texts.ts', 'events/autosync.ts', 'events/crash.ts', 'events/crashwatch.ts', 'components/ui.tsx', 'utils/clipboard.ts', 'utils/drafts.ts', 'utils/suggestions.ts', 'utils/panel.ts']);
+function walk(dir, base = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name), base + e.name + '/') : [base + e.name]));
+}
+const readIndex = () =>
+  walk(join(here, '../src'))
+    .filter((f) => /\.tsx?$/.test(f) && !OWN.has(f))
+    .sort()
+    .map((f) => readFileSync(join(here, '../src', f), 'utf8'))
+    .join('\n');
 
 async function load() {
   const out = join(mkdtempSync(join(tmpdir(), 'tx-')), 'tx.mjs');
@@ -159,7 +172,7 @@ test('el selector tiene texto de botón, de ayuda y del fallo conocido de Decky'
 });
 
 test('el examinador propio ya no está en la interfaz ni en el contrato con main.py', () => {
-  const src = readFileSync(join(here, '../src/index.tsx'), 'utf8');
+  const src = readIndex();
   for (const gone of ['list_dirs', 'listDirs', 'Browsed', 'BROWSE_USE', 'BROWSE_UP', 'browseTo', 'useBrowsed']) {
     assert.ok(!src.includes(gone), gone);
   }
@@ -177,10 +190,11 @@ test('el último aviso tiene texto corto en español', { skip }, async () => {
 });
 
 test('«Actividad reciente» ya no existe en textos, panel ni backend', () => {
-  for (const f of ['../src/index.tsx', '../src/texts.ts', '../src/autosync.ts', '../main.py', '../py_modules/checkpoint_auto.py']) {
+  for (const f of ['../src/texts.ts', '../src/events/autosync.ts', '../main.py', '../py_modules/checkpoint_auto.py']) {
     const s = readFileSync(join(here, f), 'utf8');
     assert.doesNotMatch(s, /Actividad reciente|get_activity|getActivity|ACTIVITY_|ActivityItem|activityLine|Sin actividad/, f);
   }
+  assert.doesNotMatch(readIndex(), /Actividad reciente|get_activity|getActivity|ACTIVITY_|ActivityItem|activityLine|Sin actividad/, 'src (resto)');
 });
 
 test('el interruptor de juegos sin configurar tiene texto corto y el contador no da nombres', { skip }, async () => {
@@ -201,7 +215,7 @@ test('unconfiguredView decide qué se muestra según el interruptor y el conteo'
 });
 
 test('el panel usa el interruptor con get_prefs y set_pref', () => {
-  const src = readFileSync(join(here, '../src/index.tsx'), 'utf8');
+  const src = readIndex();
   assert.match(src, /callable<[^>]*>\("get_prefs"\)/);
   assert.match(src, /callable<[^\n]*>\("set_pref"\)/);
   assert.match(src, /SHOW_UNCONFIGURED_LABEL/);
@@ -209,16 +223,17 @@ test('el panel usa el interruptor con get_prefs y set_pref', () => {
 });
 
 test('la interfaz no llama a ningún método que instale: ni install_update ni botón de descarga', () => {
-  const src = readFileSync(join(here, '../src/index.tsx'), 'utf8');
+  const src = readIndex();
   assert.doesNotMatch(src, /install_update|installUpdate|describeInstall|Descargar el zip|Actualizar a /);
   assert.match(src, /check_update/);
 });
 
 test('el panel y el backend ya no ofrecen probar avisos', () => {
-  for (const f of ['../src/index.tsx', '../src/texts.ts', '../src/autosync.ts', '../main.py']) {
+  for (const f of ['../src/texts.ts', '../src/events/autosync.ts', '../main.py']) {
     const s = readFileSync(join(here, f), 'utf8');
     assert.doesNotMatch(s, /Probar aviso|test_notice|testNotice|NOTICE_TEST_BODY/, f);
   }
+  assert.doesNotMatch(readIndex(), /Probar aviso|test_notice|testNotice|NOTICE_TEST_BODY/, 'src (resto)');
 });
 
 test('copiar la dirección: botón y mensajes de éxito y de fallo', { skip }, async () => {
@@ -277,7 +292,7 @@ test('los atajos de Steam salen marcados como «Atajo» en sin configurar', { sk
   assert.equal(t.pathHelp('', 'lutris'), t.NO_PATH_LUTRIS);
   assert.equal(t.pathHelp('', ''), t.NO_PATH_FOUND);
   assert.equal(t.pathHelp('/x', 'proton'), t.PATH_FOUND.proton);
-  const src = readFileSync(join(here, '../src/index.tsx'), 'utf8');
+  const src = readIndex();
   assert.match(src, /unconfiguredDescription\(appid, source\)/);
   assert.match(src, /SHORTCUT_HELP/);
 });
@@ -393,7 +408,7 @@ test('filesText: singular solo con 1 fichero exacto; truncado → «1+ ficheros�
   assert.equal(filesText(null), '0 ficheros');
   assert.equal(filesText(3), '3 ficheros');
   assert.equal(filesText(1, true), '1+ ficheros');
-  const src = readFileSync(join(here, '../src/index.tsx'), 'utf8');
+  const src = readIndex();
   assert.doesNotMatch(src, /\? "fichero" : "ficheros"/);
   assert.doesNotMatch(src, /files(?: \?\? 0)?\} ficheros/);
 });

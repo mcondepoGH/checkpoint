@@ -4,10 +4,10 @@ import { ReactNode, useEffect, useRef } from "react";
 import { DialogButton, Focusable } from "@decky/ui";
 import { toaster } from "@decky/api";
 import { FaCheckCircle, FaExclamationTriangle, FaInfoCircle, FaTimesCircle } from "react-icons/fa";
-import { LONG_TEXT_STYLE, tabScrollLeft } from "./panel";
-import type { Badge as BadgeData, Banner, ProgressRow, TabDot } from "./panel";
-import { ToastKind, toastDuration } from "./autosync";
-import { TAB_DOT_ATTENTION, TAB_DOT_UPDATE, TAB_LABELS, TAB_ORDER, TONE_ICON, TabId, Tone } from "./texts";
+import { LONG_TEXT_STYLE, tabScrollLeft } from "../utils/panel";
+import type { Badge as BadgeData, Banner, ProgressRow, TabDot } from "../utils/panel";
+import { ToastKind, toastDuration } from "../events/autosync";
+import { TAB_DOT_ATTENTION, TAB_DOT_UPDATE, TAB_LABELS, TAB_ORDER, TONE_ICON, TabId, Tone } from "../texts";
 
 export const TONE_COLOR: Record<Tone, string> = { ok: "#52c98f", info: "#6cb8ff", warn: "#f2bd4b", err: "#ff9d94", nf: "#93a1b2" };
 const TONE_BG: Record<Tone, string> = { ok: "#52c98f22", info: "#6cb8ff22", warn: "#f2bd4b22", err: "#ff9d9422", nf: "#93a1b222" };

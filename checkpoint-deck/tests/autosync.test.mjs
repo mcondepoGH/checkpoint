@@ -1,4 +1,4 @@
-// Detección de abrir/cerrar juegos y toasts (src/autosync.ts). Sin Decky ni Steam: `SteamClient` falso.
+// Detección de abrir/cerrar juegos y toasts (src/events/autosync.ts). Sin Decky ni Steam: `SteamClient` falso.
 // Se compila con el esbuild del frontend del hub (../frontend/node_modules); sin él, se omite.
 // Ejecutar: node --test tests/autosync.test.mjs
 import test from 'node:test';
@@ -20,7 +20,7 @@ const skip = esbuild ? false : 'falta ../frontend/node_modules/esbuild';
 
 async function load() {
   const out = join(mkdtempSync(join(tmpdir(), 'as-')), 'as.mjs');
-  const r = await esbuild.build({ entryPoints: [join(here, '../src/autosync.ts')], bundle: true, format: 'esm', write: false });
+  const r = await esbuild.build({ entryPoints: [join(here, '../src/events/autosync.ts')], bundle: true, format: 'esm', write: false });
   writeFileSync(out, r.outputFiles[0].text);
   return import(pathToFileURL(out));
 }

@@ -1,4 +1,4 @@
-// Captura de fallos del panel (src/crashwatch.ts, port del hub). Sin Decky ni navegador: `window` falso.
+// Captura de fallos del panel (src/events/crashwatch.ts, port del hub). Sin Decky ni navegador: `window` falso.
 // Se compila con el esbuild del frontend del hub (../frontend/node_modules); sin él, se omite.
 // Ejecutar: node --test tests/crashwatch.test.mjs
 import test from 'node:test';
@@ -20,7 +20,7 @@ const skip = esbuild ? false : 'falta ../frontend/node_modules/esbuild';
 
 async function load() {
   const out = join(mkdtempSync(join(tmpdir(), 'cw-')), 'cw.mjs');
-  const r = await esbuild.build({ entryPoints: [join(here, '../src/crashwatch.ts')], bundle: true, format: 'esm', write: false });
+  const r = await esbuild.build({ entryPoints: [join(here, '../src/events/crashwatch.ts')], bundle: true, format: 'esm', write: false });
   writeFileSync(out, r.outputFiles[0].text);
   return import(pathToFileURL(out));
 }

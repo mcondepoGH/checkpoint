@@ -1,10 +1,10 @@
-// Lógica pura del panel por pestañas (src/panel.ts + textos nuevos de src/texts.ts). Sin Decky ni React.
+// Lógica pura del panel por pestañas (src/utils/panel.ts + textos nuevos de src/texts.ts). Sin Decky ni React.
 // Se compila con el esbuild del frontend del hub (../frontend/node_modules); sin él, se omite.
 // Ejecutar: node --test tests/panel.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,6 +18,19 @@ try {
 }
 const skip = esbuild ? false : 'falta ../frontend/node_modules/esbuild';
 
+// Lo que antes era un solo `src/index.tsx`: ahora vive repartido por carpetas. Los tests de código fuente leen su concatenación
+// (todo `src/` salvo los módulos que ya eran ficheros propios).
+const OWN = new Set(['texts.ts', 'events/autosync.ts', 'events/crash.ts', 'events/crashwatch.ts', 'components/ui.tsx', 'utils/clipboard.ts', 'utils/drafts.ts', 'utils/suggestions.ts', 'utils/panel.ts']);
+function walk(dir, base = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name), base + e.name + '/') : [base + e.name]));
+}
+const readIndex = () =>
+  walk(join(here, '../src'))
+    .filter((f) => /\.tsx?$/.test(f) && !OWN.has(f))
+    .sort()
+    .map((f) => readFileSync(join(here, '../src', f), 'utf8'))
+    .join('\n');
+
 async function load(entry) {
   const out = join(mkdtempSync(join(tmpdir(), 'pn-')), 'pn.mjs');
   const r = await esbuild.build({ entryPoints: [join(here, '../src/', entry)], bundle: true, format: 'esm', write: false });
@@ -29,7 +42,7 @@ const G = (o = {}) => ({ id: 'g', name: 'Juego', appid: 1, enabled: true, state:
 const H = (o = {}) => ({ link: 'linked', online: true, outdated: false, playing: null, running: false, conflicts: 0, errors: 0, ...o });
 
 test('homeStatus: prioridad de estados y forma con texto', { skip }, async () => {
-  const { homeStatus } = await load('panel.ts');
+  const { homeStatus } = await load('utils/panel.ts');
   assert.deepEqual(homeStatus(H()), { tone: 'ok', label: 'Todo al día' });
   assert.equal(homeStatus(H({ link: 'unlinked' })).label, 'Sin vincular');
   assert.equal(homeStatus(H({ link: 'waiting' })).label, 'Esperando aceptación');
@@ -43,7 +56,7 @@ test('homeStatus: prioridad de estados y forma con texto', { skip }, async () =>
 });
 
 test('gameBadge: un desactivado manda sobre el estado; desconocidos caen en «Sin comprobar»', { skip }, async () => {
-  const { gameBadge } = await load('panel.ts');
+  const { gameBadge } = await load('utils/panel.ts');
   assert.deepEqual(gameBadge('upload'), { tone: 'info', label: 'Por subir' });
   assert.deepEqual(gameBadge('conflict', false), { tone: 'nf', label: 'Desactivado' });
   assert.deepEqual(gameBadge('algo_raro'), { tone: 'nf', label: 'Sin comprobar' });
@@ -51,7 +64,7 @@ test('gameBadge: un desactivado manda sobre el estado; desconocidos caen en «Si
 });
 
 test('countStates / playingGame ignoran los desactivados', { skip }, async () => {
-  const { countStates, playingGame, conflictGames } = await load('panel.ts');
+  const { countStates, playingGame, conflictGames } = await load('utils/panel.ts');
   const games = [G({ id: 'a', state: 'upload' }), G({ id: 'b', state: 'conflict', appid: 2 }), G({ id: 'c', state: 'conflict', enabled: false, appid: 3 }), G({ id: 'd', state: 'error', appid: null })];
   assert.deepEqual(countStates(games), { upload: 1, download: 0, conflict: 1, error: 1 });
   assert.deepEqual(conflictGames(games).map((g) => g.id), ['b']);
@@ -61,7 +74,7 @@ test('countStates / playingGame ignoran los desactivados', { skip }, async () =>
 });
 
 test('tally: conflictos y errores no frenan; juego abierto no es error; cortes dejan «a medias»', { skip }, async () => {
-  const { tally } = await load('panel.ts');
+  const { tally } = await load('utils/panel.ts');
   const plan = ['a', 'b', 'c', 'd', 'e', 'f'];
   const t = tally(plan, {
     a: { state: 'uploaded' }, b: { state: 'downloaded' }, c: { state: 'conflict' }, d: { state: 'error', code: 'file_changed' },
@@ -77,7 +90,7 @@ test('tally: conflictos y errores no frenan; juego abierto no es error; cortes d
 });
 
 test('progressRows: hecho, en curso, en espera, fallo, conflicto, abierto y sin sincronizar', { skip }, async () => {
-  const { progressRows } = await load('panel.ts');
+  const { progressRows } = await load('utils/panel.ts');
   const names = { a: 'A', b: 'B', c: 'C', d: 'D', e: 'E', f: 'F', g: 'G' };
   const rows = progressRows(['a', 'b', 'c', 'd', 'e', 'f', 'g'], {
     a: { state: 'uploaded' }, b: { state: 'downloaded' }, c: { state: 'error', code: 'io_error' }, d: { state: 'conflict' }, e: { state: 'error', code: 'game_running' },
@@ -92,7 +105,7 @@ test('progressRows: hecho, en curso, en espera, fallo, conflicto, abierto y sin 
 });
 
 test('summaryLevel', { skip }, async () => {
-  const { summaryLevel } = await load('panel.ts');
+  const { summaryLevel } = await load('utils/panel.ts');
   const t = (o) => ({ up: 0, down: 0, conf: 0, err: 0, skipped: 0, left: 0, interrupted: false, ...o });
   assert.equal(summaryLevel(t({ up: 2 })), 'ok');
   assert.equal(summaryLevel(t({ conf: 1 })), 'warn');
@@ -115,7 +128,7 @@ test('summaryText y summaryToast: singular/plural, al día y tope de 45 caracter
 });
 
 test('syncBlockReason y canSyncRest', { skip }, async () => {
-  const { syncBlockReason, canSyncRest } = await load('panel.ts');
+  const { syncBlockReason, canSyncRest } = await load('utils/panel.ts');
   const g = (o) => ({ link: 'linked', online: true, outdated: false, playing: null, running: false, ...o });
   assert.equal(syncBlockReason(g()), null);
   assert.equal(syncBlockReason(g({ playing: 'Hades' })), 'Hades está abierto: se sincroniza solo al cerrarlo.');
@@ -130,7 +143,7 @@ test('syncBlockReason y canSyncRest', { skip }, async () => {
 });
 
 test('firstPlan y firstConfirm: lo que baja, sube, se salta y queda en conflicto', { skip }, async () => {
-  const { firstPlan } = await load('panel.ts');
+  const { firstPlan } = await load('utils/panel.ts');
   const { firstConfirm } = await load('texts.ts');
   const p = firstPlan([G({ state: 'download' }), G({ state: 'download' }), G({ state: 'upload' }), G({ state: 'conflict' }), G({ enabled: false, state: 'download' }), G({ state: 'no_path' }), G({ state: 'up_to_date' })]);
   assert.deepEqual(p, { down: 2, up: 1, conflicts: 1, skipped: 2 });
@@ -149,7 +162,7 @@ const B = (o = {}) => ({
 const T = (o = {}) => ({ up: 0, down: 0, conf: 0, err: 0, skipped: 0, left: 0, interrupted: false, ...o });
 
 test('banners: sin vincular solo avisa fuera de Inicio y sin vincular nada más', { skip }, async () => {
-  const { banners } = await load('panel.ts');
+  const { banners } = await load('utils/panel.ts');
   assert.deepEqual(banners(B({ link: 'unlinked', tab: 'home' })), []);
   const b = banners(B({ link: 'unlinked', tab: 'set', conflict: 'X', playing: 'Y' }));
   assert.equal(b.length, 1);
@@ -158,7 +171,7 @@ test('banners: sin vincular solo avisa fuera de Inicio y sin vincular nada más'
 });
 
 test('banners: máximo 2 por prioridad; sin banner de resumen', { skip }, async () => {
-  const { banners } = await load('panel.ts');
+  const { banners } = await load('utils/panel.ts');
   const b = banners(B({ summary: T({ up: 1, conf: 1 }), outdated: true, online: false, playing: 'Hades', conflict: 'Cuphead' }));
   assert.deepEqual(b.map((x) => x.id), ['outdated', 'offline']);
   const c = banners(B({ online: false, playing: 'Hades', conflict: 'Cuphead', failed: true }));
@@ -167,7 +180,7 @@ test('banners: máximo 2 por prioridad; sin banner de resumen', { skip }, async 
 });
 
 test('banners: sincronización cortada ofrece reintentar o probar la conexión; sin resumen mientras corre', { skip }, async () => {
-  const { banners } = await load('panel.ts');
+  const { banners } = await load('utils/panel.ts');
   const cut = T({ up: 1, left: 3, interrupted: true });
   assert.equal(banners(B({ summary: cut }))[0].action.kind, 'retry');
   assert.match(banners(B({ summary: cut }))[0].text, /^Quedaron 3 juegos sin sincronizar\./);
@@ -186,7 +199,7 @@ test('banners: sincronización cortada ofrece reintentar o probar la conexión; 
 });
 
 test('banners: dispositivo nuevo, actualización y conflicto con su acción', { skip }, async () => {
-  const { banners } = await load('panel.ts');
+  const { banners } = await load('utils/panel.ts');
   const f = banners(B({ firstSync: true }));
   assert.equal(f[0].id, 'first');
   assert.equal(f[0].action.kind, 'sync_all');
@@ -205,7 +218,7 @@ test('banners: dispositivo nuevo, actualización y conflicto con su acción', { 
 const TI = (o = {}) => ({ link: 'linked', conflicts: 0, errors: 0, pending: 0, showPending: true, updateAvailable: false, ...o });
 
 test('tabDot y tabDisabled', { skip }, async () => {
-  const { tabDot, tabDisabled } = await load('panel.ts');
+  const { tabDot, tabDisabled } = await load('utils/panel.ts');
   assert.equal(tabDot('games', TI()), null);
   assert.deepEqual(tabDot('games', TI({ conflicts: 1 })), { kind: 'attention' });
   assert.deepEqual(tabDot('games', TI({ errors: 1 })), { kind: 'attention' });
@@ -224,7 +237,7 @@ test('tabDot y tabDisabled', { skip }, async () => {
 });
 
 test('stepTab: L1/R1 saltan las desactivadas y no dan la vuelta', { skip }, async () => {
-  const { stepTab } = await load('panel.ts');
+  const { stepTab } = await load('utils/panel.ts');
   assert.equal(stepTab('home', 1, true), 'games');
   assert.equal(stepTab('games', -1, true), 'home');
   assert.equal(stepTab('home', -1, true), 'home');
@@ -235,7 +248,7 @@ test('stepTab: L1/R1 saltan las desactivadas y no dan la vuelta', { skip }, asyn
 });
 
 test('whenText y latestSync', { skip }, async () => {
-  const { whenText, latestSync } = await load('panel.ts');
+  const { whenText, latestSync } = await load('utils/panel.ts');
   const now = new Date(2026, 10, 16, 15, 0, 0);
   const at = (d, h, m) => new Date(2026, 10, d, h, m, 0).getTime() / 1000;
   assert.equal(whenText(at(16, 9, 5), now), 'hoy 09:05');
@@ -248,7 +261,7 @@ test('whenText y latestSync', { skip }, async () => {
 });
 
 test('VersionNotifier avisa una vez por versión; updatedTo solo si cambió', { skip }, async () => {
-  const { VersionNotifier, hasUpdate, updatedTo } = await load('panel.ts');
+  const { VersionNotifier, hasUpdate, updatedTo } = await load('utils/panel.ts');
   const n = new VersionNotifier();
   assert.equal(n.shouldToast('1.3.0'), true);
   assert.equal(n.shouldToast('1.3.0'), false);
@@ -283,7 +296,7 @@ test('textos nuevos: toasts de menos de 45 caracteres', { skip }, async () => {
 });
 
 test('gameExpanded: plegada salvo conflicto o error activados; lo que elige el usuario manda', { skip }, async () => {
-  const { gameExpanded } = await load('panel.ts');
+  const { gameExpanded } = await load('utils/panel.ts');
   for (const st of ['up_to_date', 'upload', 'download', 'unknown', 'no_path', 'missing_dir']) assert.equal(gameExpanded(G({ state: st })), false, st);
   assert.equal(gameExpanded(G({ state: 'conflict' })), true);
   assert.equal(gameExpanded(G({ state: 'error' })), true);
@@ -293,7 +306,7 @@ test('gameExpanded: plegada salvo conflicto o error activados; lo que elige el u
 });
 
 test('tabScrollLeft: centra la pestaña, sin pasarse y sin scroll si caben', { skip }, async () => {
-  const { tabScrollLeft } = await load('panel.ts');
+  const { tabScrollLeft } = await load('utils/panel.ts');
   // 6 pestañas de 100 px en 400 px de barra (scrollWidth 600): máximo 200
   assert.equal(tabScrollLeft(0, 100, 400, 600), 0); // la primera
   assert.equal(tabScrollLeft(100, 100, 400, 600), 0); // aún no hace falta
@@ -304,7 +317,7 @@ test('tabScrollLeft: centra la pestaña, sin pasarse y sin scroll si caben', { s
 });
 
 test('texto largo: salta de línea sin elipsis y con scroll solo por altura máxima', { skip }, async () => {
-  const { LONG_TEXT_STYLE, LONG_TEXT_MAX_HEIGHT } = await load('panel.ts');
+  const { LONG_TEXT_STYLE, LONG_TEXT_MAX_HEIGHT } = await load('utils/panel.ts');
   assert.equal(LONG_TEXT_STYLE.whiteSpace, 'pre-wrap');
   assert.equal(LONG_TEXT_STYLE.overflowWrap, 'anywhere');
   assert.equal(LONG_TEXT_STYLE.maxHeight, LONG_TEXT_MAX_HEIGHT);
@@ -313,15 +326,15 @@ test('texto largo: salta de línea sin elipsis y con scroll solo por altura máx
 });
 
 test('«Último aviso» y «Fallos detectados» pintan el texto largo con LongText (sin Field, que corta)', () => {
-  const idx = readFileSync(join(here, '../src/index.tsx'), 'utf8');
+  const idx = readIndex();
   assert.match(idx, /<LongText>\{lastNoticeText\(notice\)\}<\/LongText>/);
-  const crash = idx.slice(idx.indexOf('function CrashNotices'), idx.indexOf('// ---- textos (español)'));
+  const crash = readFileSync(join(here, '../src/components/CrashNotices.tsx'), 'utf8');
   assert.match(crash, /<LongText/);
   assert.doesNotMatch(crash, /<Field /);
 });
 
 test('FolderChanges: solo recuerda el último cambio; sin ruta anterior o con la misma no hay Deshacer', { skip }, async () => {
-  const { FolderChanges } = await load('panel.ts');
+  const { FolderChanges } = await load('utils/panel.ts');
   const f = new FolderChanges();
   let n = 0;
   f.subscribe(() => n++);
@@ -340,7 +353,7 @@ test('FolderChanges: solo recuerda el último cambio; sin ruta anterior o con la
 });
 
 test('FolderChanges: el error se recuerda por juego y se limpia; un cambio bien hecho lo borra', { skip }, async () => {
-  const { FolderChanges } = await load('panel.ts');
+  const { FolderChanges } = await load('utils/panel.ts');
   const f = new FolderChanges();
   f.fail('a', 'texto');
   assert.equal(f.errorOf('a'), 'texto');
@@ -353,7 +366,7 @@ test('FolderChanges: el error se recuerda por juego y se limpia; un cambio bien 
 });
 
 test('FolderChanges: subscribe devuelve la baja', { skip }, async () => {
-  const { FolderChanges } = await load('panel.ts');
+  const { FolderChanges } = await load('utils/panel.ts');
   const f = new FolderChanges();
   let n = 0;
   const off = f.subscribe(() => n++);
@@ -364,7 +377,7 @@ test('FolderChanges: subscribe devuelve la baja', { skip }, async () => {
 });
 
 test('changeFolderBlock: con el juego abierto se desactiva y dice por qué; con una tarea en marcha, sin texto', { skip }, async () => {
-  const { changeFolderBlock } = await load('panel.ts');
+  const { changeFolderBlock } = await load('utils/panel.ts');
   assert.deepEqual(changeFolderBlock({ playing: false, busy: false }), { disabled: false, hint: null });
   assert.deepEqual(changeFolderBlock({ playing: true, busy: false }), { disabled: true, hint: 'Cierra el juego para cambiar la carpeta' });
   assert.deepEqual(changeFolderBlock({ playing: false, busy: true }), { disabled: true, hint: null });
@@ -372,7 +385,7 @@ test('changeFolderBlock: con el juego abierto se desactiva y dice por qué; con 
 });
 
 test('FolderChanges: avisa «changed» al aplicar o deshacer y «error» al fallar o limpiar el error', { skip }, async () => {
-  const { FolderChanges } = await load('panel.ts');
+  const { FolderChanges } = await load('utils/panel.ts');
   const f = new FolderChanges();
   const seen = [];
   f.subscribe((k) => seen.push(k));
