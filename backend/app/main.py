@@ -25,7 +25,7 @@ from app.api.routers import (
     sync,
 )
 from app.api.routers import scheduler as scheduler_router
-from app.api.routers import updates as updates_router
+from app.modules.updates import router as updates_router
 from app.modules.versions import router as versions
 from app.modules.devices import router as devices
 from app.modules.orphans import router as orphans

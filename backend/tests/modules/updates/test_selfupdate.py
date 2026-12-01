@@ -1,4 +1,4 @@
-"""Actualización con un clic (services/selfupdate.py + endpoints /api/updates/install). Sin red ni Windows: el abridor
+"""Actualización con un clic (modules/updates/service.py + endpoints /api/updates/install). Sin red ni Windows: el abridor
 HTTP, el lanzador del instalador y la salida del proceso se inyectan."""
 
 import hashlib
@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from app.shared.api.auth import Auth
 from app.core import settings, updates
 from app.main import create_app
-from app.services import selfupdate
+from app.modules.updates import service as selfupdate
 from app.shared.sync.runs import RunRegistry
 
 from test_api import PW, login
@@ -412,10 +412,10 @@ def make_linux(tmp_path, monkeypatch, *, tar=None, supported=True, busy=False, p
 # ---- supported() en Linux ----
 @pytest.fixture
 def native(tmp_path, monkeypatch):
-    """Instalación nativa de mentira: <base>/<ver>/{.instalado,backend/app/services} y <base>/current -> <ver>."""
+    """Instalación nativa de mentira: <base>/<ver>/{.instalado,backend/app/modules/updates} y <base>/current -> <ver>."""
     as_linux(monkeypatch)
     root = tmp_path / "checkpoint-app" / "0.4.2"
-    (root / "backend" / "app" / "services").mkdir(parents=True)
+    (root / "backend" / "app" / "modules" / "updates").mkdir(parents=True)
     (root / ".instalado").write_text("", encoding="utf-8")
     (root.parent / "current").symlink_to("0.4.2")
     monkeypatch.setattr(selfupdate, "app_root", lambda: root)
@@ -680,7 +680,7 @@ def test_extraccion_borra_restos_de_un_intento_anterior(tmp_path):
 
 
 # ---- extremo a extremo (sin systemd real): build.sh -> actualizador -> install.sh --upgrade --dry-run ----
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[4]
 
 
 @pytest.mark.slow

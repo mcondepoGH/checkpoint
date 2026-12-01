@@ -54,8 +54,8 @@ class UpdateError(Exception):
 
 
 def app_root() -> Path:
-    """Carpeta de la versión que corre (<base>/<versión>), según dónde está este módulo: <raíz>/backend/app/services."""
-    return Path(__file__).resolve().parents[3]
+    """Carpeta de la versión que corre (<base>/<versión>), según dónde está este módulo: <raíz>/backend/app/modules/updates."""
+    return Path(__file__).resolve().parents[4]
 
 
 def _linux_native_install() -> bool:

@@ -13,7 +13,7 @@ from app.modules.orphans import service as orphans
 from app.services.hooks import HookService
 from app.services.pairing import PairingService
 from app.shared.sync.runs import RunRegistry, game_busy
-from app.services.selfupdate import SelfUpdater, sync_running
+from app.modules.updates.service import SelfUpdater, sync_running
 from app.services.steam import SteamService
 
 
