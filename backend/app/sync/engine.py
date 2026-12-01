@@ -358,6 +358,8 @@ def _do_sync(
                 _set(status, "ok", "err.sync.already_synced")
                 L("ya sincronizado: nada que hacer")
             remember(next(iter(fps.values())).hash)
+            if not dry_run:  # un exceso previo de versiones (límite bajado, caminos antiguos) se corrige aquí
+                prune_versions(data_dir, game, cfg.versions_limit(game), L)
             return
 
         if d["kind"] == "conflict":
@@ -468,6 +470,7 @@ def _do_sync(
             )
             status["failed"] = sorted(failed)
             L("sincronización PARCIAL: baseline sin actualizar; se completará en la próxima ejecución")
+            prune_versions(data_dir, game, cfg.versions_limit(game), L, protect=new_version)  # sin tocar el baseline
             return
         # 7. Baseline y poda (solo tras éxito, no en dry-run; dentro del lock del juego).
         finish_hub_update(data_dir, game, cfg.versions_limit(game), new_version, {k: wh for k in fps}, L)

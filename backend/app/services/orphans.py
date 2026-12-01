@@ -13,14 +13,14 @@ import os
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List
+from typing import Callable, Dict, List, Optional
 
 from ..config.models import Config
 from ..core import settings
 from ..sync import locking
 from ..sync import trash
 from ..sync.trash import TrashError as TrashError, plain_name
-from ..sync.versions import VERSION_RE, _fmt, _version_key
+from ..sync.versions import VERSION_RE, _fmt, _version_key, prune_versions
 
 api_log = logging.getLogger("checkpoint.api")
 
@@ -347,6 +347,7 @@ def relocate(cfg_fn: Callable[[], Config], data_dir, item_id: str, token: str, t
         except (OSError, TrashError, shutil.Error):
             _undo(done, made, entry)
             raise TrashError("err.orphans.relocate_failed") from None
+        prune_versions(data, target, cfg.versions_limit(target), api_log.info)  # las sumadas no deben pasar del límite
     finally:
         for h in handles:
             h.release()
@@ -389,9 +390,10 @@ def list_trash(data_dir, ttl_days: float) -> List[dict]:
     return out
 
 
-def restore_from_trash(data_dir, entry_name: str, index: int) -> None:
+def restore_from_trash(data_dir, entry_name: str, index: int, cfg_fn: Optional[Callable[[], Config]] = None) -> None:
     """Devuelve a `data/` el elemento `index` de la entrada `entry_name`. No pisa nada: si algún destino existe,
-    `err.orphans.restore_conflict`. Con el lock del juego (`err.orphans.busy` si hay una operación en curso)."""
+    `err.orphans.restore_conflict`. Con el lock del juego (`err.orphans.busy` si hay una operación en curso).
+    Con `cfg_fn`, si el juego sigue en la config se poda a su límite de versiones tras restaurar."""
     data = Path(data_dir)
     if not isinstance(entry_name, str) or not VERSION_RE.match(entry_name):
         raise TrashError("err.orphans.trash_unknown")
@@ -412,6 +414,9 @@ def restore_from_trash(data_dir, entry_name: str, index: int) -> None:
         raise TrashError("err.orphans.busy") from None
     try:
         trash.restore_moves(data, entry, moves)
+        cfg = cfg_fn() if cfg_fn is not None else None
+        if cfg is not None and game in cfg.games:
+            prune_versions(data, game, cfg.versions_limit(game), api_log.info)
     finally:
         handle.release()
     item["restored"] = True

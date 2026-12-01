@@ -254,3 +254,25 @@ def test_deck_plugin_info_exposes_checkpoint_protocol(client, tmp_path, monkeypa
     deckplugin._cache.clear()
     z.write_bytes(zip_with({"version": "0.1.0"}))
     assert client.get("/api/deck/plugin/info").json()["protocol"] is None
+
+
+def test_guardar_limite_mas_bajo_poda_sin_sincronizar(client, tmp_path):
+    login(client)
+    cfg = {
+        **CFG,
+        "max_versions": 5,
+        "games": {"g": {"name": "g", "devices": ["a"], "paths": {"a": "/x"}}},
+    }
+    v0 = client.get("/api/config").json()["version"]
+    v1 = client.put("/api/config", json={"config": cfg, "base_version": v0}).json()["version"]
+    vroot = tmp_path / "data" / "versions" / "g"
+    for i in range(1, 6):
+        d = vroot / f"2026-01-0{i}_100000" / "a"
+        d.mkdir(parents=True)
+        (d / "s.sav").write_text("x", encoding="utf-8")
+    assert client.get("/api/versions/g/limit").json()["count"] == 5
+    r = client.put("/api/config", json={"config": {**cfg, "max_versions": 3}, "base_version": v1})
+    assert r.status_code == 200
+    lim = client.get("/api/versions/g/limit").json()
+    assert lim["count"] == 3 and lim["max"] == 3
+    assert sorted(p.name for p in vroot.iterdir()) == [f"2026-01-0{i}_100000" for i in (3, 4, 5)]

@@ -107,7 +107,10 @@ def prune_versions(
         key=lambda d: _version_key(d.name),
     )
     done: List[str] = []
-    for d in dirs[: max(0, len(dirs) - keep)]:
+    left = len(dirs)
+    for d in dirs:  # de la más antigua a la más reciente; si un borrado falla se sigue con la siguiente
+        if left <= keep:
+            break
         if d.name == protect or d.resolve().parent != base:
             continue
         try:
@@ -116,8 +119,11 @@ def prune_versions(
             log(f"no se pudo eliminar la versión {d.name}: {e}")
             continue
         done.append(d.name)
+        left -= 1
     if done:
         log(f"poda (máx. {keep}): eliminadas {len(done)} versiones antiguas: {', '.join(done)}")
+    if left > keep:
+        log(f"poda (máx. {keep}): no se alcanzó el límite, quedan {left} versiones")
     return done
 
 

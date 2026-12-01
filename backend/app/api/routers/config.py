@@ -10,6 +10,7 @@ from ...config.store import Conflict, InvalidConfig, config_events_gen, diff_con
 from ...core import bootstrap, runtime
 from ...core.errors import ApiError, error_response
 from ...services.context import AppContext
+from ...services.versions import prune_all
 from ...services.devices import check_device, prune_device_keys, prune_removed_device_data
 from ..deps import body_json, get_ctx, internal_router
 
@@ -111,6 +112,7 @@ async def put_config(request: Request, ctx: AppContext = Depends(get_ctx)):
     api_log.debug("config guardada: base=%s", base)
     prune_device_keys(store, ctx.auth.user)  # fuera las keys de dispositivos borrados o que dejaron de ser `http`
     prune_removed_device_data(before, store)  # y sus metadatos (nunca versiones ni hub)
+    prune_all(store.snapshot().cfg)  # un límite de versiones más bajo se aplica al guardar
     return {**res, "config": store.snapshot().as_dict()}
 
 
@@ -143,6 +145,7 @@ async def restore_config(request: Request, ctx: AppContext = Depends(get_ctx)):
     api_log.debug("config restaurada: backup=%r base=%s", body.get("name"), base)
     prune_device_keys(store, ctx.auth.user)  # fuera las keys de dispositivos borrados o que dejaron de ser `http`
     prune_removed_device_data(before, store)  # y sus metadatos (nunca versiones ni hub)
+    prune_all(store.snapshot().cfg)  # un límite de versiones más bajo se aplica al guardar
     return {**res, "config": store.snapshot().as_dict()}
 
 

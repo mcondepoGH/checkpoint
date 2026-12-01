@@ -5,7 +5,9 @@ import logging
 from ..config.models import Config
 from ..core import settings
 from ..core.errors import ApiError, describe_code
+from ..sync import locking
 from ..sync.engine import SyncAbort, count_versions, current_state, latest_version, list_versions, restore_version
+from ..sync.versions import prune_versions
 
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: detalle por endpoint (sin secretos)
 
@@ -27,6 +29,25 @@ def limit_of(cfg: Config, game: str) -> dict:
     }
     api_log.debug("versions limit: juego=%s %s", game, out)
     return out
+
+
+def prune_all(cfg: Config) -> None:
+    """Poda cada juego a su límite vigente (0 = sin límite). Se llama tras guardar la config: bajar `max_versions` o
+    `keep_versions` aplica ya, sin esperar a una sincronización. Con el lock de cada juego; si está ocupado se omite
+    (la próxima sincronización lo poda)."""
+    for game in cfg.games:
+        keep = cfg.versions_limit(game)
+        if keep <= 0:
+            continue
+        try:
+            handle = locking.acquire(settings.DATA_DIR / "locks" / f"{game}.lock")
+        except locking.LockBusy:
+            api_log.debug("poda tras guardar la config: juego=%s ocupado, se omite", game)
+            continue
+        try:
+            prune_versions(settings.DATA_DIR, game, keep, api_log.info)
+        finally:
+            handle.release()
 
 
 def restore(cfg: Config, game: str, body: dict) -> dict:

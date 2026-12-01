@@ -75,8 +75,15 @@ async def restore_trash(request: Request, ctx: AppContext = Depends(get_ctx)):
     entry, item = body.get("entry"), body.get("item")
     if not isinstance(entry, str) or not isinstance(item, int) or isinstance(item, bool) or item < 0:
         raise _invalid()
+
+    def cfg_or_none():  # con la config inválida se restaura igual, solo sin podar
+        try:
+            return ctx.cfg()
+        except ApiError:
+            return None
+
     try:
-        svc.restore_from_trash(settings.DATA_DIR, entry, item)
+        svc.restore_from_trash(settings.DATA_DIR, entry, item, cfg_or_none)
     except svc.TrashError as e:
         raise ApiError(_STATUS.get(e.code, 400), e.code, **e.params) from None
     return {"ok": True}

@@ -314,7 +314,7 @@ def test_prune_protects_new_version_and_min_one(env):
         _mkver(env, n)
     # aunque el reloj fuera atrás y la "nueva" fuese la más antigua, no se borra
     prune_versions(env.data, "g", 1, protect=OLD[0])
-    assert OLD[0] in _names(env) and len(_names(env)) == 2
+    assert _names(env) == [OLD[0]]  # el protegido cuenta para el límite: queda solo él (antes quedaban 2, un exceso)
     prune_versions(env.data, "g", 1)
     assert len(_names(env)) == 1  # nunca 0 con max > 0
     assert prune_versions(env.data, "g", 0) == []
@@ -477,3 +477,81 @@ def test_nueva_version_en_el_mismo_segundo_tras_podar_sigue_siendo_la_mas_recien
         nombres = _names(env)
         assert len(nombres) == min(i + 1, 2), nombres
         assert nueva.name == max(nombres, key=versions._version_key), (nueva.name, nombres)
+
+
+# ---------- poda en todos los caminos (el límite se respeta siempre) ----------
+def test_prune_after_partial_sync_protects_new_version(env):
+    for n in OLD:
+        _mkver(env, n)
+    _conflict(env)
+    # el portátil gana; el envío a pc falla -> parcial. El exceso (5 + la nueva) debe podarse igualmente.
+    from app.sync.transport import TransportError
+
+    class Boom(LocalTransport):
+        def push(self, *a, **k):
+            raise TransportError("err.transport.rsync_push_failed", detail="x")
+
+    tr = env.tr()
+    tr["pc"] = Boom(env.pc_root)
+    st = run_sync(_cfg(max_versions=3), "g", False, env.data, env.logs.append, tr)
+    assert st["result"] == "partial"
+    names = _names(env)
+    assert len(names) == 3
+    assert names[1:] == ["2026-01-05_100000", "2026-01-04_100000"]
+    assert names[0] not in OLD  # la recién creada, protegida
+
+
+def test_prune_when_already_synced(env):
+    env.seed("base")
+    for n in OLD + ["2026-01-06_100000"]:
+        _mkver(env, n)
+    assert len(_names(env)) == 6
+    st = _sync_with(env, _cfg(max_versions=5))
+    assert st["result"] == "ok" and len(_names(env)) == 5
+    assert "2026-01-01_100000" not in _names(env)
+    assert any("poda" in m for m in env.logs)
+
+
+def test_prune_already_synced_dry_run_does_not_prune(env):
+    env.seed("base")
+    for n in OLD + ["2026-01-06_100000"]:
+        _mkver(env, n)
+    _sync_with(env, _cfg(max_versions=5), dry=True)
+    assert len(_names(env)) == 6
+
+
+def test_prune_continues_when_rmtree_fails(env, monkeypatch):
+    import shutil
+
+    from app.sync.versions import prune_versions
+
+    for n in OLD + ["2026-01-06_100000"]:
+        _mkver(env, n)
+    real = shutil.rmtree
+
+    def rmtree(path, *a, **k):
+        if Path(path).name == "2026-01-01_100000":
+            raise OSError("bloqueado")
+        return real(path, *a, **k)
+
+    monkeypatch.setattr(shutil, "rmtree", rmtree)
+    logs = []
+    done = prune_versions(env.data, "g", 5, logs.append)
+    names = _names(env)
+    assert len(names) == 5, names
+    assert done == ["2026-01-02_100000"]
+    assert "2026-01-01_100000" in names  # la que falló sigue, pero se borró la siguiente más antigua
+    assert any("no se pudo eliminar la versión 2026-01-01_100000" in m for m in logs)
+
+
+def test_prune_logs_when_limit_not_reached(env, monkeypatch):
+    import shutil
+
+    from app.sync.versions import prune_versions
+
+    for n in OLD:
+        _mkver(env, n)
+    monkeypatch.setattr(shutil, "rmtree", lambda *a, **k: (_ for _ in ()).throw(OSError("no")))
+    logs = []
+    assert prune_versions(env.data, "g", 3, logs.append) == []
+    assert any("no se pudo" in m for m in logs) and any("límite" in m for m in logs)

@@ -738,3 +738,41 @@ def test_api_reubicar(cl):
 
 def test_api_reubicar_exige_sesion(cl):
     assert cl.post("/api/orphans/relocate", json={}).status_code == 401
+
+
+# ---------- la reubicación y la restauración respetan el límite de versiones ----------
+def _cfg_limit(keep):
+    return parse_config(
+        {
+            "devices": {"pc": {"name": "PC", "host": "h1", "user": "u", "os": "linux"}},
+            "games": {
+                "g": {"name": "Juego", "devices": ["pc"], "paths": {"pc": "/p"}},
+                "tgt": {"name": "Destino", "devices": ["pc"], "paths": {"pc": "/p2"}, "keep_versions": keep},
+            },
+        }
+    )
+
+
+def test_reubicar_poda_el_destino_al_limite(tmp_path):
+    cfg = _cfg_limit(2)
+    seed_game(tmp_path)
+    for v in ("2026-03-01_000000", "2026-03-02_000000", "2026-03-03_000000"):
+        mk(tmp_path, f"versions/tgt/{v}/pc/t.sav")
+    reloc(tmp_path, cfg=cfg)
+    names = sorted(p.name for p in (tmp_path / "versions/tgt").iterdir())
+    assert len(names) == 2
+    # quedan las 2 más recientes: la del hub reubicado (fecha de hoy) y la 03-03 del destino
+    assert "2026-03-03_000000" in names and "2026-03-02_000000" not in names and V2 not in names
+
+
+def test_restaurar_de_papelera_poda_el_juego_al_limite(tmp_path):
+    cfg = _cfg_limit(2)
+    for v in (V1, V2):
+        mk(tmp_path, f"versions/tgt/{v}/gone/s.sav")
+    run(tmp_path, ["origin:tgt:gone"], cfg=cfg)
+    for v in ("2026-03-01_000000", "2026-03-02_000000"):
+        mk(tmp_path, f"versions/tgt/{v}/pc/t.sav")
+    (e,) = orphans.list_trash(tmp_path, 30)
+    orphans.restore_from_trash(tmp_path, e["entry"], 0, cfg_fn=lambda: cfg)
+    names = sorted(p.name for p in (tmp_path / "versions/tgt").iterdir())
+    assert names == ["2026-03-01_000000", "2026-03-02_000000"]
