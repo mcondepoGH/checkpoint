@@ -1,13 +1,13 @@
 // Tabs, CopyBox y la subpestaña Lanzadores (panel único con selector de juego), renderizados a HTML (esbuild + react-dom/server).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle, readSrc } from '../../helpers/bundle.mjs';
+import { bundle, readSrc } from './helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import LauncherBlock from '#src/components/launchers/LauncherBlock.jsx';
+  import LauncherBlock from '#src/modules/launchers/components/LauncherBlock/LauncherBlock.jsx';
   import GameCard from '#src/modules/library/components/GameCard/GameCard.jsx';
   import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
@@ -585,7 +585,7 @@ test('Registro: entrada antigua (solo message, sin device ni code) y tipo descon
 
 test('Registro: SCSS del registro sin font-size suelto y con rejilla colapsable en móvil', { skip }, async () => {
   const fs = await import('node:fs');
-  const scss = fs.readFileSync(new URL('../../../src/components/autosync/_autosync.scss', import.meta.url), 'utf8');
+  const scss = fs.readFileSync(new URL('../src/components/autosync/_autosync.scss', import.meta.url), 'utf8');
   const log = scss.slice(scss.indexOf('.autosync-log'));
   assert.doesNotMatch(log, /font-size: *[\d.]/);
   assert.match(log, /font-size: v\.\$fs-/);
@@ -625,7 +625,7 @@ const LOG = [
 ];
 
 test('Filtro por origen: lógica pura (Programado = scheduled + startup, Launcher = hook + hook_closed, desconocido solo en Todos)', async () => {
-  const { filterEntries, FILTERS } = await import('../../../src/components/autosync/runLog.js');
+  const { filterEntries, FILTERS } = await import('#src/components/autosync/runLog.js');
   assert.deepEqual(FILTERS, ['all', 'manual', 'scheduled', 'launcher']);
   const ids = (f) =>
     filterEntries(LOG, f)
@@ -762,7 +762,7 @@ test('LauncherBlock: el enlace del registro llama a onShowLog; sin sondeo de hoo
   assert.equal(globalThis.__links.length, 1);
   globalThis.__links[0].onClick();
   assert.equal(n, 1);
-  const src = readSrc('components', 'launchers', 'LauncherBlock.jsx');
+  const src = readSrc('modules', 'launchers', 'components', 'LauncherBlock', 'LauncherBlock.jsx');
   assert.ok(!src.includes('hookStatus') && !src.includes('POLL_MS') && !src.includes('lastTitle'));
   assert.ok(!readSrc('shared', 'api', 'sync.js').includes('hookStatus'), 'sin uso en el frontend: fuera del cliente');
 });

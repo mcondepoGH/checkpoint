@@ -142,5 +142,8 @@ test('Lanzadores enlaza al registro de General: callback desde Settings, id en e
   assert.match(settings, /<Launchers[^>]*onShowLog=\{showLog\}/);
   assert.match(settings, /setSub\('general'\)[\s\S]*scrollIntoView[\s\S]*focus\(/);
   assert.match(readSrc('components', 'autosync', 'AutoSyncLog.jsx'), /<section id="autosync-log"[^>]*aria-labelledby="autosynclog-title"/);
-  assert.ok(!/autosync/.test(readSrc('components', 'launchers', 'LauncherBlock.jsx')), 'launchers no importa autosync');
+  assert.ok(
+    !/autosync/.test(readSrc('modules', 'launchers', 'components', 'LauncherBlock', 'LauncherBlock.jsx')),
+    'launchers no importa autosync',
+  );
 });

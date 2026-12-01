@@ -2,7 +2,15 @@ import React, { useEffect, useId, useState } from 'react';
 import { api as realApi } from '#src/shared/lib/api.js';
 import { getApiKey } from '#src/shared/api/profile.js';
 import { isInsecure } from '#src/shared/lib/apikey.js';
-import { LAUNCHERS, clientCommandsFor, commandsFor, loadHubUrl, normalizeHubUrl, safeUrl, saveHubUrl } from './launchers.js';
+import {
+  LAUNCHERS,
+  clientCommandsFor,
+  commandsFor,
+  loadHubUrl,
+  normalizeHubUrl,
+  safeUrl,
+  saveHubUrl,
+} from '#src/modules/launchers/lib/launchers.js';
 import { errText, rich, useI18n } from '#src/shared/hooks/useI18n.js';
 import Field from '#src/shared/ui/Field/Field.jsx';
 import Icon from '#src/shared/ui/Icon/Icon.jsx';
@@ -11,7 +19,8 @@ import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
 import Input from '#src/shared/ui/Input/Input.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
 import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
-import DeviceSelect from './DeviceSelect.jsx';
+import './_launchers.scss';
+import DeviceSelect from '#src/modules/launchers/components/DeviceSelect/DeviceSelect.jsx';
 import { DEVICE_BADGE_KEY, deviceKind } from '#src/shared/lib/devicekind.js';
 
 const storage = () => {

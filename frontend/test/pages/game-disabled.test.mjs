@@ -12,7 +12,7 @@ const { mod: m, skip } = await bundle(
   import Sync from '#src/modules/sync/SyncPage.jsx';
   import Versions from '#src/modules/versions/VersionsPage.jsx';
   import WatchSummary from '#src/modules/sync/components/WatchSummary/WatchSummary.jsx';
-  import LauncherBlock from '#src/components/launchers/LauncherBlock.jsx';
+  import LauncherBlock from '#src/modules/launchers/components/LauncherBlock/LauncherBlock.jsx';
   export { React, renderToStaticMarkup, i18n, Sync, Versions, WatchSummary, LauncherBlock };`,
   { navigator: true, tag: 'ckpt-disabled' },
 );

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Badge from '#src/shared/ui/Badge/Badge.jsx';
 import Icon from '#src/shared/ui/Icon/Icon.jsx';
-import { deviceKeyAction } from './deviceSelectKeys.js';
+import { deviceKeyAction } from '#src/modules/launchers/lib/deviceSelectKeys.js';
+import './_device-select.scss';
 
 // Selector de dispositivo: botón con el nombre a la izquierda y la etiqueta (tipo de dispositivo) a la derecha, y una lista
 // `listbox` cuyas opciones llevan también nombre + etiqueta. Se etiqueta con el `<label htmlFor={id}>` de un Field.

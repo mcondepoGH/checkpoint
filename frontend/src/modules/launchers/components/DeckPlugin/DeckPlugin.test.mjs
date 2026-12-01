@@ -1,13 +1,13 @@
 // Bloque «Plugin de Steam Deck» (DeckPluginView) renderizado a HTML, y la normalización de /api/deck/plugin/info.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from '../../../../../test/helpers/bundle.mjs';
 
 const { mod, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { DeckPluginView } from '#src/components/config/DeckPlugin.jsx';
-  import { normalizeInfo, DOWNLOAD_URL } from '#src/lib/deck.js';
+  import { DeckPluginView } from '#src/modules/launchers/components/DeckPlugin/DeckPlugin.jsx';
+  import { normalizeInfo, DOWNLOAD_URL } from '#src/modules/launchers/lib/deck.js';
   export { React, renderToStaticMarkup, DeckPluginView, normalizeInfo, DOWNLOAD_URL };`,
   { tag: 'ckpt-deck' },
 );

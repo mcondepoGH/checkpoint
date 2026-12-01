@@ -1,15 +1,15 @@
 // Selector de dispositivo con la etiqueta dentro: render a HTML (roles y aria), teclado (lógica pura) y su uso en LauncherBlock.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle, readSrc } from '../../helpers/bundle.mjs';
+import { bundle, readSrc } from '../../../../../test/helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import DeviceSelect from '#src/components/launchers/DeviceSelect.jsx';
-  import { deviceKeyAction } from '#src/components/launchers/deviceSelectKeys.js';
-  import LauncherBlock from '#src/components/launchers/LauncherBlock.jsx';
+  import DeviceSelect from '#src/modules/launchers/components/DeviceSelect/DeviceSelect.jsx';
+  import { deviceKeyAction } from '#src/modules/launchers/lib/deviceSelectKeys.js';
+  import LauncherBlock from '#src/modules/launchers/components/LauncherBlock/LauncherBlock.jsx';
   export { React, renderToStaticMarkup, i18n, DeviceSelect, deviceKeyAction, LauncherBlock };`,
   { navigator: true, tag: 'ckpt-devsel' },
 );
@@ -85,7 +85,7 @@ test('LauncherBlock: el dispositivo usa DeviceSelect y la etiqueta ya no va dupl
 });
 
 test('DeviceSelect: altura táctil de 44 px, tokens de tipografía y sin animaciones', () => {
-  const scss = readSrc('components', 'launchers', '_device-select.scss');
+  const scss = readSrc('modules', 'launchers', 'components', 'DeviceSelect', '_device-select.scss');
   assert.match(scss, /min-height: 44px/);
   assert.doesNotMatch(scss, /font-size: *[\d.]/);
   assert.match(scss, /font-size: v\.\$fs-/);

@@ -10,7 +10,7 @@ import {
   safeUrl,
   loadHubUrl,
   saveHubUrl,
-} from '#src/components/launchers/launchers.js';
+} from '#src/modules/launchers/lib/launchers.js';
 import { nextTabIndex } from '#src/shared/lib/tabs.js';
 
 const KEY = 'ck_AbC123xyz';
