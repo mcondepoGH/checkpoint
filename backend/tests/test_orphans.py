@@ -776,3 +776,27 @@ def test_restaurar_de_papelera_poda_el_juego_al_limite(tmp_path):
     orphans.restore_from_trash(tmp_path, e["entry"], 0, cfg_fn=lambda: cfg)
     names = sorted(p.name for p in (tmp_path / "versions/tgt").iterdir())
     assert names == ["2026-03-01_000000", "2026-03-02_000000"]
+
+
+def test_api_restaurar_de_papelera_poda_el_juego_al_limite(cl):
+    login(cl)
+    cfg_path = settings.CONFIG_PATH
+    cfg_path.write_text(
+        yaml.safe_dump(
+            {
+                "devices": {"pc": {"name": "PC", "host": "h1", "user": "u", "os": "linux"}},
+                "games": {"g": {"name": "Juego", "devices": ["pc"], "paths": {"pc": "/p"}, "keep_versions": 2}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    seed_origins(cl.data)
+    it = next(i for i in cl.get("/api/orphans").json()["items"] if i["id"] == "origin:g:gone")
+    assert cl.post("/api/orphans/trash", json={"items": [{"id": it["id"], "token": it["token"]}]}).status_code == 200
+    for v in ("2026-03-01_000000", "2026-03-02_000000"):
+        mk(cl.data, f"versions/g/{v}/pc/t.sav")
+    (entry,) = cl.get("/api/orphans/trash").json()
+    r = cl.post("/api/orphans/trash/restore", json={"entry": entry["entry"], "item": entry["items"][0]["index"]})
+    assert r.status_code == 200, r.text
+    names = sorted(p.name for p in (cl.data / "versions/g").iterdir())
+    assert names == ["2026-03-01_000000", "2026-03-02_000000"]

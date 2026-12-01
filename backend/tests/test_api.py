@@ -276,3 +276,29 @@ def test_guardar_limite_mas_bajo_poda_sin_sincronizar(client, tmp_path):
     lim = client.get("/api/versions/g/limit").json()
     assert lim["count"] == 3 and lim["max"] == 3
     assert sorted(p.name for p in vroot.iterdir()) == [f"2026-01-0{i}_100000" for i in (3, 4, 5)]
+
+
+def test_restaurar_config_con_limite_mas_bajo_poda_sin_sincronizar(client, tmp_path):
+    login(client)
+    cfg = {
+        **CFG,
+        "max_versions": 3,
+        "games": {"g": {"name": "g", "devices": ["a"], "paths": {"a": "/x"}}},
+    }
+    v0 = client.get("/api/config").json()["version"]
+    v1 = client.put("/api/config", json={"config": cfg, "base_version": v0}).json()["version"]
+    v2 = client.put("/api/config", json={"config": {**cfg, "max_versions": 5}, "base_version": v1}).json()["version"]
+    vroot = tmp_path / "data" / "versions" / "g"
+    for i in range(1, 6):
+        d = vroot / f"2026-01-0{i}_100000" / "a"
+        d.mkdir(parents=True)
+        (d / "s.sav").write_text("x", encoding="utf-8")
+    assert client.get("/api/versions/g/limit").json()["count"] == 5
+    backups = client.get("/api/config/backups").json()
+    assert backups, "falta la copia con el límite bajo"
+    r = client.post("/api/config/restore", json={"name": backups[0]["name"], "base_version": v2})
+    assert r.status_code == 200, r.text
+    assert r.json()["config"]["max_versions"] == 3
+    lim = client.get("/api/versions/g/limit").json()
+    assert lim["count"] == 3 and lim["max"] == 3
+    assert sorted(p.name for p in vroot.iterdir()) == [f"2026-01-0{i}_100000" for i in (3, 4, 5)]
