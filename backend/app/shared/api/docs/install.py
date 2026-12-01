@@ -64,8 +64,6 @@ KEY_NOTES = {
 }
 API_PREFIX = "/api/hook/"
 PAIRING_PREFIX = "/api/pairing/"
-GAMES_TAG = "Juegos (API key)"
-GAMES_PATH = "/api/games"  # ruta pública exacta; `/api/games/{game}/...` sigue siendo interna (sesión)
 DOCS_URL = "/api/docs"
 OPENAPI_URL = "/api/openapi.json"
 ASSETS_URL = "/api/docs-assets"
@@ -119,10 +117,6 @@ DESCRIPTION = (
 TAG_DESCRIPTION = (
     "Rutas `/api/hook/*`: se autentican solo con una API key (Bearer; de usuario o de dispositivo según la ruta, ver "
     "cada operación), sin cookie ni comprobación de Origin."
-)
-GAMES_TAG_DESCRIPTION = (
-    "Ruta `GET /api/games`: lista de juegos y su estado, con la API key de usuario (todos los juegos) o de "
-    "dispositivo (solo los suyos, y cada uno con la ruta del guardado en ese dispositivo)."
 )
 
 

@@ -17,7 +17,6 @@ from app.shared.api.deps import require
 from app.shared.api.middleware import RequestDebugLog
 from app.api.routers import (
     deck,
-    games,
     hook,
     pairing,
     profile,
@@ -33,6 +32,8 @@ from app.modules.versions import router as versions
 from app.modules.devices import router as devices
 from app.modules.orphans import router as orphans
 from app.modules.config import router as config
+from app.modules.games import docs as games_docs
+from app.modules.games import router as games
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys
@@ -65,7 +66,7 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
         description=docs.DESCRIPTION,
         openapi_tags=[
             {"name": docs.TAG, "description": docs.TAG_DESCRIPTION},
-            {"name": docs.GAMES_TAG, "description": docs.GAMES_TAG_DESCRIPTION},
+            {"name": games_docs.GAMES_TAG, "description": games_docs.GAMES_TAG_DESCRIPTION},
             {"name": docs.PAIRING_TAG, "description": docs.PAIRING_TAG_DESCRIPTION},
             {"name": docs.PAIRING_SESSION_TAG, "description": docs.PAIRING_SESSION_TAG_DESCRIPTION},
             {"name": docs.STEAM_TAG, "description": docs.STEAM_TAG_DESCRIPTION},

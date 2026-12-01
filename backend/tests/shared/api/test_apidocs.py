@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app.modules.games import docs as games_docs
 from app.shared.api import docs as apidocs
 from app.core import settings
 from app.shared.api.auth import Auth
@@ -127,7 +128,7 @@ def test_openapi_only_has_the_api_key_paths(client):
     assert j["info"]["version"] == (Path(__file__).resolve().parents[4] / "VERSION").read_text(encoding="utf-8").strip()
     assert [t["name"] for t in j["tags"]] == [
         apidocs.TAG,
-        apidocs.GAMES_TAG,
+        games_docs.GAMES_TAG,
         apidocs.PAIRING_TAG,
         apidocs.PAIRING_SESSION_TAG,
         apidocs.STEAM_TAG,
@@ -136,7 +137,7 @@ def test_openapi_only_has_the_api_key_paths(client):
     assert {p: [op["tags"] for op in v.values()] for p, v in j["paths"].items()} == {
         **{p: [[apidocs.TAG]] for p in HOOK_PATHS - {"/api/games", "/api/hook/{game}/files"}},
         "/api/hook/{game}/files": [[apidocs.TAG], [apidocs.TAG]],  # GET (bajada) y PUT (subida)
-        "/api/games": [[apidocs.GAMES_TAG]],
+        "/api/games": [[games_docs.GAMES_TAG]],
         "/api/pairing/requests": [[apidocs.PAIRING_TAG]],
         "/api/pairing/requests/{request_id}": [[apidocs.PAIRING_TAG]],
         **{p: [[apidocs.PAIRING_SESSION_TAG]] for p in PAIRING_PATHS if p.startswith("/api/pairing/pending")},
@@ -415,7 +416,7 @@ def test_every_api_route_is_public_tag_or_hidden(app):
         in_public = bool(
             {
                 apidocs.TAG,
-                apidocs.GAMES_TAG,
+                games_docs.GAMES_TAG,
                 apidocs.PAIRING_TAG,
                 apidocs.PAIRING_SESSION_TAG,
                 apidocs.STEAM_TAG,
@@ -429,7 +430,7 @@ def test_every_api_route_is_public_tag_or_hidden(app):
         if in_public:
             assert r.include_in_schema and (
                 path.startswith((apidocs.API_PREFIX, apidocs.PAIRING_PREFIX, apidocs.STEAM_PREFIX))
-                or path == apidocs.GAMES_PATH
+                or path == games_docs.GAMES_PATH
             ), path
             public.add(path)
     assert public == HOOK_PATHS | PAIRING_PATHS | STEAM_PATHS

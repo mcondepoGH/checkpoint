@@ -8,7 +8,7 @@ from app.shared.config.store import ConfigStore
 from app.core import updates
 from app.core.errors import ApiError
 from app.shared.sync.scheduler import Scheduler
-from app.services.games import resolve_game_id
+from app.modules.games.service import resolve_game_id
 from app.modules.orphans import service as orphans
 from app.services.hooks import HookService
 from app.services.pairing import PairingService

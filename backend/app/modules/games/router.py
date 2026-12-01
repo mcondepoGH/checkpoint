@@ -1,5 +1,5 @@
 """API externa de juegos (API key, `GET /api/games`): lista de juegos y su último estado, para dispositivos sin SSH.
-Se publica en el Swagger (tag `docs.GAMES_TAG`); documentación en `api/docs/examples.py`. No choca con
+Se publica en el Swagger (tag `docs.GAMES_TAG`); documentación en `docs.py`. No choca con
 `/api/games/{game}/hook-status` (sesión, `routers/sync.py`): otra ruta."""
 
 import logging
@@ -8,14 +8,15 @@ from fastapi import APIRouter, Depends
 
 from app.services.context import AppContext
 from app.shared.sync.status import read_statuses
-from app.shared.api import docs
+from app.modules.games import docs
+from app.shared.api.docs.common import R401, R429
 from app.shared.api.deps import Principal, get_ctx, hook_any
 
 api_log = logging.getLogger(
     "checkpoint.api"
 )  # DEBUG: una línea por petición /api y detalle por endpoint (sin secretos)
 
-router = APIRouter(tags=[docs.GAMES_TAG], responses={401: docs.R401, 429: docs.R429})
+router = APIRouter(tags=[docs.GAMES_TAG], responses={401: R401, 429: R429})
 
 STATUS_FIELDS = ("result", "code", "started", "finished")  # lista cerrada: sin mensaje, params, log ni conflicto
 

@@ -210,7 +210,7 @@ def test_games_device_key_gets_its_own_path_only(cl):
 def test_games_device_path_null_without_path():
     from types import SimpleNamespace
 
-    from app.api.routers.games import device_path
+    from app.modules.games.router import device_path
 
     g = SimpleNamespace(paths={"pc": "/p"})
     assert device_path(g, "deck") is None  # el modelo exige ruta por dispositivo; defensivo
