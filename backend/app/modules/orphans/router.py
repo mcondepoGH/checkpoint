@@ -4,7 +4,7 @@ from fastapi import Depends, Request
 
 from app.core import settings
 from app.core.errors import ApiError
-from app.services import orphans as svc
+from app.modules.orphans import service as svc
 from app.services.context import AppContext
 from app.shared.api.deps import body_json, get_ctx, internal_router
 

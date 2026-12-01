@@ -20,7 +20,6 @@ from app.api.routers import (
     deck,
     games,
     hook,
-    orphans,
     pairing,
     profile,
     session,
@@ -33,6 +32,7 @@ from app.api.routers import scheduler as scheduler_router
 from app.api.routers import updates as updates_router
 from app.modules.versions import router as versions
 from app.modules.devices import router as devices
+from app.modules.orphans import router as orphans
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys

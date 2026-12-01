@@ -14,7 +14,7 @@ from app.shared.api.auth import Auth
 from app.shared.config.models import parse_config
 from app.core import settings
 from app.main import create_app
-from app.services import orphans
+from app.modules.orphans import service as orphans
 from app.shared.sync import locking, trash
 
 sin_symlinks = pytest.mark.skipif(
