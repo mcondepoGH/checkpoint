@@ -1,15 +1,16 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ui } from '#src/shared/lib/errors.js';
-import { PHOTO_ACCEPT, photoUrl, prepareAvatar, validatePhotoFile } from './photo.js';
+import { PHOTO_ACCEPT, photoUrl, prepareAvatar, validatePhotoFile } from '#src/modules/profile/lib/photo.js';
 import { showBadge } from '#src/shared/lib/updates.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
-import ApiKeySection from './ApiKeySection.jsx';
-import Avatar from './Avatar.jsx';
+import ApiKeySection from '#src/modules/profile/components/ApiKeySection/ApiKeySection.jsx';
+import Avatar from '#src/modules/profile/components/Avatar/Avatar.jsx';
 import Icon from '#src/shared/ui/Icon/Icon.jsx';
-import LanguageSelect from './LanguageSelect.jsx';
+import LanguageSelect from '#src/modules/profile/components/LanguageSelect/LanguageSelect.jsx';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import { deletePhoto, putPhoto } from '#src/shared/api/profile.js';
+import './_profile.scss';
 
 // Perfil en la cabecera: botón circular con la foto (o la silueta) y un popover anclado debajo, por grupos con separador y rótulo:
 // identidad (foto), actualización (solo móvil), Preferencias (idioma, tema), Integración (API key plegable y enlace a la documentación de la API) y Cuenta (salir). Con una actualización disponible, en móvil (<480 px, por CSS) el aviso sale de la cabecera: el avatar lleva un punto

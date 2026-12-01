@@ -169,7 +169,7 @@ test('Modal: Tab atrapa el foco desde el fondo (último -> primero, Mayús+Tab p
 
 test('Contenedores de ProfileMenu y WatchSummary: role=presentation y siguen recogiendo Escape/blur', () => {
   for (const [f, cls] of [
-    [['components', 'profile', 'ProfileMenu.jsx'], 'profile'],
+    [['modules', 'profile', 'components', 'ProfileMenu', 'ProfileMenu.jsx'], 'profile'],
     [['modules', 'sync', 'components', 'WatchSummary', 'WatchSummary.jsx'], 'watch-summary'],
   ]) {
     const src = readFlat(path.join(SRC, ...f));

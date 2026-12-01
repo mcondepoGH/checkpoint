@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState, isInsecure, reduce, run } from '#src/shared/lib/apikey.js';
 import { ApiError } from '#src/shared/lib/api.js';
-import { bundle } from '../../helpers/bundle.mjs';
+import { bundle } from '../../../../../test/helpers/bundle.mjs';
 
 const KEY = 'ck_' + 'A'.repeat(43);
 
@@ -92,8 +92,8 @@ const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import ApiKeySection from '#src/components/profile/ApiKeySection.jsx';
-  import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
+  import ApiKeySection from '#src/modules/profile/components/ApiKeySection/ApiKeySection.jsx';
+  import ProfileMenu from '#src/modules/profile/components/ProfileMenu/ProfileMenu.jsx';
   import { copyText } from '#src/shared/lib/clipboard.js';
   export { React, renderToStaticMarkup, i18n, ApiKeySection, ProfileMenu, copyText };`,
   { navigator: true, tag: 'ckpt-apikey' },

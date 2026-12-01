@@ -3,15 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bundle, SRC } from '../../helpers/bundle.mjs';
-import { readFlat } from '../../helpers/source.mjs';
+import { bundle, SRC } from '../../../../../test/helpers/bundle.mjs';
+import { readFlat } from '../../../../../test/helpers/source.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
-  import ApiKeySection from '#src/components/profile/ApiKeySection.jsx';
+  import ProfileMenu from '#src/modules/profile/components/ProfileMenu/ProfileMenu.jsx';
+  import ApiKeySection from '#src/modules/profile/components/ApiKeySection/ApiKeySection.jsx';
   export { React, renderToStaticMarkup, i18n, ProfileMenu, ApiKeySection };`,
   { navigator: true, tag: 'ckpt-profmenu' },
 );
@@ -140,7 +140,7 @@ test('paridad es/en: claves nuevas presentes y en inglés sin español', { skip 
 });
 
 test('estilos: filas de 44 px, anchos y chip compacto sin tamaños sueltos', () => {
-  const prof = readScss('components', 'profile', '_profile.scss');
+  const prof = readScss('modules', 'profile', 'components', 'ProfileMenu', '_profile.scss');
   assert.match(prof, /\$touch-profile: 44px/);
   assert.match(prof, /\.profile-group \{[^}]*margin-top: 10px; margin-bottom: 10px;/);
   assert.match(prof, /\.apikey-body \{[^}]*&\[hidden\] \{ display: none; \}/);
@@ -155,7 +155,7 @@ test('estilos: filas de 44 px, anchos y chip compacto sin tamaños sueltos', () 
 });
 
 test('Esc devuelve el foco al botón y fuera cierra (contrato en el código)', () => {
-  const src = read('components', 'profile', 'ProfileMenu.jsx');
+  const src = read('modules', 'profile', 'components', 'ProfileMenu', 'ProfileMenu.jsx');
   assert.match(src, /e\.key === 'Escape'[^}]*btn\.current\?\.focus\(\)/);
   assert.match(src, /addEventListener\('pointerdown', outside\)/);
   assert.match(src, /aria-haspopup="dialog"/);

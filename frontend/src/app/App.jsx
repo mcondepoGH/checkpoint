@@ -6,7 +6,7 @@ import { getSession, logout as apiLogout } from '#src/shared/api/session.js';
 import { getUpdates } from '#src/shared/api/updates.js';
 import AppIcon from '#src/shared/ui/AppIcon/AppIcon.jsx';
 import { UpdateBadge, UpdateDialog } from '#src/modules/updates/index.js';
-import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
+import { ProfileMenu } from '#src/modules/profile/index.js';
 import { WatchSummary, useWatches, SyncPage as Sync } from '#src/modules/sync/index.js';
 import { installedVersion, updatesApplicable } from '#src/shared/lib/updates.js';
 import { LoginPage as Login } from '#src/modules/auth/index.js';

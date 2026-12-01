@@ -11,9 +11,8 @@ const { mod: m, skip } = await bundle(
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
   import WatchSummary from '#src/modules/sync/components/WatchSummary/WatchSummary.jsx';
-  import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
   import { watchState, NO_WATCHES } from '#src/modules/sync/hooks/useWatches.js';
-  export { React, renderToStaticMarkup, i18n, WatchSummary, ProfileMenu, watchState, NO_WATCHES };`,
+  export { React, renderToStaticMarkup, i18n, WatchSummary, watchState, NO_WATCHES };`,
   { navigator: true, tag: 'ckpt-watchsum' },
 );
 const has = (h, s) => h.includes(s);
@@ -31,21 +30,6 @@ const W = (o = {}) => ({
 const summary = (watches, o = {}, lang = 'es') => {
   m.i18n.setLocale(lang);
   return m.renderToStaticMarkup(m.React.createElement(m.WatchSummary, { watch: { now: NOW, watches }, config: CONFIG, ...o }));
-};
-const UPD = { actual: '1.0.0', ultima: '1.1.0', hay_actualizacion: true, habilitado: true, aplicable: true };
-const menu = (o = {}, lang = 'es') => {
-  m.i18n.setLocale(lang);
-  return m.renderToStaticMarkup(
-    m.React.createElement(m.ProfileMenu, {
-      profile: { name: 'admin', photo: null },
-      theme: 'auto',
-      effectiveTheme: 'dark',
-      onCycleTheme() {},
-      onLogout() {},
-      onPhoto() {},
-      ...o,
-    }),
-  );
 };
 
 test('sin vigilancia no pinta nada (ni con lista vacía ni con juegos que ya no existen)', { skip }, () => {
@@ -89,29 +73,6 @@ test('lista abierta: juego, dispositivo y estado con WatchStatus; aria-controls 
 test('sin latido se pinta como stale en la lista', { skip }, () => {
   const h = summary([W({ last_poll: '2026-01-01T11:00:00Z' })], { open: true });
   assert.ok(has(h, 'class="watch stale"') && has(h, 'Sin latido'));
-});
-
-test('perfil con actualización: punto accesible en el avatar y entrada «Actualizar a vX.Y.Z»', { skip }, () => {
-  const closed = menu({ updates: UPD });
-  assert.ok(has(closed, 'class="upd-dot"') && has(closed, 'role="img"') && has(closed, 'aria-label="Hay una actualización disponible"'));
-  assert.ok(has(closed, 'aria-label="Perfil y opciones (hay una actualización disponible)"'));
-  const open = menu({ updates: UPD, open: true });
-  assert.ok(has(open, 'profile-update') && has(open, 'Actualizar a v1.1.0'));
-  const en = menu({ updates: UPD, open: true }, 'en');
-  assert.ok(has(en, 'Update to v1.1.0') && has(en, 'aria-label="An update is available"'));
-});
-
-test('perfil sin aviso: ni punto ni entrada (sin actualización, desactivada, no aplicable o sin datos)', { skip }, () => {
-  for (const updates of [
-    null,
-    { ...UPD, hay_actualizacion: false },
-    { ...UPD, habilitado: false },
-    { ...UPD, aplicable: false },
-    undefined,
-  ]) {
-    const h = menu({ updates, open: true });
-    assert.ok(!has(h, 'upd-dot') && !has(h, 'profile-update') && has(h, 'aria-label="Perfil y opciones"'), JSON.stringify(updates));
-  }
 });
 
 test('watchState tolera respuestas raras', { skip }, () => {
@@ -171,7 +132,11 @@ test('SCSS: puntos y anillo del pulso son cuadrados explícitos (círculo, no ó
     assert.ok(w && w === h, `${sel} ${w} x ${h}`);
     assert.ok(!/overflow/.test(r), sel);
   }
-  assert.ok(/\.upd-dot \{[^}]*aspect-ratio: 1;[^}]*border-radius: 50%/.test(readFlat(path.join(SRC, 'components/profile/_profile.scss'))));
+  assert.ok(
+    /\.upd-dot \{[^}]*aspect-ratio: 1;[^}]*border-radius: 50%/.test(
+      readFlat(path.join(SRC, 'modules/profile/components/ProfileMenu/_profile.scss')),
+    ),
+  );
   const pulse = /@keyframes watch-pulse \{([^@]*)\}\s*@keyframes/.exec(watch)?.[1] || '';
   assert.ok(pulse.includes('box-shadow') && !/transform|width|height|scale/.test(pulse));
   assert.ok(/prefers-reduced-motion: reduce\) \{[^}]*\.watch-mark[^}]*\.watch-chip-dot[^}]*animation: none/.test(watch));

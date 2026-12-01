@@ -12,7 +12,7 @@ const { mod: m, skip } = await bundle(
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n, initDefaultLang } from '#src/shared/hooks/useI18n.js';
   import Login from '#src/modules/auth/LoginPage.jsx';
-  import LanguageSelect from '#src/components/profile/LanguageSelect.jsx';
+  import LanguageSelect from '#src/modules/profile/components/LanguageSelect/LanguageSelect.jsx';
   import DeviceCard from '#src/modules/library/components/DeviceCard/DeviceCard.jsx';
   import GameCard from '#src/modules/library/components/GameCard/GameCard.jsx';
   import ConflictDialog from '#src/modules/sync/components/ConflictDialog/ConflictDialog.jsx';
@@ -20,8 +20,8 @@ const { mod: m, skip } = await bundle(
   import UpdateDialog from '#src/modules/updates/components/UpdateDialog/UpdateDialog.jsx';
   import UpdateBadge from '#src/modules/updates/components/UpdateBadge/UpdateBadge.jsx';
   import SshConnection from '#src/modules/sshkey/components/SshConnection/SshConnection.jsx';
-  import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
-  import Avatar from '#src/components/profile/Avatar.jsx';
+  import ProfileMenu from '#src/modules/profile/components/ProfileMenu/ProfileMenu.jsx';
+  import Avatar from '#src/modules/profile/components/Avatar/Avatar.jsx';
   import Sync from '#src/modules/sync/SyncPage.jsx';
   import Versions from '#src/modules/versions/VersionsPage.jsx';
   export { React, renderToStaticMarkup, i18n, initDefaultLang, Login, LanguageSelect, DeviceCard, GameCard, ConflictDialog, DiffView, UpdateDialog, UpdateBadge, SshConnection, ProfileMenu, Avatar, Sync, Versions };`,
