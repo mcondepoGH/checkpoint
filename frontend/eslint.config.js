@@ -47,7 +47,7 @@ export default [
   },
   { files: ['public/sw.js'], languageOptions: { globals: { ...globals.serviceworker } } },
   {
-    files: ['test/**/*.mjs', 'scripts/**/*.mjs', 'vite.config.js'],
+    files: ['src/**/*.test.mjs', 'test/**/*.mjs', 'scripts/**/*.mjs', 'vite.config.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } },
   },
   prettier,

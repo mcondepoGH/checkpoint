@@ -7,12 +7,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test \"test/**/*.test.mjs\"",
+    "test": "node --test \"src/**/*.test.mjs\" \"test/**/*.test.mjs\"",
     "test:coverage": "node scripts/check-coverage.mjs",
     "check:size": "node scripts/check-bundle-size.mjs",
     "lint": "eslint .",
-    "format": "prettier --write \"src/**/*.{js,jsx,scss}\" \"test/**/*.mjs\" \"scripts/**/*.mjs\" vite.config.js eslint.config.js",
-    "format:check": "prettier --check \"src/**/*.{js,jsx,scss}\" \"test/**/*.mjs\" \"scripts/**/*.mjs\" vite.config.js eslint.config.js"
+    "format": "prettier --write \"src/**/*.{js,jsx,mjs,scss}\" \"test/**/*.mjs\" \"scripts/**/*.mjs\" vite.config.js eslint.config.js",
+    "format:check": "prettier --check \"src/**/*.{js,jsx,mjs,scss}\" \"test/**/*.mjs\" \"scripts/**/*.mjs\" vite.config.js eslint.config.js"
   },
   "dependencies": { "react": "18.3.1", "react-dom": "18.3.1", "swagger-ui-dist": "5.34.1" },
   "devDependencies": {
