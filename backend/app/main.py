@@ -19,9 +19,8 @@ from app.api.routers import (
     profile,
     session,
     spa,
-    sync,
 )
-from app.api.routers import scheduler as scheduler_router
+from app.modules.sync import scheduler as scheduler_router
 from app.modules.updates import router as updates_router
 from app.modules.versions import router as versions
 from app.modules.devices import router as devices
@@ -37,6 +36,7 @@ from app.modules.steam import docs as steam_docs
 from app.modules.steam import router as steam
 from app.modules.hook import docs as hook_docs
 from app.modules.hook import router as hook
+from app.modules.sync import router as sync
 from app.core import bootstrap, updates
 from app.services.context import AppContext
 from app.modules.devices.service import prune_device_keys
