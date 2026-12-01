@@ -4,8 +4,8 @@ import AutoSync from '#src/components/autosync/AutoSync.jsx';
 import UpdateCheck from '#src/components/updates/UpdateCheck.jsx';
 import Autostart from '#src/components/updates/Autostart.jsx';
 import Orphans from '#src/components/config/Orphans.jsx';
-import { useI18n } from '#src/hooks/useI18n.js';
-import { updatesApplicable } from '#src/lib/updates.js';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
+import { updatesApplicable } from '#src/shared/lib/updates.js';
 
 // Subpestaña «General» de Configuración: versiones guardadas (con su propio Guardar), sincronización automática (con su registro de ejecuciones), actualizaciones y
 // arranque al iniciar sesión (solo Windows), datos sin dispositivo ni juego (solo se pinta si los hay).

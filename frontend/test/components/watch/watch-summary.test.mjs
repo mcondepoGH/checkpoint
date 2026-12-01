@@ -9,7 +9,7 @@ import { readFlat } from '../../helpers/source.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import WatchSummary from '#src/components/watch/WatchSummary.jsx';
   import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
   import { watchState, NO_WATCHES } from '#src/hooks/useWatches.js';
@@ -141,7 +141,7 @@ test('App: el chip va en la barra superior y hay una sola consulta de vigilancia
 
 test('cadenas de vigilancia y de actualización del perfil resueltas en es y en (no quedan claves a la vista)', () => {
   for (const lang of ['es', 'en']) {
-    const j = JSON.parse(fs.readFileSync(path.join(SRC, 'locales', `${lang}.json`), 'utf8'));
+    const j = JSON.parse(fs.readFileSync(path.join(SRC, 'shared', 'locales', `${lang}.json`), 'utf8'));
     assert.ok(
       j.sync.watch.chip.includes('{count}') &&
         j.sync.watch.count.one &&
@@ -157,7 +157,7 @@ test('cadenas de vigilancia y de actualización del perfil resueltas en es y en 
 });
 
 test('SCSS: puntos y anillo del pulso son cuadrados explícitos (círculo, no óvalo) y el pulso respeta reduced-motion', () => {
-  const watch = readFlat(path.join(SRC, 'components/ui/_watch.scss'));
+  const watch = readFlat(path.join(SRC, 'shared/ui/WatchBar/_watch.scss'));
   const rule = (sel) => new RegExp(`${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`).exec(watch)?.[1] || '';
   for (const sel of ['.watch-mark', '.watch-dot', '.watch-chip-dot']) {
     const r = rule(sel);
@@ -178,7 +178,7 @@ test('SCSS: puntos y anillo del pulso son cuadrados explícitos (círculo, no ó
 });
 
 test('SCSS: icono de la franja centrado por geometría y alineado con la primera línea', () => {
-  const watch = readFlat(path.join(SRC, 'components', 'ui/_watch.scss'));
+  const watch = readFlat(path.join(SRC, 'shared/ui/WatchBar/_watch.scss'));
   const rule = (sel) => new RegExp(`${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`).exec(watch)?.[1] || '';
   const ico = rule('.watch-ico'),
     mark = rule('.watch-mark');
@@ -198,5 +198,5 @@ test('SCSS: icono de la franja centrado por geometría y alineado con la primera
   assert.ok(/running \.watch-mark::before \{[^}]*55%[^}]*background: currentColor/.test(watch));
   assert.ok(/waiting \.watch-mark::before \{[^}]*border: 2px solid currentColor/.test(watch));
   assert.ok(/settling \.watch-mark \{ animation: watch-spin/.test(watch) && /running \.watch-mark \{ animation: watch-pulse/.test(watch));
-  assert.ok(!/[◌●↻⚠]/u.test(fs.readFileSync(path.join(SRC, 'components/ui/WatchBar.jsx'), 'utf8').replace(/\/\/.*$/gm, '')));
+  assert.ok(!/[◌●↻⚠]/u.test(fs.readFileSync(path.join(SRC, 'shared/ui/WatchBar/WatchBar.jsx'), 'utf8').replace(/\/\/.*$/gm, '')));
 });

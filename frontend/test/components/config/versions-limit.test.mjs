@@ -2,16 +2,16 @@
 // Render a HTML (esbuild + react-dom/server); la lógica de guardado se prueba con un cliente falso.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError } from '../../../src/lib/api.js';
+import { ApiError } from '#src/shared/lib/api.js';
 import { bundle, readSrc } from '../../helpers/bundle.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import VersionsLimit, { saveVersionsLimit, saveErrorOf } from '#src/components/config/VersionsLimit.jsx';
   import General from '#src/pages/settings/General.jsx';
-  import { withSavedVersions, fromConfig, toConfig } from '#src/components/config/draft.js';
+  import { withSavedVersions, fromConfig, toConfig } from '#src/shared/lib/draft.js';
   export { React, renderToStaticMarkup, i18n, VersionsLimit, saveVersionsLimit, saveErrorOf, General, withSavedVersions, fromConfig, toConfig };`,
   { navigator: true, tag: 'ckpt-versions' },
 );
@@ -89,6 +89,6 @@ test('Biblioteca ya no edita las versiones guardadas ni usa maxVersions como cam
 });
 
 test('useConfigDraft conserva el borrador al guardar las versiones (keepDraft) y Settings lo activa', () => {
-  assert.match(readSrc('components', 'config', 'useConfigDraft.js'), /keepDraft\?\.current[\s\S]*withSavedVersions/);
+  assert.match(readSrc('shared', 'hooks', 'useConfigDraft.js'), /keepDraft\?\.current[\s\S]*withSavedVersions/);
   assert.match(readSrc('pages', 'Settings.jsx'), /keepDraft\.current = true/);
 });

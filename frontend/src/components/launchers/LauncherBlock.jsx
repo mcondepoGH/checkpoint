@@ -1,14 +1,18 @@
 import React, { useEffect, useId, useState } from 'react';
-import { api as realApi } from '#src/lib/api.js';
-import { getApiKey } from '#src/lib/api/profile.js';
-import { isInsecure } from '#src/lib/apikey.js';
+import { api as realApi } from '#src/shared/lib/api.js';
+import { getApiKey } from '#src/shared/api/profile.js';
+import { isInsecure } from '#src/shared/lib/apikey.js';
 import { LAUNCHERS, clientCommandsFor, commandsFor, loadHubUrl, normalizeHubUrl, safeUrl, saveHubUrl } from './launchers.js';
-import { errText, rich, useI18n } from '#src/hooks/useI18n.js';
-import Field from '#src/components/ui/Field.jsx';
-import Icon from '#src/components/ui/Icon.jsx';
-import { Alert, CopyBox, Input, Select, Tabs } from '#src/components/ui/index.js';
+import { errText, rich, useI18n } from '#src/shared/hooks/useI18n.js';
+import Field from '#src/shared/ui/Field/Field.jsx';
+import Icon from '#src/shared/ui/Icon/Icon.jsx';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
+import Input from '#src/shared/ui/Input/Input.jsx';
+import Select from '#src/shared/ui/Select/Select.jsx';
+import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import DeviceSelect from './DeviceSelect.jsx';
-import { DEVICE_BADGE_KEY, deviceKind } from '#src/lib/devicekind.js';
+import { DEVICE_BADGE_KEY, deviceKind } from '#src/shared/lib/devicekind.js';
 
 const storage = () => {
   try {

@@ -7,8 +7,8 @@ import { originOf } from '#src/components/autosync/runLog.js';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
-  import { WatchBar } from '#src/components/ui/index.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
+  import WatchBar from '#src/shared/ui/WatchBar/WatchBar.jsx';
   import PlayingBars from '#src/components/watch/PlayingBars.jsx';
   import { watchState, NO_WATCHES } from '#src/hooks/useWatches.js';
   import { SYNC_STATES, clock } from '#src/components/watch/watch.js';

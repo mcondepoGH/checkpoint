@@ -10,7 +10,7 @@ import { readFlat } from './helpers/source.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n, initDefaultLang } from '#src/hooks/useI18n.js';
+  import { i18n, initDefaultLang } from '#src/shared/hooks/useI18n.js';
   import Login from '#src/pages/Login.jsx';
   import LanguageSelect from '#src/components/profile/LanguageSelect.jsx';
   import DeviceCard from '#src/components/config/DeviceCard.jsx';

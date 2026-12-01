@@ -7,7 +7,7 @@ import { bundle } from '../../helpers/bundle.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import HttpConflicts from '#src/components/sync/HttpConflicts.jsx';
   import { httpConflictItems, resolutionBody } from '#src/components/sync/httpConflict.js';
   import { watchState, NO_WATCHES } from '#src/hooks/useWatches.js';

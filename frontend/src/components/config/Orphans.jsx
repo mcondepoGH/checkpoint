@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { listOrphans, listTrash, relocateOrphan, restoreTrash, trashOrphans } from '#src/lib/api/orphans.js';
+import { listOrphans, listTrash, relocateOrphan, restoreTrash, trashOrphans } from '#src/shared/api/orphans.js';
 import {
   canRelocate,
   hasOnlyCopy,
@@ -11,12 +11,15 @@ import {
   targetGame,
   totalSize,
 } from '#src/lib/orphans.js';
-import { fmtDateTime, fmtSize } from '#src/lib/format.js';
-import { ui } from '#src/lib/errors.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button, Checkbox, Select } from '#src/components/ui/index.js';
-import Field from '#src/components/ui/Field.jsx';
-import Modal from '#src/components/ui/Modal.jsx';
+import { fmtDateTime, fmtSize } from '#src/shared/lib/format.js';
+import { ui } from '#src/shared/lib/errors.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
+import Select from '#src/shared/ui/Select/Select.jsx';
+import Field from '#src/shared/ui/Field/Field.jsx';
+import Modal from '#src/shared/ui/Modal/Modal.jsx';
 
 function Meta({ it, locale }) {
   const { t } = useI18n();

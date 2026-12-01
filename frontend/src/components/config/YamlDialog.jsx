@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import Modal from '#src/components/ui/Modal.jsx';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { ui } from '#src/lib/errors.js';
-import { Alert, Button } from '#src/components/ui/index.js';
-import { configYaml } from '#src/lib/api/config.js';
+import Modal from '#src/shared/ui/Modal/Modal.jsx';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import { ui } from '#src/shared/lib/errors.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import { configYaml } from '#src/shared/api/config.js';
 
 // Solo lectura: el YAML tal como se escribiría (conserva los comentarios del fichero actual).
 export default function YamlDialog({ config, onClose }) {

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import Field from '#src/components/ui/Field.jsx';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { ui } from '#src/lib/errors.js';
-import { Alert, Button, Input } from '#src/components/ui/index.js';
-import { saveConfig } from '#src/lib/api/config.js';
-import { MAX_VERSIONS_LIMIT, VERSIONS_HINT, fromConfig, toConfig, versionsError } from './draft.js';
+import Field from '#src/shared/ui/Field/Field.jsx';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import { ui } from '#src/shared/lib/errors.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Input from '#src/shared/ui/Input/Input.jsx';
+import { saveConfig } from '#src/shared/api/config.js';
+import { MAX_VERSIONS_LIMIT, VERSIONS_HINT, fromConfig, toConfig, versionsError } from '#src/shared/lib/draft.js';
 
 // Guarda SOLO `max_versions` sobre la config ya guardada (no sobre el borrador de Biblioteca) con su versión base.
 // Valor fuera de rango: lanza el error local (`err.config.versions_range`) sin llamar a la API. `save` permite probarlo sin red.

@@ -1,10 +1,14 @@
 import React, { useEffect, useId, useState } from 'react';
-import Field from '#src/components/ui/Field.jsx';
-import { MAX_VERSIONS_LIMIT, NAME_HINT, NAME_MAX, VERSIONS_HINT, pruneAppids } from './draft.js';
+import Field from '#src/shared/ui/Field/Field.jsx';
+import { MAX_VERSIONS_LIMIT, NAME_HINT, NAME_MAX, VERSIONS_HINT, pruneAppids } from '#src/shared/lib/draft.js';
 import IdNote from './IdNote.jsx';
-import { ON_CONFLICT_OPTIONS } from '#src/lib/format.js';
-import { useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button, Input, Select, Switch } from '#src/components/ui/index.js';
+import { ON_CONFLICT_OPTIONS } from '#src/shared/lib/format.js';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Input from '#src/shared/ui/Input/Input.jsx';
+import Select from '#src/shared/ui/Select/Select.jsx';
+import Switch from '#src/shared/ui/Switch/Switch.jsx';
 
 export default function GameCard({
   game,

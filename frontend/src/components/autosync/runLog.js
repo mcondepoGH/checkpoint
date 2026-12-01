@@ -1,4 +1,4 @@
-import { recordText } from '#src/lib/errors.js';
+import { recordText } from '#src/shared/lib/errors.js';
 
 // Lógica pura del registro automático (sin React): se prueba sin navegador.
 

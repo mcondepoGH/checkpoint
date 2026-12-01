@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import Badge from '#src/components/ui/Badge.jsx';
-import Icon from '#src/components/ui/Icon.jsx';
+import Badge from '#src/shared/ui/Badge/Badge.jsx';
+import Icon from '#src/shared/ui/Icon/Icon.jsx';
 import { deviceKeyAction } from './deviceSelectKeys.js';
 
 // Selector de dispositivo: botón con el nombre a la izquierda y la etiqueta (tipo de dispositivo) a la derecha, y una lista

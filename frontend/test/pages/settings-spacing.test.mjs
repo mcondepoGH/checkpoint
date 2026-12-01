@@ -39,7 +39,7 @@ test('el panel de subpestaña es una columna con un único gap', () => {
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import Settings from '#src/pages/Settings.jsx';
   export { React, renderToStaticMarkup, i18n, Settings };`,
   { navigator: true, tag: 'ckpt-spacing' },

@@ -1,5 +1,5 @@
 // Sugerencias de appid de Steam y descartes recordados. Todo con sesión (la Deck usa su propia clave, no pasa por aquí).
-import { api } from '../api.js';
+import { api } from '#src/shared/lib/api.js';
 
 const enc = encodeURIComponent;
 export const listSuggestions = () => api('/api/steam/suggestions');

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { labelOf } from '#src/lib/names.js';
-import EmptyState from '#src/components/ui/EmptyState.jsx';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button, Select } from '#src/components/ui/index.js';
+import { labelOf } from '#src/shared/lib/names.js';
+import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Select from '#src/shared/ui/Select/Select.jsx';
 import { getVersionsLimit, listVersions, restoreVersion } from '#src/lib/api/versions.js';
-import { listOrphans } from '#src/lib/api/orphans.js';
+import { listOrphans } from '#src/shared/api/orphans.js';
 import VersionList from '#src/components/versions/VersionList.jsx';
 import { watchLatest } from '#src/lib/versionsWatch.js';
 

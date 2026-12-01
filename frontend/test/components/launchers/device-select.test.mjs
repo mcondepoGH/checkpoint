@@ -6,7 +6,7 @@ import { bundle, readSrc } from '../../helpers/bundle.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import DeviceSelect from '#src/components/launchers/DeviceSelect.jsx';
   import { deviceKeyAction } from '#src/components/launchers/deviceSelectKeys.js';
   import LauncherBlock from '#src/components/launchers/LauncherBlock.jsx';

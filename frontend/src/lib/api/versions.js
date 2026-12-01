@@ -1,5 +1,5 @@
 // Versiones guardadas de un juego.
-import { api } from '../api.js';
+import { api } from '#src/shared/lib/api.js';
 
 const base = (game) => `/api/versions/${encodeURIComponent(game)}`;
 export const listVersions = (game) => api(base(game));

@@ -1,7 +1,7 @@
 import React from 'react';
-import { WatchBar } from '#src/components/ui/index.js';
+import WatchBar from '#src/shared/ui/WatchBar/WatchBar.jsx';
 import { clock } from '#src/components/watch/watch.js';
-import { useI18n } from '#src/hooks/useI18n.js';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
 
 // Barra «Jugando en <dispositivo>» de cada dispositivo http que juega a este juego (avisa el plugin, no el hub: sin latido).
 // Es la misma WatchBar, la misma clave (`sync.watch.bar.running`) y el mismo «desde HH:MM» que la vigilancia de los dispositivos clásicos:

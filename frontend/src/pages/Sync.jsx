@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import EmptyState from '#src/components/ui/EmptyState.jsx';
-import { labelOf } from '#src/lib/names.js';
-import { parseRun } from '#src/lib/format.js';
-import Icon from '#src/components/ui/Icon.jsx';
-import { isHttpOnly, isSoloCheckpoint } from '#src/components/config/draft.js';
+import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
+import { labelOf } from '#src/shared/lib/names.js';
+import { parseRun } from '#src/shared/lib/format.js';
+import Icon from '#src/shared/ui/Icon/Icon.jsx';
+import { isHttpOnly, isSoloCheckpoint } from '#src/shared/lib/draft.js';
 import ConflictDialog from '#src/components/sync/ConflictDialog.jsx';
 import HttpConflicts from '#src/components/sync/HttpConflicts.jsx';
 import { httpConflictItems } from '#src/components/sync/httpConflict.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import { NO_WATCHES } from '#src/hooks/useWatches.js';
 import {
   clock,
@@ -21,8 +21,13 @@ import {
   worstHealth,
 } from '#src/components/watch/watch.js';
 import PlayingBars from '#src/components/watch/PlayingBars.jsx';
-import { Alert, Badge, Button, Checkbox, Pill, WatchBar } from '#src/components/ui/index.js';
-import { getStatus, runSync } from '#src/lib/api/sync.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Badge from '#src/shared/ui/Badge/Badge.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
+import Pill from '#src/shared/ui/Pill/Pill.jsx';
+import WatchBar from '#src/shared/ui/WatchBar/WatchBar.jsx';
+import { getStatus, runSync } from '#src/shared/api/sync.js';
 
 // Estados con texto propio en el distintivo: clave `sync.state.<resultado>`; otro resultado se muestra tal cual.
 const RES_KEYS = ['conflict', 'partial', 'dry-run', 'skipped'];

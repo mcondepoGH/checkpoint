@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { es } from '../../helpers/locales.mjs';
-import { createI18n } from '#src/lib/i18n.js';
-import { errorText } from '#src/lib/errors.js';
+import { createI18n } from '#src/shared/lib/i18n.js';
+import { errorText } from '#src/shared/lib/errors.js';
 import {
   LOCAL_DOCKER_MSG,
   LOCAL_ONE_MSG,
@@ -19,7 +19,7 @@ import {
   pathsOf,
   removeDevice,
   toConfig,
-} from '#src/components/config/draft.js';
+} from '#src/shared/lib/draft.js';
 
 const t = createI18n({ catalogs: { es }, storage: null, languages: ['es'] }).t;
 

@@ -11,7 +11,7 @@ import {
   loadHubUrl,
   saveHubUrl,
 } from '#src/components/launchers/launchers.js';
-import { nextTabIndex } from '#src/lib/tabs.js';
+import { nextTabIndex } from '#src/shared/lib/tabs.js';
 
 const KEY = 'ck_AbC123xyz';
 const base = { url: 'http://hub.example.lan:8088', key: KEY, game: 'juego-1a2b3c4d', device: 'mi-pc' };

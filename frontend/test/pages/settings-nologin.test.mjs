@@ -7,7 +7,7 @@ import { en, es } from '../helpers/locales.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import General from '#src/pages/settings/General.jsx';
   export { React, renderToStaticMarkup, i18n, General };`,
   { navigator: true, tag: 'ckpt-general-nologin' },

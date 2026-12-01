@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getWatches } from '#src/lib/api/sync.js';
+import { getWatches } from '#src/shared/api/sync.js';
 
 export const WATCH_POLL_MS = 5000; // el backend no emite eventos de vigilancia: se consulta /api/watches (los SSE existentes son de config y de ejecuciones)
 export const NO_WATCHES = { now: null, watches: [], playing: [], results: [], conflicts: [], resolutions: [] };

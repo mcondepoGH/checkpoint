@@ -7,7 +7,7 @@ import { en, es, flat } from '../../helpers/locales.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import SshConnection from '#src/components/keyhelp/SshConnection.jsx';
   import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
   import Launchers from '#src/pages/settings/Launchers.jsx';

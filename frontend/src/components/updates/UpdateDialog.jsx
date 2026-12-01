@@ -1,9 +1,10 @@
 import React from 'react';
-import Modal from '#src/components/ui/Modal.jsx';
-import { safeUrl, isPrerelease, canInstall, INSTALL_BUSY, PHASE_TEXT } from '#src/lib/updates.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
+import Modal from '#src/shared/ui/Modal/Modal.jsx';
+import { safeUrl, isPrerelease, canInstall, INSTALL_BUSY, PHASE_TEXT } from '#src/shared/lib/updates.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import useUpdateInstall from '#src/hooks/useUpdateInstall.js';
-import { Alert, Button } from '#src/components/ui/index.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
 
 // Detalle de la versión nueva. Las notas se pintan como texto (React escapa todo): nunca como HTML.
 // Con la actualización con un clic (`instalable`: instalador de Windows o instalación nativa de Linux) ofrece «Actualizar ahora»: confirmación y progreso en el propio diálogo.

@@ -1,4 +1,4 @@
-import { startPolling } from '#src/lib/poll.js';
+import { startPolling } from '#src/shared/lib/poll.js';
 
 export const VERSIONS_POLL_MS = 15000; // sin SSE para esto: se consulta la versión más reciente (barato: GET /api/versions/{game}/limit)
 

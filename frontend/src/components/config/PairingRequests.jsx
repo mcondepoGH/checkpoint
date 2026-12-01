@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import usePairing from '#src/hooks/usePairing.js';
 import { canAccept, existingNoteKey, formatRemaining, remainingSeconds } from '#src/lib/pairing.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button } from '#src/components/ui/index.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
 
 // Un segundo de reloj local para la cuenta atrás entre consultas (no hace peticiones). `fixed` fija la hora en pruebas.
 function useNow(active, fixed) {

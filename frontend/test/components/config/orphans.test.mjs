@@ -6,7 +6,7 @@ import { bundle } from '../../helpers/bundle.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import { OrphanList } from '#src/components/config/Orphans.jsx';
   import { OrphansNotice } from '#src/pages/Versions.jsx';
   export { React, renderToStaticMarkup, i18n, OrphanList, OrphansNotice };`,

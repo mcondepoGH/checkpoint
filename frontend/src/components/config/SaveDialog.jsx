@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { ApiError } from '#src/lib/api.js';
-import Modal from '#src/components/ui/Modal.jsx';
+import { ApiError } from '#src/shared/lib/api.js';
+import Modal from '#src/shared/ui/Modal/Modal.jsx';
 import DiffView from './DiffView.jsx';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { ui } from '#src/lib/errors.js';
-import { Alert, Button } from '#src/components/ui/index.js';
-import { diffConfig, saveConfig } from '#src/lib/api/config.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import { ui } from '#src/shared/lib/errors.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import { diffConfig, saveConfig } from '#src/shared/api/config.js';
 
 // Vista previa + confirmación de guardado. Ante 409 (config.yaml cambió por fuera) vuelve a calcular
 // el diff contra la versión nueva del fichero y deja confirmar o recargar.

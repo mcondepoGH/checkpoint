@@ -1,10 +1,12 @@
 import React, { useEffect, useId, useReducer, useRef, useState } from 'react';
 import * as pairingApi from '#src/lib/api/pairing.js';
-import { copyText } from '#src/lib/clipboard.js';
+import { copyText } from '#src/shared/lib/clipboard.js';
 import { copyKey, initialState, reduce, run, wantsOpen } from '#src/lib/devicekey.js';
-import { isInsecure } from '#src/lib/apikey.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button, CopyBox } from '#src/components/ui/index.js';
+import { isInsecure } from '#src/shared/lib/apikey.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
 
 // Bloque «Clave» de la tarjeta de un dispositivo http: estado, Ver/Ocultar, Copiar, Regenerar y Revocar.
 // La clave no se pinta hasta pulsar Ver (o al regenerar, que es cuando hay que ponerla en el dispositivo). `lock`: clave del catálogo con

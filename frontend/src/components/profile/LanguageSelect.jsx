@@ -1,8 +1,8 @@
 import React, { useId } from 'react';
-import { useI18n } from '#src/hooks/useI18n.js';
-import Field from '#src/components/ui/Field.jsx';
-import Icon from '#src/components/ui/Icon.jsx';
-import { Select } from '#src/components/ui/index.js';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
+import Field from '#src/shared/ui/Field/Field.jsx';
+import Icon from '#src/shared/ui/Icon/Icon.jsx';
+import Select from '#src/shared/ui/Select/Select.jsx';
 
 // Selector de idioma: "Automático" (idioma del navegador) o uno concreto, que se recuerda. Cada idioma con su propio nombre.
 // `row`: misma fila que las demás preferencias del perfil (icono + etiqueta a la izquierda, valor actual = el propio select a la derecha).

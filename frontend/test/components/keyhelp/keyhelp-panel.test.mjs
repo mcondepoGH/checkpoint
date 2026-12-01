@@ -7,17 +7,16 @@ import assert from 'node:assert/strict';
 import { osSteps } from '#src/components/keyhelp/keyhelpSteps.js';
 import { bundle, SRC } from '../../helpers/bundle.mjs';
 
-// Los botones de `ui` se sustituyen por un stub que registra sus props; el resto de `ui` es el real.
+// El botón de `ui` se sustituye por un stub que registra sus props; el resto de `ui` es el real.
 const stubButtons = {
   name: 'stub-buttons',
   setup(b) {
-    b.onResolve({ filter: /ui\/index\.js$/ }, () => ({ path: 'ui', namespace: 'stub' }));
+    b.onResolve({ filter: /shared\/ui\/Button\/Button\.jsx$/ }, () => ({ path: 'ui', namespace: 'stub' }));
     b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
       resolveDir: SRC,
       loader: 'jsx',
       contents: `import React, { forwardRef } from 'react';
-        export { default as Alert } from '#src/components/ui/Alert.jsx';
-        export const Button = forwardRef(function Button({ variant, className, iconOnly, children, ...rest }, ref) {
+        export default forwardRef(function Button({ variant, className, iconOnly, children, ...rest }, ref) {
           (globalThis.__buttons ||= []).push({ ...rest, className, children });
           return <button type="button" className={className} {...rest}>{children}</button>;
         });`,
@@ -27,7 +26,7 @@ const stubButtons = {
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
   export { React, renderToStaticMarkup, i18n, KeyHelp };`,
   { plugins: [stubButtons], tag: 'ckpt-keyhelp' },

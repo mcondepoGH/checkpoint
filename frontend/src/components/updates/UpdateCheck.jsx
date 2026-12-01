@@ -1,9 +1,20 @@
 import React, { useState } from 'react';
 import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
-import { updatesApplicable, updateSummary, channelOf, canInstall, isInstaller, CHANNEL_OPTIONS, CHANNEL_HELP } from '#src/lib/updates.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button, Select, Switch } from '#src/components/ui/index.js';
-import { putUpdates, refreshUpdates } from '#src/lib/api/updates.js';
+import {
+  updatesApplicable,
+  updateSummary,
+  channelOf,
+  canInstall,
+  isInstaller,
+  CHANNEL_OPTIONS,
+  CHANNEL_HELP,
+} from '#src/shared/lib/updates.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Select from '#src/shared/ui/Select/Select.jsx';
+import Switch from '#src/shared/ui/Switch/Switch.jsx';
+import { putUpdates, refreshUpdates } from '#src/shared/api/updates.js';
 
 // Aviso bajo los botones: el límite de frecuencia es información neutra (no un fallo); lo demás, error de la API.
 export function CheckNotice({ msg, limited }) {

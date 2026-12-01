@@ -2,8 +2,8 @@
 // El render usa esbuild (viene con Vite); si no está disponible esos tests se saltan.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialState, isInsecure, reduce, run } from '#src/lib/apikey.js';
-import { ApiError } from '#src/lib/api.js';
+import { initialState, isInsecure, reduce, run } from '#src/shared/lib/apikey.js';
+import { ApiError } from '#src/shared/lib/api.js';
 import { bundle } from '../../helpers/bundle.mjs';
 
 const KEY = 'ck_' + 'A'.repeat(43);
@@ -91,10 +91,10 @@ test('aviso de HTTP en claro solo fuera de localhost', () => {
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import ApiKeySection from '#src/components/profile/ApiKeySection.jsx';
   import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
-  import { copyText } from '#src/lib/clipboard.js';
+  import { copyText } from '#src/shared/lib/clipboard.js';
   export { React, renderToStaticMarkup, i18n, ApiKeySection, ProfileMenu, copyText };`,
   { navigator: true, tag: 'ckpt-apikey' },
 );

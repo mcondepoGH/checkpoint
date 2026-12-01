@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { copyText } from '#src/lib/clipboard.js';
-import { nextTabIndex } from '#src/lib/tabs.js';
-import { useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button } from '#src/components/ui/index.js';
+import { copyText } from '#src/shared/lib/clipboard.js';
+import { nextTabIndex } from '#src/shared/lib/tabs.js';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
 import { osSteps } from './keyhelpSteps.js';
 
 function CodeBlock({ text }) {

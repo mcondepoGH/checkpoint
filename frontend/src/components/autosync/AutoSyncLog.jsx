@@ -1,12 +1,16 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import EmptyState from '#src/components/ui/EmptyState.jsx';
-import { fmtDateTime, fmtDuration, RESULT_CLASS, resultText } from '#src/lib/format.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { recordText } from '#src/lib/errors.js';
+import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
+import { fmtDateTime, fmtDuration, RESULT_CLASS, resultText } from '#src/shared/lib/format.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import { recordText } from '#src/shared/lib/errors.js';
 import { FOLD_AFTER, MSG_ICON, FILTERS, countSummary, detailModel, filterEntries, isHookNote, originOf } from './runLog.js';
-import { Alert, Badge, Button, Pill, Tabs } from '#src/components/ui/index.js';
-import Icon from '#src/components/ui/Icon.jsx';
-import { schedulerHistory } from '#src/lib/api/sync.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Badge from '#src/shared/ui/Badge/Badge.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Pill from '#src/shared/ui/Pill/Pill.jsx';
+import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
+import Icon from '#src/shared/ui/Icon/Icon.jsx';
+import { schedulerHistory } from '#src/shared/api/sync.js';
 
 // Reexportados: la lógica pura vive en runLog.js
 export { FOLD_AFTER, countSummary, isHookNote };

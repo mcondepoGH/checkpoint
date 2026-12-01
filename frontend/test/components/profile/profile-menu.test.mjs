@@ -9,7 +9,7 @@ import { readFlat } from '../../helpers/source.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
   import ApiKeySection from '#src/components/profile/ApiKeySection.jsx';
   export { React, renderToStaticMarkup, i18n, ProfileMenu, ApiKeySection };`,
@@ -129,7 +129,7 @@ test('a11y: grupos con role=group y aria-labelledby apuntando a su rótulo; popu
 
 test('paridad es/en: claves nuevas presentes y en inglés sin español', { skip }, () => {
   for (const lang of ['es', 'en']) {
-    const j = JSON.parse(read('locales', `${lang}.json`)).profile;
+    const j = JSON.parse(read('shared', 'locales', `${lang}.json`)).profile;
     assert.ok(j.themeLabel && j.group.prefs && j.group.integration && j.group.account, lang);
     assert.equal(j.theme, undefined, 'profile.theme (antigua) retirada');
   }
@@ -148,10 +148,10 @@ test('estilos: filas de 44 px, anchos y chip compacto sin tamaños sueltos', () 
   assert.match(readScss('styles', '_variables.scss'), /\$bp-xs-tabs: 400px/);
   assert.match(readScss('styles', '_layout.scss'), /@media \(max-width: v\.\$bp-xs-tabs\) \{\s*\.tab \{ padding: 0 0?\.3rem; \}/);
   assert.match(
-    readScss('components', 'ui', '_watch.scss'),
+    readScss('shared', 'ui', 'WatchBar', '_watch.scss'),
     /@media \(max-width: v\.\$bp-xxs\) \{\s*\.watch-summary \.watch-toggle \{ padding: 0 0?\.3rem; gap: 0?\.2rem; \}/,
   );
-  assert.match(readScss('components', 'ui', '_watch.scss'), /min-height: \$touch-watch/); // el alto de 44 px del chip se mantiene
+  assert.match(readScss('shared', 'ui', 'WatchBar', '_watch.scss'), /min-height: \$touch-watch/); // el alto de 44 px del chip se mantiene
 });
 
 test('Esc devuelve el foco al botón y fuera cierra (contrato en el código)', () => {

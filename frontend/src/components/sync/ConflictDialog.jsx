@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import Modal from '#src/components/ui/Modal.jsx';
-import { fmtSize, fmtWhen } from '#src/lib/format.js';
-import { useI18n } from '#src/hooks/useI18n.js';
-import { Button } from '#src/components/ui/index.js';
+import Modal from '#src/shared/ui/Modal/Modal.jsx';
+import { fmtSize, fmtWhen } from '#src/shared/lib/format.js';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
+import Button from '#src/shared/ui/Button/Button.jsx';
 
 // Motivos del conflicto (ids estables del backend) -> clave `conflict.reason.<id con _>`.
 const REASONS = ['both-changed', 'no-baseline', 'inconsistent', 'indeterminate', 'stale'];

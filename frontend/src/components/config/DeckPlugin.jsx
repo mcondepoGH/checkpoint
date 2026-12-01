@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { getDeckPluginInfo } from '#src/lib/api/deck.js';
 import { DOWNLOAD_URL, ZIP_NAME, normalizeInfo } from '#src/lib/deck.js';
-import { fmtSize } from '#src/lib/format.js';
-import { useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button } from '#src/components/ui/index.js';
+import { fmtSize } from '#src/shared/lib/format.js';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
 
 // Parte visible: solo pinta (props). Sin zip en el hub (modo nativo sin empaquetar) el botón queda deshabilitado con el motivo.
 export function DeckPluginView({ info, loaded, failed }) {

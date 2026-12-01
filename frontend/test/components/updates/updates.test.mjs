@@ -15,9 +15,9 @@ import {
   RESTART_TIMEOUT_MS,
   restartTimedOut,
   restartWaitMs,
-} from '#src/lib/updates.js';
+} from '#src/shared/lib/updates.js';
 
-import { createI18n } from '#src/lib/i18n.js';
+import { createI18n } from '#src/shared/lib/i18n.js';
 import { bundle } from '../../helpers/bundle.mjs';
 const t = createI18n({ catalogs: { es }, storage: null, languages: ['es'] }).t;
 const tEn = createI18n({ catalogs: { en }, storage: null, languages: ['en'] }).t;
@@ -185,7 +185,7 @@ test('aplicable false: UpdateBadge y UpdateCheck no pintan nada', { skip }, () =
 });
 
 // ---- actualización con un clic (instalador de Windows o instalación nativa de Linux) ----
-import { canInstall, isInstaller, phaseFromStatus, reachedVersion, INSTALL_BUSY } from '#src/lib/updates.js';
+import { canInstall, isInstaller, phaseFromStatus, reachedVersion, INSTALL_BUSY } from '#src/shared/lib/updates.js';
 
 const WIN = { ...NEW, instalador: true, instalable: true };
 

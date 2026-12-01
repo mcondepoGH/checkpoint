@@ -1,7 +1,8 @@
 import React from 'react';
-import Icon from '#src/components/ui/Icon.jsx';
-import { Button, Pill } from '#src/components/ui/index.js';
-import { useI18n } from '#src/hooks/useI18n.js';
+import Icon from '#src/shared/ui/Icon/Icon.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Pill from '#src/shared/ui/Pill/Pill.jsx';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
 
 // Tarjetas de Versiones. «Actual» (`current`, estado del hub que da /limit) va siempre primero, con insignia de texto
 // (icono + «Actual», no solo color) y sin Restaurar: ya es lo que hay en el hub. Después, las versiones guardadas.

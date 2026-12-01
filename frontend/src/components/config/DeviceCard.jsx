@@ -1,13 +1,18 @@
 import React, { useId } from 'react';
-import Field from '#src/components/ui/Field.jsx';
-import { LOCAL_DOCKER_MSG, LOCAL_HELP, LOCAL_LABEL, NAME_HINT, NAME_MAX, OS_OPTIONS, localPatch } from './draft.js';
+import Field from '#src/shared/ui/Field/Field.jsx';
+import { LOCAL_DOCKER_MSG, LOCAL_HELP, LOCAL_LABEL, NAME_HINT, NAME_MAX, OS_OPTIONS, localPatch } from '#src/shared/lib/draft.js';
 import IdNote from './IdNote.jsx';
 import DeviceKey from './DeviceKey.jsx';
 import { lockReason } from '#src/lib/devicekey.js';
-import { DEVICE_BADGE_KEY, deviceKind } from '#src/lib/devicekind.js';
-import { fieldErrorText } from '#src/lib/errors.js';
-import { errText, rich, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Badge, Button, Checkbox, Input, Select } from '#src/components/ui/index.js';
+import { DEVICE_BADGE_KEY, deviceKind } from '#src/shared/lib/devicekind.js';
+import { fieldErrorText } from '#src/shared/lib/errors.js';
+import { errText, rich, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Badge from '#src/shared/ui/Badge/Badge.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
+import Input from '#src/shared/ui/Input/Input.jsx';
+import Select from '#src/shared/ui/Select/Select.jsx';
 
 // `runtime` ('docker' | 'native') y `platform` vienen de /api/config. «Este equipo» solo se ofrece en modo nativo.
 // Resultado de «Probar conexión»/«Comprobar carpeta»: con varias carpetas, una línea por ruta (cada una con su code si lo hay).

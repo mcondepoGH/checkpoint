@@ -11,9 +11,10 @@ import { readFlat } from '../helpers/source.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
-  import { Tabs, CopyBox } from '#src/components/ui/index.js';
-  import Modal from '#src/components/ui/Modal.jsx';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
+  import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
+import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
+  import Modal from '#src/shared/ui/Modal/Modal.jsx';
   import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
   import Login from '#src/pages/Login.jsx';
   import { KeyHelp } from '#src/components/keyhelp/KeyHelp.jsx';
@@ -109,7 +110,7 @@ test('Modal: el fondo es presentation y recoge el teclado; el diálogo no lleva 
 });
 
 test('Modal: con DOM se monta en un portal a document.body (no dentro de la tarjeta que lo abre)', { skip }, () => {
-  const src = readSrc('components/ui/Modal.jsx');
+  const src = readSrc('shared/ui/Modal/Modal.jsx');
   assert.match(src, /createPortal\(\s*view\s*,\s*document\.body\s*\)/);
   // renderToStaticMarkup no admite portales: si lo usa con document definido, lanza; sin document va en línea.
   const prev = globalThis.document;

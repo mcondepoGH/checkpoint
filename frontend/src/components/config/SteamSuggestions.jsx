@@ -1,8 +1,9 @@
 import React from 'react';
 import useSteam from '#src/hooks/useSteam.js';
 import { showBlock } from '#src/lib/steam.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button } from '#src/components/ui/index.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
 
 // Parte visible: solo pinta (props). Si no hay sugerencias, descartes ni aviso, no pinta nada.
 // Los nombres de Steam los manda la Deck: se pintan siempre como texto (React los escapa), nunca como HTML.

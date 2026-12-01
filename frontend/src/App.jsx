@@ -1,22 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ApiError } from '#src/lib/api.js';
-import { getConfig } from '#src/lib/api/config.js';
-import { getProfile } from '#src/lib/api/profile.js';
-import { getSession, logout as apiLogout } from '#src/lib/api/session.js';
-import { getUpdates } from '#src/lib/api/updates.js';
-import AppIcon from '#src/components/ui/AppIcon.jsx';
+import { ApiError } from '#src/shared/lib/api.js';
+import { getConfig } from '#src/shared/api/config.js';
+import { getProfile } from '#src/shared/api/profile.js';
+import { getSession, logout as apiLogout } from '#src/shared/api/session.js';
+import { getUpdates } from '#src/shared/api/updates.js';
+import AppIcon from '#src/shared/ui/AppIcon/AppIcon.jsx';
 import UpdateBadge from '#src/components/updates/UpdateBadge.jsx';
 import ProfileMenu from '#src/components/profile/ProfileMenu.jsx';
 import WatchSummary from '#src/components/watch/WatchSummary.jsx';
 import { useWatches } from '#src/hooks/useWatches.js';
 import UpdateDialog from '#src/components/updates/UpdateDialog.jsx';
-import { installedVersion, updatesApplicable } from '#src/lib/updates.js';
+import { installedVersion, updatesApplicable } from '#src/shared/lib/updates.js';
 import Login from '#src/pages/Login.jsx';
 import Settings from '#src/pages/Settings.jsx';
 import Sync from '#src/pages/Sync.jsx';
 import Versions from '#src/pages/Versions.jsx';
-import { errText, initDefaultLang, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, ErrorBoundary } from '#src/components/ui/index.js';
+import { errText, initDefaultLang, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
 import { useTheme } from '#src/hooks/useTheme.js';
 
 // Pestañas: el id es estable; las etiquetas (completa y corta, para móvil) son claves `app.tab.<id>.full|short`.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { acceptPending, listPending, rejectPending } from '#src/lib/api/pairing.js';
 import { PAIRING_POLL_MS, afterAccept, failureOf, normalizePending } from '#src/lib/pairing.js';
-import { startPolling } from '#src/lib/poll.js';
+import { startPolling } from '#src/shared/lib/poll.js';
 
 // Solicitudes de vinculación pendientes: se consultan cada 5 s mientras `enabled` (página montada y subpestaña a la vista) y solo con la
 // pestaña del navegador visible. Un fallo de red al consultar nunca molesta: se conserva la última lista.

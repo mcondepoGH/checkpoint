@@ -1,6 +1,6 @@
 import React from 'react';
-import EmptyState from '#src/components/ui/EmptyState.jsx';
-import { useI18n } from '#src/hooks/useI18n.js';
+import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
 
 // Las secciones del diff van por id interno; `diff.names` da el nombre de cada id. Los renombrados salen como
 // un cambio del campo `name`.

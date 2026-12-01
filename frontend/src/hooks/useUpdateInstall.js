@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ui } from '#src/lib/errors.js';
-import { getInstallStatus, getUpdates, installUpdate } from '#src/lib/api/updates.js';
-import { phaseFromStatus, reachedVersion, restartTimedOut, restartWaitMs } from '#src/lib/updates.js';
+import { ui } from '#src/shared/lib/errors.js';
+import { getInstallStatus, getUpdates, installUpdate } from '#src/shared/api/updates.js';
+import { phaseFromStatus, reachedVersion, restartTimedOut, restartWaitMs } from '#src/shared/lib/updates.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reload = () => globalThis.location.reload();

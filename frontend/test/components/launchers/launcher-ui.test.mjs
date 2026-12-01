@@ -6,10 +6,11 @@ import { bundle, readSrc } from '../../helpers/bundle.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import LauncherBlock from '#src/components/launchers/LauncherBlock.jsx';
   import GameCard from '#src/components/config/GameCard.jsx';
-  import { Tabs, CopyBox } from '#src/components/ui/index.js';
+  import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
+import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
   import { EntryMessage, EntryDetail, RunEntry, RunLog } from '#src/components/autosync/AutoSyncLog.jsx';
   export { React, renderToStaticMarkup, i18n, LauncherBlock, GameCard, Tabs, CopyBox, EntryMessage, EntryDetail, RunEntry, RunLog };`,
   { navigator: true, tag: 'ckpt-launcher' },
@@ -763,5 +764,5 @@ test('LauncherBlock: el enlace del registro llama a onShowLog; sin sondeo de hoo
   assert.equal(n, 1);
   const src = readSrc('components', 'launchers', 'LauncherBlock.jsx');
   assert.ok(!src.includes('hookStatus') && !src.includes('POLL_MS') && !src.includes('lastTitle'));
-  assert.ok(!readSrc('lib', 'api', 'sync.js').includes('hookStatus'), 'sin uso en el frontend: fuera del cliente');
+  assert.ok(!readSrc('shared', 'api', 'sync.js').includes('hookStatus'), 'sin uso en el frontend: fuera del cliente');
 });

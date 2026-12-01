@@ -9,10 +9,10 @@ import { bundle } from '../helpers/bundle.mjs';
 const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
-  import { i18n } from '#src/hooks/useI18n.js';
+  import { i18n } from '#src/shared/hooks/useI18n.js';
   import Sync from '#src/pages/Sync.jsx';
   import { httpBadge, resultBadge, lastHttpResult, httpRunStatus } from '#src/components/watch/watch.js';
-  import { Badge } from '#src/components/ui/index.js';
+  import Badge from '#src/shared/ui/Badge/Badge.jsx';
   export { React, renderToStaticMarkup, i18n, Sync, Badge, httpBadge, resultBadge, lastHttpResult, httpRunStatus };`,
   { navigator: true, tag: 'ckpt-sync-http' },
 );

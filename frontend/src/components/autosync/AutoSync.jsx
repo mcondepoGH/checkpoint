@@ -1,11 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import Field from '#src/components/ui/Field.jsx';
+import Field from '#src/shared/ui/Field/Field.jsx';
 import AutoSyncLog from './AutoSyncLog.jsx';
-import { fmtDateTime, ON_CONFLICT_OPTIONS } from '#src/lib/format.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { ui } from '#src/lib/errors.js';
-import { Alert, Badge, Button, Checkbox, Input, Select, Switch } from '#src/components/ui/index.js';
-import { getScheduler, putScheduler } from '#src/lib/api/sync.js';
+import { fmtDateTime, ON_CONFLICT_OPTIONS } from '#src/shared/lib/format.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import { ui } from '#src/shared/lib/errors.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Badge from '#src/shared/ui/Badge/Badge.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
+import Input from '#src/shared/ui/Input/Input.jsx';
+import Select from '#src/shared/ui/Select/Select.jsx';
+import Switch from '#src/shared/ui/Switch/Switch.jsx';
+import { getScheduler, putScheduler } from '#src/shared/api/sync.js';
 
 const PRESETS = [1, 6, 12, 24];
 const ON_CONFLICT_HELP = { skip: 'autosync.help.skip', newest: 'autosync.help.newest' }; // claves del catálogo

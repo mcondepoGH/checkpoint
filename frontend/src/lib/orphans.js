@@ -1,5 +1,5 @@
 // Lógica pura de la pantalla de datos sin dispositivo ni juego (sin React, se prueba sin navegador).
-import { ui } from '#src/lib/errors.js';
+import { ui } from '#src/shared/lib/errors.js';
 
 // Elementos elegidos (en el orden de la lista) a partir de los ids marcados.
 export const selectedItems = (items, ids) => items.filter((i) => ids.includes(i.id));

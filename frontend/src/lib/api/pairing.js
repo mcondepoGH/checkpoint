@@ -1,5 +1,5 @@
 // Vinculación de dispositivos (solicitudes pendientes) y API key de cada dispositivo http. Todo con sesión.
-import { api } from '../api.js';
+import { api } from '#src/shared/lib/api.js';
 
 export const listPending = () => api('/api/pairing/pending');
 // El backend exige el código; la interfaz envía el de la fila (el usuario ya lo comprobó contra su dispositivo).

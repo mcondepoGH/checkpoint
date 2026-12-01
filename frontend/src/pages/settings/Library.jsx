@@ -1,13 +1,13 @@
 import React from 'react';
-import EmptyState from '#src/components/ui/EmptyState.jsx';
-import Icon from '#src/components/ui/Icon.jsx';
+import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
+import Icon from '#src/shared/ui/Icon/Icon.jsx';
 import DeviceCard from '#src/components/config/DeviceCard.jsx';
 import GameCard from '#src/components/config/GameCard.jsx';
 import PairingRequests from '#src/components/config/PairingRequests.jsx';
 import SteamSuggestions from '#src/components/config/SteamSuggestions.jsx';
-import { Button } from '#src/components/ui/index.js';
-import { blankDevice, blankGame, canOfferLocal, deviceId, idOf, nameOf, renamed } from '#src/components/config/draft.js';
-import { useI18n } from '#src/hooks/useI18n.js';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import { blankDevice, blankGame, canOfferLocal, deviceId, idOf, nameOf, renamed } from '#src/shared/lib/draft.js';
+import { useI18n } from '#src/shared/hooks/useI18n.js';
 
 // Subpestaña «Biblioteca» de Configuración: dispositivos y juegos, con la barra de guardar.
 // Es la única que edita el borrador de config.yaml: la barra vive aquí. `bar` agrupa el estado y las acciones de la barra.

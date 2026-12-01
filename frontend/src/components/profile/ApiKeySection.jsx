@@ -1,9 +1,11 @@
 import React, { useEffect, useId, useReducer, useRef, useState } from 'react';
-import { api as realApi } from '#src/lib/api.js';
-import { initialState, isInsecure, reduce, run } from '#src/lib/apikey.js';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import Icon from '#src/components/ui/Icon.jsx';
-import { Alert, Button, CopyBox } from '#src/components/ui/index.js';
+import { api as realApi } from '#src/shared/lib/api.js';
+import { initialState, isInsecure, reduce, run } from '#src/shared/lib/apikey.js';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Icon from '#src/shared/ui/Icon/Icon.jsx';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
 
 // Sección «API key» del menú del perfil, plegable y cerrada por defecto (`defaultOpen`); el contenido sigue montado (solo `hidden`), así que el estado y la carga no se pierden al plegar. Generar, ver siempre (completa, ajustada en varias líneas), copiar, regenerar y revocar.
 // Una sola key por usuario; sirve solo para /api/hook/*. `initial`, `api` e `insecure` permiten pintar cada estado en pruebas sin red.

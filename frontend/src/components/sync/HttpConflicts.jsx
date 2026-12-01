@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import Modal from '#src/components/ui/Modal.jsx';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button } from '#src/components/ui/index.js';
+import Modal from '#src/shared/ui/Modal/Modal.jsx';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
 import { resolutionBody } from '#src/components/sync/httpConflict.js';
-import { cancelResolution, putResolution } from '#src/lib/api/sync.js';
+import { cancelResolution, putResolution } from '#src/shared/api/sync.js';
 
 // Aviso de conflicto de datos de un juego solo http. Sin resolución: «Usar los datos del hub» / «Usar los de <dispositivo>»,
 // cada uno con confirmación. Con resolución pendiente: «Resolución pendiente…» y Cancelar. El dispositivo la aplica él

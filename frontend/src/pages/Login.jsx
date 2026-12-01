@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import AppIcon from '#src/components/ui/AppIcon.jsx';
-import { errText, useI18n } from '#src/hooks/useI18n.js';
-import { Alert, Button } from '#src/components/ui/index.js';
-import { login } from '#src/lib/api/session.js';
+import AppIcon from '#src/shared/ui/AppIcon/AppIcon.jsx';
+import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Button from '#src/shared/ui/Button/Button.jsx';
+import { login } from '#src/shared/api/session.js';
 
 export default function Login({ onDone }) {
   const { t } = useI18n();
