@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+## 2.9.0-rc.1 (2026-12-01)
+
+### Novedades
+
+- Plugin de la Deck 1.6.0-rc.1: log de diagnóstico de suspender y reanudar. Deja en `~/homebrew/logs/Checkpoint/` líneas `auto: energía evento=...` con el tipo de evento, los juegos que el plugin cree abiertos, los relojes de pared y monotónico y, al reanudar, los segundos dormidos en ambos. Solo diagnóstico, sin arreglo de la suspensión todavía. Pendiente de probar en una Deck real.
+
+### Cambios
+
+- Plugin de la Deck: reorganización interna del código de `src/` en carpetas (`api/`, `state/`, `events/`, `tabs/`, `components/`, `utils/`), sin cambios de comportamiento.
+
 ## 2.8.1 (2026-11-30)
 
 ### Correcciones

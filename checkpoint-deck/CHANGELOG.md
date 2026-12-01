@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+## 1.6.0-rc.1 - 2026-12-01
+
+### Novedades
+
+- **Log de diagnóstico de suspender y reanudar:** el plugin se registra en `SteamClient.System` y, al suspender o reanudar la Deck, escribe en el log (`~/homebrew/logs/Checkpoint/`) una línea `auto: energía evento=...` con el tipo de evento, los juegos que el plugin cree abiertos, los relojes de pared y monotónico y, al reanudar, los segundos dormidos en ambos. Si la API no existe, avisa una vez. Solo diagnóstico: no cambia la detección de juegos ni lo que se manda al hub. Por probar en una Deck real (ruta del log no verificada).
+
+### Cambios
+
+- **Reorganización de `src/`:** el antiguo `index.tsx` se reparte en `api/`, `state/`, `events/`, `tabs/`, `components/` y `utils/`. Sin cambios de comportamiento, textos ni estilos.
+
 ## 1.5.0 - 2026-11-30
 
 ### Novedades
