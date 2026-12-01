@@ -15,9 +15,6 @@ const walk = (d) =>
   fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 const rel = (f) => path.relative(SRC, f).split(path.sep).join('/');
 
-// Carpetas y ficheros de la estructura antigua que aún no se han migrado (se vacía al terminar la migración).
-const LEGACY = new Set(['components', 'pages', 'hooks', 'lib']);
-
 const STYLE = /\.(?:scss|sass|css)$/;
 const MODULE_ROOT_FILE = /^(?:index\.(?:js|jsx|mjs)|index\.test\.mjs|[A-Z][A-Za-z0-9]*Page\.jsx|[A-Z][A-Za-z0-9]*Page\.test\.mjs)$/;
 const MODULE_DIRS = ['hooks', 'api', 'lib'];
@@ -105,9 +102,7 @@ function importProblem(from, to, style) {
   return null;
 }
 
-const FILES = walk(SRC)
-  .map(rel)
-  .filter((r) => !LEGACY.has(r.split('/')[0]));
+const FILES = walk(SRC).map(rel);
 
 test('cada fichero de src/ vive en app/, modules/<m>/ o shared/, en una subcarpeta permitida', () => {
   const bad = FILES.map((r) => [r, pathProblem(r)])
