@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 1.7.0-rc.1 - 2026-12-02
+
+### Novedades
+
+- **Juegos de Lutris abiertos fuera de Steam (modo escritorio):** en modo escritorio Steam no avisa de abrir ni cerrar juegos, así que el plugin vigila ahora `/proc` cada 15 s y detecta los juegos de Lutris (Wine/Proton, también con umu) lanzados desde Lutris. Si el juego está configurado en Checkpoint mediante su atajo de Steam, se sincroniza al abrirlo y al cerrarlo (tras 10 s sin procesos) igual que en modo juego. Sin atajo configurado no hace nada. Los juegos lanzados desde Steam siguen avisando por Steam y no se duplican. Solo lectura: no escribe en Lutris ni registra el entorno de los procesos. Pendiente de probar en una Deck real.
+
 ## 1.6.0 - 2026-12-01
 
 Consolida las versiones preliminares 1.6.0-rc.1 y 1.6.0-rc.2.

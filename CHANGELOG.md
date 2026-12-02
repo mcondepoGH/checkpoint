@@ -1,5 +1,11 @@
 # Cambios
 
+## 2.10.1-rc.3 (2026-12-02)
+
+### Novedades
+
+- Plugin de la Deck 1.7.0-rc.1: juegos de Lutris abiertos fuera de Steam en modo escritorio (ver el CHANGELOG del plugin). Pendiente de probar en una Deck real.
+
 ## 2.10.1-rc.2 (2026-12-01)
 
 ### Cambios
