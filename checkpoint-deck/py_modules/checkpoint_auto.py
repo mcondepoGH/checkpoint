@@ -329,8 +329,13 @@ class AutoRunner:
         self._queue: "asyncio.Queue[tuple]" = asyncio.Queue()
         self._task: Optional["asyncio.Task[None]"] = None
 
-    def submit(self, appid: int, running: bool) -> None:
-        """Anota ya si el juego está abierto (la sincronización manual lo consulta) y encola el evento."""
+    def submit(self, appid: int, running: bool, source: str = "steam") -> None:
+        """Anota ya si el juego está abierto (la sincronización manual lo consulta) y encola el evento. El origen
+        `procwatch` (vigilante de /proc, modo escritorio) no repite lo que ya está anotado: si Steam ya marcó el appid
+        como abierto, otro «abierto» no se encola; si no está abierto, un «cerrado» tampoco."""
+        if source == "procwatch" and self._auto.is_running(appid) == running:
+            self._log(f"auto: appid {appid}: {'abierto' if running else 'cerrado'} (procwatch) ya anotado; no se repite")
+            return
         self._auto.mark(appid, running)
         self._queue.put_nowait((appid, running))
         self.start()

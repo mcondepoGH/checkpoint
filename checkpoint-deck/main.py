@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Set
 import decky  # lo inyecta el cargador
 
 import checkpoint_browse
+import checkpoint_lutris
 import checkpoint_steam
 import checkpoint_update
 import checkpoint_uistate
@@ -31,6 +32,7 @@ from checkpoint_client import refresh_library as hub_refresh_library
 from checkpoint_games import GameTools, check_folder, lutris_shortcut_appid, suggest_path, suggest_shortcut, verify_applied
 from checkpoint_jobs import Jobs
 from checkpoint_lutris_api import LutrisSteamLookup
+from checkpoint_procwatch import ProcWatch
 from checkpoint_savesuggest import SaveSuggester
 from checkpoint_sync import SyncEngine, protected_dirs
 from checkpoint_version import plugin_dir, read_version
@@ -89,10 +91,14 @@ class Plugin:
         )
         self.auto_runner = AutoRunner(self.auto, log=self._log)
         self.auto_runner.start()
+        # Modo escritorio: Steam no avisa, así que se vigilan los juegos de Lutris por /proc
+        self.procwatch = ProcWatch(self._procwatch_event, log=self._log)
+        self.procwatch.start()
         decky.logger.info("Checkpoint: plugin iniciado")
 
     async def _unload(self) -> None:
         # Cancela la vinculación en curso: sin tareas colgadas tras descargar el plugin
+        await self.procwatch.close()
         await self.auto_runner.close()
         await self.jobs.close()
         await self.pairing.close()
@@ -225,6 +231,30 @@ class Plugin:
             else:
                 self.auto_runner.submit(appid, bool(running))
         return {"ok": True}
+
+    def _lutris_appid(self, prefix: str) -> Optional[int]:
+        """Appid del atajo de Steam del juego de Lutris con ese prefijo de Wine: prefijo -> fila de `pga.db` -> atajo. Lee
+        disco: se llama fuera del bucle de eventos. Si aún no se escaneó Steam, lo hace una vez para conocer los atajos."""
+        home = Path.home()
+        row = checkpoint_lutris.find_row_by_prefix(home, prefix)
+        if row is None:
+            return None
+        if not self._shortcut_ids:
+            self._scan()
+        return lutris_shortcut_appid(home, row, sorted(self._shortcut_ids))
+
+    async def _procwatch_event(self, kind: str, prefix: str, name: str) -> None:
+        """Un juego de Lutris se abrió o cerró fuera de Steam (`ProcWatch`). Sin atajo de Steam, no hay juego del hub que
+        sincronizar: no se hace nada. Con atajo, mismo camino que `game_event`."""
+        if self._outdated():
+            self._log(f"auto: procwatch «{name}» descartado: plugin_outdated (actualiza el plugin)")
+            return
+        appid = await asyncio.to_thread(self._lutris_appid, prefix)
+        if appid is None:
+            self._log(f"auto: procwatch «{name}»: sin atajo de Steam de Lutris para ese prefijo; no se hace nada")
+            return
+        self._log(f"auto: procwatch «{name}»: atajo {appid} ({'abierto' if kind == 'open' else 'cerrado'})")
+        self.auto_runner.submit(appid, kind == "open", source="procwatch")
 
     async def take_notices(self) -> List[Dict[str, Any]]:
         """Avisos pendientes de mostrar como toast en la Deck (se vacían al entregarlos)."""

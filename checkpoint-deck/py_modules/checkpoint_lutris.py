@@ -197,6 +197,78 @@ def _locate(
     return None
 
 
+def norm_prefix(prefix: Any) -> Optional[str]:
+    """Prefijo de Wine comparable: `realpath` si existe, sin `/pfx` final (el de Proton) ni barras finales. None si no vale."""
+    if not isinstance(prefix, str) or not prefix.strip() or "\0" in prefix:
+        return None
+    p = prefix.strip()
+    try:
+        p = os.path.realpath(p) if os.path.exists(p) else os.path.normpath(p)
+    except (OSError, ValueError):
+        p = os.path.normpath(p)
+    while p.endswith("/pfx") or (len(p) > 1 and p.endswith("/")):
+        p = p[:-4] if p.endswith("/pfx") else p.rstrip("/")
+    return p or None
+
+
+MAX_YML_FILES = 5000  # techo de ficheros .yml que se miran en una carpeta de juegos
+
+
+def _row_id_by_config(db: Path, configpath: str) -> Optional[int]:
+    """`id` de la fila de `games` con ese `configpath`, con la base abierta en SOLO LECTURA; None ante cualquier fallo."""
+    uri = "file:" + quote(str(db)) + "?mode=ro"
+    con = None
+    try:
+        con = sqlite3.connect(uri, uri=True, timeout=0.3)
+        row = con.execute("SELECT id FROM games WHERE configpath = ?", (configpath,)).fetchone()
+    except (sqlite3.Error, OSError, ValueError):
+        return None
+    finally:
+        if con is not None:
+            try:
+                con.close()
+            except sqlite3.Error:
+                pass
+    if row and isinstance(row[0], int) and not isinstance(row[0], bool) and 0 < row[0] < MAX_ID:
+        return row[0]
+    return None
+
+
+def find_row_by_prefix(home: Path, prefix: Any) -> Optional[int]:
+    """Inversa de `_locate`: `id` de la fila de `pga.db` cuyo .yml tiene `game.prefix` igual a `prefix` (normalizado con
+    `norm_prefix`). Solo lectura; no sigue enlaces simbólicos; cualquier fallo da None."""
+    want = norm_prefix(prefix)
+    if want is None:
+        return None
+    try:
+        for data, ymls in _sources(Path(home)):
+            db = data / "pga.db"
+            try:
+                if not db.is_file():
+                    continue
+            except OSError:
+                continue
+            for d in ymls:
+                try:
+                    entries = list(islice(os.scandir(d), MAX_YML_FILES))
+                except OSError:
+                    continue
+                for e in entries:
+                    try:
+                        if not e.name.endswith(".yml") or e.is_symlink() or not e.is_file(follow_symlinks=False):
+                            continue
+                    except OSError:
+                        continue
+                    if norm_prefix(read_yml(Path(e.path))["game"].get("prefix")) != want:
+                        continue
+                    row = _row_id_by_config(db, e.name[: -len(".yml")])
+                    if row is not None:
+                        return row
+    except Exception:  # nunca lanza: «sin fila»
+        return None
+    return None
+
+
 def find_prefix(
     home: Path,
     launch_options: Optional[str],

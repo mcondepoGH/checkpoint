@@ -630,3 +630,99 @@ def test_search_writes_nothing(home):
     before = snapshot(home)
     saves(home)
     assert snapshot(home) == before
+
+
+# ---- inversa: prefijo -> fila de pga.db
+def _row_id(home, prefix):
+    return lu.find_row_by_prefix(home, str(prefix))
+
+
+def test_row_by_prefix_flatpak(home):
+    pfx = setup_flatpak(home)
+    assert _row_id(home, pfx) == 1
+
+
+def test_row_by_prefix_ignores_pfx_suffix_and_trailing_slash(home):
+    pfx = setup_flatpak(home)
+    assert _row_id(home, str(pfx) + "/pfx/") == 1
+    assert _row_id(home, str(pfx) + "/") == 1
+
+
+def test_row_by_prefix_yml_prefix_with_pfx(home):
+    pfx = setup_flatpak(home, yml_prefix="auto")
+    data = home / FLATPAK
+    make_yml(data / "games", "juego-123", str(pfx) + "/pfx")
+    assert _row_id(home, pfx) == 1
+
+
+def test_row_by_prefix_native(home):
+    pfx = home / "Games" / "nat"
+    pfx.mkdir(parents=True)
+    data = home / NATIVE
+    make_db(data, ((7, "Nat", "wine", str(pfx), "nat-1"),))
+    make_yml(data / "games", "nat-1", str(pfx))
+    assert _row_id(home, pfx) == 7
+
+
+def test_row_by_prefix_native_config_games_dir(home):
+    pfx = home / "Games" / "nat"
+    pfx.mkdir(parents=True)
+    make_db(home / NATIVE, ((7, "Nat", "wine", str(pfx), "nat-1"),))
+    make_yml(home / ".config/lutris/games", "nat-1", str(pfx))
+    assert _row_id(home, pfx) == 7
+
+
+def test_row_by_prefix_picks_matching_game(home):
+    a, b = home / "Games" / "a", home / "Games" / "b"
+    a.mkdir(parents=True)
+    b.mkdir(parents=True)
+    data = home / FLATPAK
+    make_db(data, ((1, "A", "wine", str(a), "a-1"), (2, "B", "wine", str(b), "b-2")))
+    make_yml(data / "games", "a-1", str(a))
+    make_yml(data / "games", "b-2", str(b))
+    assert _row_id(home, b) == 2
+
+
+def test_row_by_prefix_no_match_or_failures(home, tmp_path):
+    pfx = setup_flatpak(home)
+    assert _row_id(home, home / "Games" / "otro") is None
+    assert lu.find_row_by_prefix(home, "") is None
+    assert lu.find_row_by_prefix(home, None) is None
+    assert lu.find_row_by_prefix(tmp_path / "vacio", str(pfx)) is None
+
+
+def test_row_by_prefix_yml_without_db_row(home):
+    pfx = home / "Games" / "x"
+    pfx.mkdir(parents=True)
+    data = home / FLATPAK
+    make_db(data, ())
+    make_yml(data / "games", "huerfano", str(pfx))
+    assert _row_id(home, pfx) is None
+
+
+def test_row_by_prefix_skips_symlinked_yml(home, tmp_path):
+    pfx = home / "Games" / "x"
+    pfx.mkdir(parents=True)
+    data = home / FLATPAK
+    make_db(data, ((1, "X", "wine", str(pfx), "x-1"),))
+    real = tmp_path / "fuera"
+    make_yml(real, "x-1", str(pfx))
+    (data / "games").mkdir(parents=True)
+    os.symlink(real / "x-1.yml", data / "games" / "x-1.yml")
+    assert _row_id(home, pfx) is None
+
+
+def test_row_by_prefix_oversized_yml_ignored(home):
+    pfx = setup_flatpak(home)
+    big = home / FLATPAK / "games" / "juego-123.yml"
+    big.write_text(big.read_text() + "# " + "x" * (lu.MAX_YML + 10) + "\n")
+    assert _row_id(home, pfx) is None
+
+
+def test_row_by_prefix_never_writes_db(home):
+    pfx = setup_flatpak(home)
+    db = home / FLATPAK / "pga.db"
+    before = db.read_bytes()
+    mtime = db.stat().st_mtime_ns
+    assert _row_id(home, pfx) == 1
+    assert db.read_bytes() == before and db.stat().st_mtime_ns == mtime

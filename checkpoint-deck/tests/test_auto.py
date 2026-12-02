@@ -626,3 +626,87 @@ def test_closed_sends_the_result(tmp_path):
     eng.result = {"state": "uploaded", "files": 1}
     a.closed(10)
     assert eng.closed_results == [{"state": "uploaded"}]
+
+
+# ---- origen «procwatch»: no repite lo que Steam ya marcó
+class MarkingAuto(FakeAuto):
+    def __init__(self):
+        super().__init__()
+        self.running = set()
+
+    def mark(self, appid, running):
+        super().mark(appid, running)
+        (self.running.add if running else self.running.discard)(appid)
+
+    def is_running(self, appid):
+        return appid in self.running
+
+
+def test_runner_procwatch_open_is_skipped_when_steam_already_marked():
+    async def go():
+        auto = MarkingAuto()
+        r = AutoRunner(auto, retry_s=60)
+        r.submit(10, True)  # Steam
+        r.submit(10, True, source="procwatch")
+        await until(lambda: len(auto.calls) == 1)
+        await asyncio.sleep(0.05)
+        await r.close()
+        return auto.calls, auto.marks
+
+    calls, marks = asyncio.run(go())
+    assert calls == [("opened", 10)] and marks == [(10, True)]
+
+
+def test_runner_procwatch_close_is_skipped_when_not_marked_open():
+    async def go():
+        auto = MarkingAuto()
+        r = AutoRunner(auto, retry_s=60)
+        r.submit(10, False, source="procwatch")
+        await asyncio.sleep(0.05)
+        await r.close()
+        return auto.calls
+
+    assert asyncio.run(go()) == []
+
+
+def test_runner_procwatch_open_then_close_processed_once_each():
+    async def go():
+        auto = MarkingAuto()
+        r = AutoRunner(auto, retry_s=60)
+        r.submit(10, True, source="procwatch")
+        r.submit(10, True, source="procwatch")
+        r.submit(10, False, source="procwatch")
+        r.submit(10, False, source="procwatch")
+        await until(lambda: len(auto.calls) == 2)
+        await asyncio.sleep(0.05)
+        await r.close()
+        return auto.calls
+
+    assert asyncio.run(go()) == [("opened", 10), ("closed", 10)]
+
+
+def test_runner_steam_close_after_procwatch_open_closes_once():
+    async def go():
+        auto = MarkingAuto()
+        r = AutoRunner(auto, retry_s=60)
+        r.submit(10, True, source="procwatch")
+        r.submit(10, False)  # Steam cierra
+        r.submit(10, False, source="procwatch")  # ya no está marcado: no repite
+        await until(lambda: len(auto.calls) == 2)
+        await asyncio.sleep(0.05)
+        await r.close()
+        return auto.calls
+
+    assert asyncio.run(go()) == [("opened", 10), ("closed", 10)]
+
+
+def test_runner_steam_source_keeps_old_behaviour_on_repeats():
+    async def go():
+        auto = MarkingAuto()
+        r = AutoRunner(auto, retry_s=60)
+        r.submit(10, False)  # cierre sin apertura previa (p. ej. tras reiniciar el plugin): se procesa
+        await until(lambda: len(auto.calls) == 1)
+        await r.close()
+        return auto.calls
+
+    assert asyncio.run(go()) == [("closed", 10)]

@@ -382,3 +382,136 @@ def test_disabled_state_and_unmapped_app_give_no_notice_via_main(fake_decky, scr
             sub = tmp_path / f"{i}-{running}"
             sub.mkdir()
             assert _run_event(fake_decky, scripthub, sub, monkeypatch, res, running, appid=appid) == []
+
+
+# ---- juegos de Lutris abiertos fuera de Steam (vigilante de /proc)
+SHORTCUT_APPID = 3_000_000_001
+PROC_PREFIX_NAME = "dqvii"
+
+
+def lutris_world(tmp_path, with_shortcut=True):
+    """Home falso con atajo de Lutris `lutris:rungameid/1`, pga.db y .yml sintéticos, y un /proc falso con el juego."""
+    import sqlite3
+    import struct
+
+    home = tmp_path / "deckhome"
+    if with_shortcut:
+        cfg = home / ".local/share/Steam/userdata/111/config"
+        cfg.mkdir(parents=True)
+        e = b"\x02appid\x00" + struct.pack("<I", SHORTCUT_APPID) + b"\x01AppName\x00Uno\x00"
+        e += b"\x01Exe\x00" + b'"/usr/bin/flatpak"\x00' + b"\x01LaunchOptions\x00" + b"run net.lutris.Lutris lutris:rungameid/1\x00"
+        (cfg / "shortcuts.vdf").write_bytes(b"\x00shortcuts\x00" + b"\x000\x00" + e + b"\x08" + b"\x08\x08")
+    pfx = home / "Games" / PROC_PREFIX_NAME
+    pfx.mkdir(parents=True)
+    data = home / ".var/app/net.lutris.Lutris/data/lutris"
+    (data / "games").mkdir(parents=True)
+    con = sqlite3.connect(data / "pga.db")
+    con.execute("CREATE TABLE games (id INTEGER PRIMARY KEY, name TEXT, directory TEXT, configpath TEXT)")
+    con.execute("INSERT INTO games VALUES (1, 'Uno', ?, 'uno-1')", (str(pfx),))
+    con.commit()
+    con.close()
+    (data / "games" / "uno-1.yml").write_text(f"game:\n  prefix: {pfx}\n")
+    proc = tmp_path / "proc"
+    (proc / "500").mkdir(parents=True)
+    env = {"GAME_NAME": "Uno", "WINEPREFIX": str(pfx) + "/pfx/", "SteamAppId": "default", "UMU_ID": "umu-default"}
+    (proc / "500" / "environ").write_bytes(b"\0".join(f"{k}={v}".encode() for k, v in env.items()) + b"\0")
+    return proc
+
+
+def make_watch(p, proc):
+    import checkpoint_procwatch as pwm
+
+    t = [1000.0]
+    return pwm.ProcWatch(on_event=p._procwatch_event, proc_root=proc, clock=lambda: t[0]), t
+
+
+def test_procwatch_chain_open_and_close_reach_the_hub(fake_decky, scripthub, tmp_path, monkeypatch):
+    save = tmp_path / "deckhome" / "saves" / "uno"
+    state = {"path": str(save)}
+    base = hub_handler(state)
+
+    def handler(r):
+        if r.path.split("?")[0] == "/api/games":
+            return 200, [{"id": "g1", "name": "Uno", "enabled": True, "steam_appid": SHORTCUT_APPID, "status": None, "path": state["path"]}], {}
+        return base(r)
+
+    hub = scripthub(handler)
+    p = make_plugin(fake_decky, hub.url, tmp_path, monkeypatch)
+    save.mkdir(parents=True)
+    (save / "a.sav").write_bytes(b"1")
+    proc = lutris_world(tmp_path)
+
+    async def seen(suffix):
+        for _ in range(500):
+            if any(r.path.split("?")[0].endswith(suffix) for r in hub.requests):
+                return True
+            await asyncio.sleep(0.02)
+        return False
+
+    async def go():
+        await p._main()
+        await p.procwatch.close()
+        w, t = make_watch(p, proc)
+        await w.sweep()
+        opened = await seen("/fingerprint")
+        running = p.auto.is_running(SHORTCUT_APPID)
+        await w.sweep()  # sin cambios: no repite
+        (proc / "500" / "environ").unlink()
+        (proc / "500").rmdir()
+        t[0] += 20
+        await w.sweep()
+        closed = await seen("/closed")
+        await p._unload()
+        return opened, running, closed
+
+    opened, running, closed = asyncio.run(go())
+    assert opened and running and closed
+    paths = [r.path.split("?")[0] for r in hub.requests]
+    assert paths.count("/api/hook/g1/opened") == 1 and paths.count("/api/hook/g1/closed") == 1
+
+
+def test_procwatch_without_shortcut_does_nothing(fake_decky, scripthub, tmp_path, monkeypatch):
+    hub = scripthub(hub_handler({"path": "/x"}))
+    p = make_plugin(fake_decky, hub.url, tmp_path, monkeypatch)
+    proc = lutris_world(tmp_path, with_shortcut=False)
+
+    async def go():
+        await p._main()
+        await p.procwatch.close()
+        w, _ = make_watch(p, proc)
+        await w.sweep()
+        await asyncio.sleep(0.2)
+        await p._unload()
+
+    asyncio.run(go())
+    assert hub.requests == []
+
+
+def test_procwatch_event_dropped_when_plugin_outdated(fake_decky, scripthub, tmp_path, monkeypatch):
+    hub = scripthub(hub_handler({"path": "/x"}))
+    p = make_plugin(fake_decky, hub.url, tmp_path, monkeypatch)
+    proc = lutris_world(tmp_path)
+
+    async def go():
+        await p._main()
+        await p.procwatch.close()
+        p._compat = "plugin_outdated"
+        w, _ = make_watch(p, proc)
+        await w.sweep()
+        await asyncio.sleep(0.2)
+        await p._unload()
+
+    asyncio.run(go())
+    assert hub.requests == []
+
+
+def test_unload_stops_procwatch(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch, with_key=False)
+
+    async def go():
+        await p._main()
+        task = p.procwatch._task
+        await p._unload()
+        return task
+
+    assert asyncio.run(go()).done()
