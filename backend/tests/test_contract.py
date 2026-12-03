@@ -71,7 +71,14 @@ def test_contract_status_keyed_by_game_id(api):
 
 
 def test_contract_versions_limit(api):
-    assert set(api.get(f"/api/versions/{GID}/limit").json()) == {"max", "count", "override", "latest", "current"}
+    assert set(api.get(f"/api/versions/{GID}/limit").json()) == {
+        "max",
+        "count",
+        "override",
+        "latest",
+        "current",
+        "trash_ttl_days",
+    }
 
 
 def test_contract_history_entries(api):

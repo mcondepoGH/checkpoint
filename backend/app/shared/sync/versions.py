@@ -5,11 +5,13 @@ import re
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional, Union
 
 from app.shared.sync.fingerprint import fingerprint
 
-VERSION_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{6}(-\d+)?$")
+VERSION_RE = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}(-[0-9]+)?\Z"
+)  # \Z y [0-9]: sin «\n» final ni dígitos Unicode
 
 
 def _fmt(ts: int) -> str:
@@ -54,7 +56,10 @@ def count_versions(data_dir: Path, game: str) -> int:
     base = Path(data_dir) / "versions" / game
     if not base.is_dir():
         return 0
-    return sum(1 for d in base.iterdir() if d.is_dir() and not d.is_symlink() and VERSION_RE.match(d.name))
+    # Una carpeta de versión vacía (sin orígenes) no cuenta: no hay nada que restaurar.
+    return sum(
+        1 for d in base.iterdir() if d.is_dir() and not d.is_symlink() and VERSION_RE.match(d.name) and any(d.iterdir())
+    )
 
 
 def latest_version(data_dir: Path, game: str) -> Optional[str]:
@@ -87,16 +92,17 @@ def current_state(data_dir: Path, game: str) -> Optional[dict]:
 
 
 def prune_versions(
-    data_dir: Path, game: str, keep: int, log=lambda m: None, protect: Optional[str] = None
+    data_dir: Path, game: str, keep: int, log=lambda m: None, protect: Union[str, Iterable[str], None] = None
 ) -> List[str]:
     """Borra las versiones MÁS ANTIGUAS de `game` hasta dejar `keep` (0 = sin límite: no borra nada).
 
-    Orden por el nombre de la versión (no por mtime). Nunca borra `protect` (la recién creada) ni deja
+    Orden por el nombre de la versión (no por mtime). Nunca borra `protect` (la recién creada, o un conjunto de nombres, p. ej. las restauradas de la papelera) ni deja
     menos de 1. Solo toca directorios reales dentro de data/versions/<slug>/ (symlinks se ignoran).
     Devuelve los nombres borrados. El llamador debe tener el lock del juego.
     """
     if keep <= 0:
         return []
+    protected = {protect} if isinstance(protect, str) else set(protect or ())
     base = Path(data_dir) / "versions" / game
     root = (Path(data_dir) / "versions").resolve()
     if base.is_symlink() or not base.is_dir() or base.resolve().parent != root:
@@ -111,7 +117,7 @@ def prune_versions(
     for d in dirs:  # de la más antigua a la más reciente; si un borrado falla se sigue con la siguiente
         if left <= keep:
             break
-        if d.name == protect or d.resolve().parent != base:
+        if d.name in protected or d.resolve().parent != base:
             continue
         try:
             shutil.rmtree(d)

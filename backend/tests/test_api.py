@@ -165,6 +165,7 @@ def test_versions_limit_endpoint(client, tmp_path):
         "override": False,
         "latest": "2026-01-01_100000",
         "current": None,  # el hub no tiene datos de este juego
+        "trash_ttl_days": settings.TRASH_TTL_DAYS,
     }
     # `latest` es la más reciente por orden cronológico (con sufijo -n numérico), aunque count no cambie al rotar
     for v in ("2026-01-01_100000-2", "2026-01-01_100000-10", "2025-12-31_235959", "no-version"):

@@ -164,9 +164,10 @@ def expires_of(entry: Path, manifest: Optional[dict], ttl_days: float) -> dateti
     return created_of(entry, manifest) + timedelta(days=ttl_days)
 
 
-def checked_moves(moves, entry: Path) -> List[Tuple[str, str]]:
+def checked_moves(moves, entry: Path, kind: Optional[str] = None, game: Optional[str] = None) -> List[Tuple[str, str]]:
     """Valida los movimientos de un manifiesto (que se puede haber tocado a mano): `from` = `<carpeta>/<juego>[.json]` o
-    `versions/<juego>/<versión>/<origen>`, todo en nombres simples; `to` = relativo y dentro de la entrada."""
+    `versions/<juego>/<versión>/<origen>`, todo en nombres simples; `to` = relativo y dentro de la entrada.
+    Con `kind == "version"` TODOS deben ser exactamente `versions/<game>/<versión>/<origen>`."""
     out = []
     if not isinstance(moves, list) or not moves:
         raise TrashError("err.orphans.trash_unknown")
@@ -179,6 +180,8 @@ def checked_moves(moves, entry: Path) -> List[Tuple[str, str]]:
         if not ok_from or not all(plain_name(x) for x in fp[1:]) or not all(plain_name(x) for x in tp):
             raise TrashError("err.orphans.trash_unknown")
         if fp[0] == "versions" and len(fp) == 4 and not VERSION_RE.match(fp[2]):
+            raise TrashError("err.orphans.trash_unknown")
+        if kind == "version" and not (len(fp) == 4 and fp[0] == "versions" and fp[1] == game):
             raise TrashError("err.orphans.trash_unknown")
         src = entry / t
         if src.is_symlink() or not os.path.lexists(src) or not src.resolve().is_relative_to(entry.resolve()):

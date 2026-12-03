@@ -28,3 +28,11 @@ async def restore(game: str, request: Request, ctx: AppContext = Depends(get_ctx
     body = await body_json(request)
     cfg = ctx.cfg()
     return versions_svc.restore(cfg, game, body)
+
+
+@router.delete("/api/versions/{game}/{version}")
+def delete_version(game: str, version: str, ctx: AppContext = Depends(get_ctx)):
+    """Mueve la versión a la papelera (no borra: se recupera desde Ajustes generales › Papelera)."""
+    cfg = ctx.cfg()
+    game = ctx.game_id(game)
+    return versions_svc.to_trash(cfg, game, version)

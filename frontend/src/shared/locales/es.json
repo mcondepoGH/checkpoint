@@ -177,6 +177,11 @@
     "apply": "Aplicar"
   },
   "versions": {
+    "deleteAria": "Eliminar la versión {version}",
+    "deleteTitle": "¿Eliminar la versión {version}?",
+    "deleteText": "Va a la papelera con todos sus orígenes ({n}). Puedes recuperarla durante {days} días desde Ajustes generales › Papelera. La copia actual del hub no cambia.",
+    "deleteConfirm": "Mover a la papelera",
+    "deleteTextNoDays": "Va a la papelera con todos sus orígenes ({n}). Puedes recuperarla desde Ajustes generales › Papelera. La copia actual del hub no cambia.",
     "disabledSuffix": "(desactivado)",
     "disabledNote": "Juego desactivado: restaurar solo copia al hub y no se propaga a los dispositivos mientras esté desactivado.",
     "title": "Versiones",
@@ -213,6 +218,7 @@
     "title": "Datos sin dispositivo asignado",
     "intro": "Estos datos siguen en el hub, pero ya no pertenecen a ningún dispositivo ni juego de la configuración (por ejemplo, de un dispositivo o un juego que se borró). Nada se borra solo: puedes moverlos a la papelera, donde se conservan {days} días antes de borrarse del todo y desde donde puedes restaurarlos.",
     "origin": "{game} · dispositivo desconocido ({source})",
+    "version": "{game} · versión guardada {source}",
     "game": "{game} · juego fuera de la configuración",
     "size": "Tamaño",
     "versions": "Versiones",
@@ -814,6 +820,13 @@
     },
     "deck": {
       "plugin_missing": "el plugin de Steam Deck no está incluido en este hub"
+    },
+    "versions": {
+      "invalid": "nombre de versión no válido",
+      "not_found": "esa versión ya no existe",
+      "unsafe": "ruta no segura: no se ha movido",
+      "busy": "hay una operación en curso en ese juego: inténtalo de nuevo cuando acabe",
+      "move_failed": "no se pudo mover a la papelera: no se ha perdido nada"
     },
     "orphans": {
       "body_invalid": "petición no válida: indica los elementos con su id y su token",

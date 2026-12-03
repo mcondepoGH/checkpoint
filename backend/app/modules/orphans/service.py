@@ -405,7 +405,7 @@ def restore_from_trash(data_dir, entry_name: str, index: int, cfg_fn: Optional[C
     game = item.get("game") if isinstance(item, dict) else None
     if not plain_name(game) or item.get("restored"):
         raise TrashError("err.orphans.trash_unknown")
-    moves = trash.checked_moves(item.get("moves"), entry)
+    moves = trash.checked_moves(item.get("moves"), entry, item.get("kind"), game)
     if any(f.split("/")[1].removesuffix(".json") != game for f, _ in moves):
         raise TrashError("err.orphans.trash_unknown")
     try:
@@ -413,10 +413,15 @@ def restore_from_trash(data_dir, entry_name: str, index: int, cfg_fn: Optional[C
     except locking.LockBusy:
         raise TrashError("err.orphans.busy") from None
     try:
+        if item.get("kind") == "version" and os.path.lexists(data / "versions" / game / moves[0][0].split("/")[2]):
+            raise TrashError("err.orphans.restore_conflict")  # esa versión ya existe: no se fusiona
         trash.restore_moves(data, entry, moves)
         cfg = cfg_fn() if cfg_fn is not None else None
         if cfg is not None and game in cfg.games:
-            prune_versions(data, game, cfg.versions_limit(game), api_log.info)
+            # Lo recién restaurado no se poda (sería perder justo lo que se pidió recuperar).
+            # (solo una versión entera; los orígenes sueltos restaurados dentro de versiones viejas sí se podan).
+            back = {f.split("/")[2] for f, _ in moves} if item.get("kind") == "version" else None
+            prune_versions(data, game, cfg.versions_limit(game), api_log.info, protect=back)
     finally:
         handle.release()
     item["restored"] = True

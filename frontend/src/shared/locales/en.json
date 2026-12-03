@@ -177,6 +177,11 @@
     "apply": "Apply"
   },
   "versions": {
+    "deleteAria": "Delete version {version}",
+    "deleteTitle": "Delete version {version}?",
+    "deleteText": "It goes to the trash with all its origins ({n}). You can recover it for {days} days from General settings › Trash. The hub's current copy doesn't change.",
+    "deleteConfirm": "Move to trash",
+    "deleteTextNoDays": "It goes to the trash with all its origins ({n}). You can recover it from General settings › Trash. The hub's current copy doesn't change.",
     "disabledSuffix": "(disabled)",
     "disabledNote": "Game disabled: restoring only copies to the hub and is not propagated to the devices while it stays disabled.",
     "title": "Versions",
@@ -213,6 +218,7 @@
     "title": "Data without an assigned device",
     "intro": "This data is still in the hub, but it no longer belongs to any device or game in the configuration (for example, from a device or game that was deleted). Nothing is deleted automatically: you can move it to the trash, where it is kept for {days} days before it is deleted for good and from where you can restore it.",
     "origin": "{game} · unknown device ({source})",
+    "version": "{game} · saved version {source}",
     "game": "{game} · game not in the configuration",
     "size": "Size",
     "versions": "Versions",
@@ -814,6 +820,13 @@
     },
     "deck": {
       "plugin_missing": "the Steam Deck plugin is not included in this hub"
+    },
+    "versions": {
+      "invalid": "invalid version name",
+      "not_found": "that version no longer exists",
+      "unsafe": "unsafe path: nothing was moved",
+      "busy": "an operation is running on that game: try again when it finishes",
+      "move_failed": "could not move it to the trash: nothing was lost"
     },
     "orphans": {
       "body_invalid": "invalid request: give the items with their id and token",

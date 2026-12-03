@@ -54,6 +54,8 @@ Al borrar un dispositivo o un juego de la configuración, sus datos en el hub **
 
 API (sesión): `GET /api/orphans` → `{items, ttl_days, games}` (`games` = `[{id, name}]` de la configuración, para elegir destino); `POST /api/orphans/relocate` con `{id, token, target}` → `{ok, target, versions, hub, size}`; `POST /api/orphans/trash` con `{items: [{id, token}]}` → `{moved, skipped}`; `GET /api/orphans/trash`; `POST /api/orphans/trash/restore` con `{entry, item}`. Errores `err.orphans.*`.
 
+Versiones: `DELETE /api/versions/{juego}/{versión}` (sesión + Origin) mueve una versión guardada a esa misma papelera (`kind: "version"`, con todos sus orígenes) → `{ok, entry}`; se restaura desde la papelera a `data/versions/<juego>/<versión>/`. «Actual» (hub) no se puede mover. Errores `err.versions.*` (invalid 400, unsafe 400, not_found 404, busy 409, move_failed 500).
+
 ## Conflictos
 
 Hay conflicto cuando los dos dispositivos han cambiado desde la última sincronización y su contenido es distinto (o, en la primera sincronización, ya difiere). Checkpoint nunca lo decide por la fecha a ciegas.
