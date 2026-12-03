@@ -42,6 +42,46 @@ python -m pytest -n 0 --cov=app --cov-fail-under=90                       # cobe
 "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/deck-zip-guard.js\"" } ] } ] }
 ```
 
+### Hook contra añadir a git la caché y credenciales de Claude
+
+`.claude/hooks/sensitive-add-guard.js` (hook `PreToolUse` de Bash, sin dependencias) bloquea con exit 2 `git add` o `git commit -a|--all` que incluya `.claude/cache`, `.claude/.credentials.json`, `.claude/.claude.json`, `.claude/settings.json`, `.claude/projects`, `.claude/file-history` o ficheros `.env` (`.env.example`, `.env.sample` y `.env.template` pasan). También bloquea `git add -A`, `--all`, `.` o un directorio que los contenga mientras `git status` los vea sin ignorar; si están ignorados, o se añaden rutas concretas sanas, deja pasar. Entiende `cd X &&` y `git -C X`. Pruebas: `node --test .claude/hooks/sensitive-add-guard.test.mjs`.
+
+### Hook de formato al editar
+
+`.claude/hooks/format-on-edit.js` (hook `PostToolUse` de Edit, Write y MultiEdit, sin dependencias) formatea el fichero editado: `ruff format` para los `.py` de `backend/`, `checkpoint-client/` y `checkpoint-core/` (usa el `ruff` del `PATH`; sin él no hace nada) y `node_modules/.bin/prettier --write` para `frontend/**/*.{js,jsx,mjs,scss,css,json}` (excepto `src/shared/locales`, que Prettier excluye; sin Prettier instalado no hace nada). Nunca bloquea: siempre sale con 0, con tiempo límite de 15 s y errores en silencio. Pruebas: `node --test .claude/hooks/format-on-edit.test.mjs`.
+
+Registro completo de los tres hooks en `.claude/settings.json` (sustituye al bloque anterior):
+
+```json
+"hooks": {
+  "PreToolUse": [
+    {
+      "matcher": "Bash",
+      "hooks": [
+        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/deck-zip-guard.js\"" },
+        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-add-guard.js\"" }
+      ]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "matcher": "Edit|Write|MultiEdit",
+      "hooks": [
+        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-on-edit.js\"" }
+      ]
+    }
+  ]
+}
+```
+
+Pruebas de todos: `node --test .claude/hooks/*.test.mjs`.
+
+### Agentes y skills de proyecto
+
+- `Explore` (Haiku, solo lectura): además de Read, Grep y Glob, usa las herramientas de lectura del grafo de codebase-memory (`search_graph`, `trace_path`, `get_code_snippet`, `get_file_outline`, `get_architecture`, `query_graph`, `search_code`, `index_status`) con `project="checkpoint"`; no tiene las que escriben (`index_repository`, `delete_project`, `manage_adr`, `ingest_traces`). `backend/tests/test_dev_agents.py` lo comprueba.
+- `ci-investigator` (Sonnet, sin delegar): reproduce en un worktree limpio los fallos de CI con la versión de Python o Node de `ci.yml`, los repite para detectar intermitencia, busca la causa raíz y propone el arreglo en la capa responsable; sin push, tag ni merge.
+- Skill `checkpoint-dev-env` (`.claude/skills/checkpoint-dev-env/`): levantar el backend nativo con datos temporales, compilar el frontend sin AVX2, crear datos de prueba con sincronizaciones reales y comandos de test sin SIGILL.
+
 ### Compilar y probar la web en CPUs sin AVX
 
 Síntoma: en una CPU sin AVX/AVX2 (p. ej. el Celeron N5095 del NAS) `npm run build` y `node --test test/swagger-assets.test.mjs` mueren con `SIGILL` (exit 132).
