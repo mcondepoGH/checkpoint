@@ -61,8 +61,17 @@ def test_implementer_is_sonnet_and_does_not_delegate():
         assert rule in body, rule
 
 
+def test_ci_investigator_is_sonnet_and_does_not_delegate():
+    meta, body = _agent("ci-investigator")
+    assert meta["name"] == "ci-investigator"
+    assert meta["model"] == "sonnet"
+    assert "Agent" in {t.strip() for t in meta["disallowedTools"].split(",")}
+    for rule in ("push", "tag", "merge", "rama", "en español", "atribución", "ci.yml", "UV_PYTHON_INSTALL_DIR"):
+        assert rule in body, rule
+
+
 def test_agents_are_not_git_ignored():
-    for name in ("Explore", "implementer"):
+    for name in ("Explore", "implementer", "ci-investigator"):
         r = subprocess.run(["git", "check-ignore", "-q", f".claude/agents/{name}.md"], cwd=ROOT, capture_output=True)
         assert r.returncode == 1, f"{name}.md está ignorado por git"
 
