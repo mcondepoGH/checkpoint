@@ -10,6 +10,7 @@ import yaml
 from app.shared.users import history
 from app.shared.sync import locking
 from app.core import settings
+from app.shared.config.models import atomic_write
 from test_hook_close import cl, hist, hopen, mk, wait_for, watches  # noqa: F401 (fixtures)
 from test_hook_opened import PW
 
@@ -127,7 +128,7 @@ def test_game_removed_from_config_logs_game_removed(cl, sim):
     seen_running(cl)
     cfg = yaml.safe_load(settings.CONFIG_PATH.read_text(encoding="utf-8"))
     del cfg["games"]["g1"]
-    settings.CONFIG_PATH.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    atomic_write(settings.CONFIG_PATH, yaml.safe_dump(cfg, allow_unicode=True))  # atómico: el vigilante la lee a la vez
     cl.proc.running = False
     e = only_closed()
     assert e["result"] == "skipped" and e["code"] == "err.hook.game_removed" and e["device"] == "dev-1"

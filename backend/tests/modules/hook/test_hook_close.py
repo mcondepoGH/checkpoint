@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from app.shared.users import history
 from app.shared.sync import locking
 from app.core import settings
+from app.shared.config.models import atomic_write
 from app.shared.api.auth import Auth
 from app.main import create_app
 from test_hook_opened import Env, PW
@@ -110,6 +111,12 @@ def cl(mk):
         yield c
 
 
+def write_config(cfg):
+    """Reescribe config.yaml de forma atómica: el vigilante la lee en cada sondeo (hilo aparte) y `write_text` trunca
+    el fichero antes de escribir; leerlo vacío equivale a «sin juegos» (juego borrado) y falsea el resultado."""
+    atomic_write(settings.CONFIG_PATH, cfg if isinstance(cfg, str) else yaml.safe_dump(cfg, allow_unicode=True))
+
+
 def hopen(c, game="g1", device="dev-1"):
     return c.post(f"/api/hook/{game}/opened?device={device}", headers=c.hdr)
 
@@ -199,7 +206,7 @@ def test_closed_with_conflict_skips_never_resolves(cl):
     e.write(e.d2, "pc2", 2000)
     cfg = yaml.safe_load(settings.CONFIG_PATH.read_text(encoding="utf-8"))
     cfg["games"]["g1"]["on_conflict"] = "newest"  # la política del juego se ignora
-    settings.CONFIG_PATH.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    write_config(cfg)
     cl.proc.running = False
     assert wait_for(lambda: hist("hook_closed"))
     assert hist("hook_closed")[0]["result"] == "conflict"
@@ -305,7 +312,7 @@ def test_game_removed_before_close_is_logged(cl):
     _seen_running(cl)
     cfg = yaml.safe_load(settings.CONFIG_PATH.read_text(encoding="utf-8"))
     del cfg["games"]["g1"]
-    settings.CONFIG_PATH.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    write_config(cfg)
     cl.proc.running = False
     assert wait_for(lambda: hist("hook_closed"))
     e = hist("hook_closed")[0]
@@ -314,9 +321,7 @@ def test_game_removed_before_close_is_logged(cl):
 
 def test_checkpoint_error_is_logged_without_message(cl):
     _seen_running(cl)
-    settings.CONFIG_PATH.write_text(
-        "games: [no es un mapa\n  secreto-xyz", encoding="utf-8"
-    )  # config ilegible: el checkpoint lanza
+    write_config("games: [no es un mapa\n  secreto-xyz")  # config ilegible: el checkpoint lanza
     cl.proc.running = False
     assert wait_for(lambda: hist("hook_closed"))
     e = hist("hook_closed")[0]
