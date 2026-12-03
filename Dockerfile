@@ -11,7 +11,7 @@ RUN npm run build
 # Para actualizarlo, cambia LUDUSAVI_MANIFEST_COMMIT (o `--build-arg LUDUSAVI_MANIFEST_COMMIT=<hash>`).
 # Si falla la descarga o el generador, el build FALLA (no se empaqueta sin manifiesto en silencio). Para saltarlo a
 # propósito (sin red de build): `--build-arg SKIP_SAVE_MANIFEST=1`; el zip sale sin manifiesto y «Sugerir carpeta» lo avisa.
-FROM python:3.12-slim AS savemanifest
+FROM python:3.15-slim AS savemanifest
 ARG LUDUSAVI_MANIFEST_COMMIT=0b39b9129e1d7024b3d45b8c1b577ec494ee470d
 ARG SKIP_SAVE_MANIFEST=0
 WORKDIR /gen
