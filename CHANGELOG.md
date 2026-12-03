@@ -1,5 +1,24 @@
 # Cambios
 
+## 2.10.1 (2026-12-03)
+
+Consolida las versiones preliminares 2.10.1-rc.1, 2.10.1-rc.2, 2.10.1-rc.3 y 2.10.1-rc.4.
+
+### Novedades
+
+- Versiones: cada versión guardada lleva una X roja para mandarla a la papelera con aviso de confirmación; se recupera desde Ajustes generales › Papelera hasta que caduca (`CHECKPOINT_TRASH_TTL_DAYS`, 30 días por defecto). Nuevo endpoint `DELETE /api/versions/{game}/{version}`; `GET /api/versions/{game}/limit` devuelve también `trash_ttl_days`.
+- Plugin de la Deck 1.7.0: juegos de Lutris abiertos fuera de Steam en modo escritorio.
+
+### Cambios
+
+- Frontend reestructurado por módulos («react-modular») y backend por módulos (core, shared, modules) con import-linter, sin cambios de comportamiento.
+
+### Arreglos
+
+- Papelera: recuperar una versión ya no la borra al aplicar el límite, da conflicto si la versión ya existe y se actualiza al abrir Ajustes generales sin recargar.
+- Nombres de versión validados de forma estricta; las carpetas de versión vacías no cuentan para el límite.
+- Test intermitente del cierre del hook (escritura no atómica de la configuración en el test).
+
 ## 2.10.1-rc.4 (2026-12-03)
 
 ### Novedades
