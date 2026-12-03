@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.10.1-rc.4 (2026-12-03)
+
+### Novedades
+
+- Versiones: cada versión guardada lleva una X roja para mandarla a la papelera, con aviso de confirmación (la tarjeta «Actual» no la lleva). Va con todos sus orígenes y se recupera desde Ajustes generales › Papelera hasta que caduca (`CHECKPOINT_TRASH_TTL_DAYS`, 30 días por defecto). Nuevo endpoint `DELETE /api/versions/{game}/{version}`; `GET /api/versions/{game}/limit` devuelve también `trash_ttl_days`.
+
+### Arreglos
+
+- Papelera: recuperar una versión ya no la borra al aplicar el límite de versiones, devuelve un conflicto si la versión ya existe en lugar de mezclarlas y se actualiza al abrir Ajustes generales sin recargar la página.
+- Nombres de versión validados de forma estricta (solo dígitos ASCII y sin salto de línea final); las carpetas de versión vacías no cuentan para el límite.
+
 ## 2.10.1-rc.3 (2026-12-02)
 
 ### Novedades
