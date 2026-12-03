@@ -107,6 +107,19 @@ test('papelera: entradas con restaurar y fecha de borrado', { skip }, () => {
   assert.ok(h.includes('Papelera') && h.includes('old · juego fuera de la configuración') && h.includes('>Restaurar<'));
 });
 
+test('papelera: una versión guardada movida desde Versiones se nombra como tal', { skip }, () => {
+  const trash = [
+    {
+      entry: '2026-03-01_000000',
+      created: '2026-03-01T00:00:00+00:00',
+      expires: '2026-03-31T00:00:00+00:00',
+      items: [{ index: 0, kind: 'version', game: 'g', source: '2026-01-01_100000', size: 1024 }],
+    },
+  ];
+  assert.ok(render({ trash }).includes('g · versión guardada 2026-01-01_100000'));
+  assert.ok(render({ trash }, 'en').includes('g · saved version 2026-01-01_100000'));
+});
+
 test('aviso tras mover o restaurar', { skip }, () => {
   const h = render({ notice: { variant: 'ok', body: { code: 'orphans.moved', params: { count: 2 } } } });
   assert.ok(h.includes('Movidos a la papelera: 2 elementos'));

@@ -195,6 +195,7 @@ export default function App() {
         <div hidden={tab !== 'settings'}>
           <ErrorBoundary version={installedVersion(updates)}>
             <Settings
+              visible={tab === 'settings'}
               loaded={loaded}
               stale={stale && dirty}
               configError={loaded.error}

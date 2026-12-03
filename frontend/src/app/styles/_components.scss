@@ -394,7 +394,22 @@ label {
   }
 }
 
-// Versiones: cada origen en su fila; el texto largo parte y el botón no se encoge.
+// Versiones: cabecera de cada tarjeta (título y X de eliminar arriba a la derecha) y cada origen en su fila; el texto
+// largo parte y el botón no se encoge.
+// El título no lleva margen y su alto de línea más el relleno suman los 2,5 rem de la X táctil: la X queda centrada con
+// la primera línea, también cuando el título parte en varias.
+.version-head {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  h3 {
+    margin: 0;
+    padding-block: 0.5rem;
+    line-height: 1.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
 .version-src {
   align-items: center;
   flex-wrap: nowrap;

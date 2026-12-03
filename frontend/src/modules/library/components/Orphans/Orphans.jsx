@@ -11,6 +11,7 @@ import {
   targetGame,
   totalSize,
 } from '#src/modules/library/lib/orphans.js';
+import { shouldRefresh } from '#src/modules/library/lib/refreshOnShow.js';
 import { fmtDateTime, fmtSize } from '#src/shared/lib/format.js';
 import { ui } from '#src/shared/lib/errors.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
@@ -47,8 +48,9 @@ function Meta({ it, locale }) {
   );
 }
 
+const NAME_KEY = { origin: 'orphans.origin', version: 'orphans.version' };
 const nameOf = (t, it) =>
-  it.kind === 'origin' ? t('orphans.origin', { game: it.game, source: it.source }) : t('orphans.game', { game: it.game });
+  Object.hasOwn(NAME_KEY, it.kind) ? t(NAME_KEY[it.kind], { game: it.game, source: it.source }) : t('orphans.game', { game: it.game });
 
 // Parte visible: solo pinta (props). Sin datos huérfanos, sin papelera y sin aviso no pinta nada.
 // Los nombres de juego y origen salen del disco: se pintan siempre como texto (React los escapa).
@@ -247,7 +249,7 @@ export function OrphanList({
 
 // Datos sin dispositivo ni juego: lista (con la papelera), mover/restaurar con doble confirmación y reubicar un juego
 // huérfano en un juego existente (una confirmación). Solo se pinta si hay algo.
-export default function Orphans() {
+export default function Orphans({ active = true }) {
   const [items, setItems] = useState([]);
   const [trash, setTrash] = useState([]);
   const [games, setGames] = useState([]);
@@ -282,6 +284,14 @@ export default function Orphans() {
       alive.current = false;
     };
   }, [refresh]);
+
+  // La pestaña de Configuración se conserva montada aunque esté oculta: al mostrarse se recarga (p. ej. tras mover una
+  // versión desde Versiones, que acaba en esta papelera).
+  const wasActive = useRef(true);
+  useEffect(() => {
+    if (shouldRefresh(wasActive.current, active)) refresh();
+    wasActive.current = active;
+  }, [active, refresh]);
 
   const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const cancel = () => {

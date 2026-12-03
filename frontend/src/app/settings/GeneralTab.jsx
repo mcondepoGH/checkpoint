@@ -9,8 +9,9 @@ import { updatesApplicable } from '#src/shared/lib/updates.js';
 // Subpestaña «General» de Configuración: versiones guardadas (con su propio Guardar), sincronización automática (con su registro de ejecuciones), actualizaciones y
 // arranque al iniciar sesión (solo Windows), datos sin dispositivo ni juego (solo se pinta si los hay).
 // Con el hub sin login (`noLogin`) muestra su aviso en una tarjeta (antes era un banner global).
+// `active`: esta subpestaña está a la vista (la papelera se recarga al mostrarse).
 // No usa el borrador de configuración: sus ajustes se guardan por su cuenta (las versiones guardadas, sobre la config ya guardada).
-export default function General({ loaded, onVersionsSaved, onReload, updates, onUpdates, noLogin = false }) {
+export default function General({ loaded, onVersionsSaved, onReload, updates, onUpdates, noLogin = false, active = true }) {
   const { t } = useI18n();
   return (
     <>
@@ -23,7 +24,7 @@ export default function General({ loaded, onVersionsSaved, onReload, updates, on
         </section>
       )}
       {updatesApplicable(updates) && <UpdateCheck info={updates} onInfo={onUpdates} />}
-      <Orphans />
+      <Orphans active={active} />
     </>
   );
 }

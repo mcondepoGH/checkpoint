@@ -13,7 +13,7 @@ const { mod: m, skip } = await bundle(
 );
 const render = (props, lang = 'es') => {
   m.i18n.setLocale(lang);
-  return m.renderToStaticMarkup(m.React.createElement(m.VersionList, { onRestore() {}, ...props }));
+  return m.renderToStaticMarkup(m.React.createElement(m.VersionList, { onRestore() {}, onDelete() {}, ...props }));
 };
 const CUR = { id: '1-2-8', mtime: '2026-01-02 10:00:00', files: 2, size: 8 };
 const V = (version) => ({ version, sources: [{ source: 'pc', name: 'PC', files: 3, mtime: '2026-01-01 09:00:00' }] });
@@ -59,4 +59,18 @@ test('origen desconocido en inglés', { skip }, () => {
 
 test('origen conocido no se marca como desconocido', { skip }, () => {
   assert.ok(!render({ current: null, list: [V('2026-01-01_090000')] }).includes('desconocido'));
+});
+
+test('cada versión guardada lleva una X con aria-label; «Actual» no', { skip }, () => {
+  const h = render({ current: CUR, list: [V('2026-01-01_090000'), V('2026-01-02_090000')] });
+  assert.equal((h.match(/aria-label="Eliminar la versión /g) || []).length, 2);
+  assert.ok(h.includes('aria-label="Eliminar la versión 2026-01-01_090000"'));
+  assert.ok(h.includes('btn danger btn-icon'), 'X roja (Button danger iconOnly)');
+  assert.ok(!render({ current: CUR, list: [] }).includes('Eliminar'), 'Actual sin X');
+  assert.equal((h.match(/data-version-delete/g) || []).length, 2, 'marca para llevar el foco a la siguiente X');
+});
+
+test('la X en inglés', { skip }, () => {
+  const h = render({ current: null, list: [V('2026-01-01_090000')] }, 'en');
+  assert.ok(h.includes('aria-label="Delete version 2026-01-01_090000"'));
 });

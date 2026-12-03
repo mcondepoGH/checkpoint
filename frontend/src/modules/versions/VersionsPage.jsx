@@ -1,13 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { labelOf } from '#src/shared/lib/names.js';
 import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
-import { getVersionsLimit, listVersions, restoreVersion } from '#src/modules/versions/api/versions.js';
+import { deleteVersion, getVersionsLimit, listVersions, restoreVersion } from '#src/modules/versions/api/versions.js';
 import { listOrphans } from '#src/shared/api/orphans.js';
+import DeleteVersionDialog from '#src/modules/versions/components/DeleteVersionDialog/DeleteVersionDialog.jsx';
 import VersionList from '#src/modules/versions/components/VersionList/VersionList.jsx';
+import { nextFocusIndex, runDelete } from '#src/modules/versions/lib/deleteVersion.js';
 import { watchLatest } from '#src/modules/versions/lib/versionsWatch.js';
 
 // Aviso de datos sin dispositivo ni juego, con enlace a Configuración > General (donde se revisan y se mueven a la papelera).
@@ -34,6 +36,9 @@ export default function Versions({ config, onGoSettings }) {
   const [list, setList] = useState([]);
   const [msg, setMsg] = useState(null); // {error?, body}: `body` es un error o respuesta con {code, params} (se traduce al pintar)
   const [limit, setLimit] = useState(null);
+  const [toDelete, setToDelete] = useState(null); // versión ({version, sources}) pendiente de confirmar para la papelera
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
   const [orphans, setOrphans] = useState(0); // elementos sin dispositivo ni juego en el hub (aviso con enlace a Configuración)
 
   const load = (g) =>
@@ -88,10 +93,45 @@ export default function Versions({ config, onGoSettings }) {
     }
   };
 
+  // Tras eliminar, el foco pasa a la X que ocupa su sitio (o al título si no queda ninguna): el botón pulsado ya no existe.
+  const focusAt = useRef(null);
+  const titleRef = useRef(null);
+  const sectionRef = useRef(null);
+  useEffect(() => {
+    if (focusAt.current === null) return;
+    const xs = sectionRef.current?.querySelectorAll('[data-version-delete]') ?? [];
+    const i = nextFocusIndex(xs.length, focusAt.current);
+    focusAt.current = null;
+    (i >= 0 ? xs[i] : titleRef.current)?.focus();
+  }, [list]);
+
+  const askDelete = (v) => {
+    setDeleteError(null);
+    setToDelete(v);
+  };
+  const confirmDelete = () => {
+    const index = list.findIndex((v) => v.version === toDelete.version);
+    return runDelete(() => deleteVersion(game, toDelete.version), {
+      setBusy: setDeleting,
+      setError: setDeleteError,
+      close: () => {
+        focusAt.current = Math.max(index, 0);
+        setToDelete(null);
+        setMsg(null);
+      },
+      reload: () => {
+        load(game);
+        loadLimit(game);
+      },
+    });
+  };
+
   return (
-    <section className={list.length === 0 && !limit?.current ? 'fill' : undefined}>
+    <section ref={sectionRef} className={list.length === 0 && !limit?.current ? 'fill' : undefined}>
       <div className="row between versions-head">
-        <h2>{t('versions.title')}</h2>
+        <h2 ref={titleRef} tabIndex={-1}>
+          {t('versions.title')}
+        </h2>
         {games.length > 0 && (
           <Select
             aria-label={t('versions.gameAria')}
@@ -141,7 +181,18 @@ export default function Versions({ config, onGoSettings }) {
         ) : (
           <EmptyState variant="page" icon="🗂️" title={t('versions.none.title')} text={t('versions.none.text')} />
         ))}
-      <VersionList current={limit?.current} list={list} onRestore={restore} />
+      <VersionList current={limit?.current} list={list} onRestore={restore} onDelete={askDelete} />
+      {toDelete && (
+        <DeleteVersionDialog
+          version={toDelete.version}
+          count={toDelete.sources.length}
+          days={limit?.trash_ttl_days}
+          busy={deleting}
+          error={deleteError}
+          onConfirm={confirmDelete}
+          onCancel={() => setToDelete(null)}
+        />
+      )}
     </section>
   );
 }

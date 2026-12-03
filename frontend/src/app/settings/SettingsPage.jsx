@@ -36,6 +36,7 @@ export default function Settings({
   onUpdates,
   noLogin = false,
   firstUse = false,
+  visible = true, // la pestaña Configuración está a la vista (el panel se conserva montado aunque se oculte)
 }) {
   const { t } = useI18n(); // re-renderiza al cambiar de idioma: errores y mensajes se guardan sin traducir y se traducen al pintar
   const fe = (v) => fieldErrorText(v, t);
@@ -223,6 +224,7 @@ export default function Settings({
               updates={updates}
               onUpdates={onUpdates}
               noLogin={noLogin}
+              active={visible && sub === 'general'}
             />
           ),
           library: (

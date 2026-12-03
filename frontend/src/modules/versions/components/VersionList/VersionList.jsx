@@ -4,10 +4,10 @@ import Button from '#src/shared/ui/Button/Button.jsx';
 import Pill from '#src/shared/ui/Pill/Pill.jsx';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 
-// Tarjetas de Versiones. «Actual» (`current`, estado del hub que da /limit) va siempre primero, con insignia de texto
+// Tarjetas de Versiones (cada versión guardada lleva arriba a la derecha una X roja que pide moverla a la papelera). «Actual» (`current`, estado del hub que da /limit) va siempre primero, con insignia de texto
 // (icono + «Actual», no solo color) y sin Restaurar: ya es lo que hay en el hub. Después, las versiones guardadas.
 // `current` null/ausente (hub vacío o hub antiguo): no hay tarjeta «Actual».
-export default function VersionList({ current, list, onRestore }) {
+export default function VersionList({ current, list, onRestore, onDelete }) {
   const { t } = useI18n();
   return (
     <div className="grid">
@@ -29,7 +29,19 @@ export default function VersionList({ current, list, onRestore }) {
       )}
       {list.map((v) => (
         <div className="card" key={v.version}>
-          <h3>{v.version}</h3>
+          <div className="row between version-head">
+            <h3>{v.version}</h3>
+            <Button
+              variant="danger"
+              iconOnly
+              title={t('versions.deleteAria', { version: v.version })}
+              aria-label={t('versions.deleteAria', { version: v.version })}
+              data-version-delete
+              onClick={() => onDelete(v)}
+            >
+              <Icon name="x" />
+            </Button>
+          </div>
           {v.sources.map((s) => {
             // Origen que ya no es un dispositivo de la config (borrado o con el nombre antiguo): se muestra su id y se
             // puede restaurar igual (siempre al hub).
