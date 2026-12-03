@@ -9,6 +9,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENTS = ROOT / ".claude" / "agents"
+_MCP = "mcp__plugin_codebase-memory_codebase-memory-mcp__"
+GRAPH_TOOLS = {
+    _MCP + name
+    for name in (
+        "search_graph",
+        "trace_path",
+        "get_code_snippet",
+        "get_file_outline",
+        "get_architecture",
+        "query_graph",
+        "search_code",
+        "index_status",
+    )
+}
 
 
 def _agent(name: str):
@@ -22,8 +36,17 @@ def test_explore_is_haiku_and_read_only():
     meta, body = _agent("Explore")
     assert meta["name"] == "Explore"
     assert meta["model"] == "haiku"
-    assert {t.strip() for t in meta["tools"].split(",")} == {"Read", "Grep", "Glob"}
+    assert {t.strip() for t in meta["tools"].split(",")} == {"Read", "Grep", "Glob", *GRAPH_TOOLS}
     assert "No edites nada" in body
+    assert 'project="checkpoint"' in body
+
+
+def test_explore_has_no_writing_tools():
+    meta, _ = _agent("Explore")
+    tools = {t.strip() for t in meta["tools"].split(",")}
+    for banned in ("index_repository", "delete_project", "manage_adr", "ingest_traces"):
+        assert not any(t.endswith(f"__{banned}") for t in tools), banned
+    assert not tools & {"Edit", "Write", "Bash", "MultiEdit"}
 
 
 def test_implementer_is_sonnet_and_does_not_delegate():
