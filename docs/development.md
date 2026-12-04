@@ -96,6 +96,8 @@ Pruebas de todos: `node --test .claude/hooks/*.test.mjs`.
 
 - `Explore` (Haiku, solo lectura): además de Read, Grep y Glob, usa las herramientas de lectura del grafo de codebase-memory (`search_graph`, `trace_path`, `get_code_snippet`, `get_file_outline`, `get_architecture`, `query_graph`, `search_code`, `index_status`) con `project="checkpoint"`; no tiene las que escriben (`index_repository`, `delete_project`, `manage_adr`, `ingest_traces`). `backend/tests/test_dev_agents.py` lo comprueba.
 - `ci-investigator` (Sonnet, sin delegar): reproduce en un worktree limpio los fallos de CI con la versión de Python o Node de `ci.yml`, los repite para detectar intermitencia, busca la causa raíz y propone el arreglo en la capa responsable; sin push, tag ni merge.
+- Comando `/siguiente` (`.claude/commands/siguiente.md`): ciclo del líder (tarjeta del tablero, plan con aprobación, `implementer` por subtarea, rc y publicación) con tres paradas por popup.
+- Skill `checkpoint-release`: lo propio de las versiones de Checkpoint; incluye `scripts/tag-check.sh <tag>`, que valida el formato del tag y que `VERSION` y `frontend/package*.json` coincidan antes de `git tag`.
 - Skill `checkpoint-dev-env` (`.claude/skills/checkpoint-dev-env/`): levantar el backend nativo con datos temporales, compilar el frontend sin AVX2, crear datos de prueba con sincronizaciones reales y comandos de test sin SIGILL.
 
 ### Compilar y probar la web en CPUs sin AVX
