@@ -46,6 +46,20 @@ for (const p of SIN_AVISO) {
   });
 }
 
+const RELAYADOS = [
+  '[Subagent hand-back] El CI de main falla en el workflow release',
+  '<agent-message from="implementer">han fallado los tests en GitHub Actions</agent-message>',
+  '<task-notification>workflow de CI terminado</task-notification>',
+  '[SYSTEM NOTIFICATION - NOT USER INPUT] falla el job backend del CI',
+];
+for (const p of RELAYADOS) {
+  test(`no avisa en texto relayado: ${p.slice(0, 30)}`, () => {
+    const r = prompt(p);
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, '');
+  });
+}
+
 test('entrada inválida o sin prompt: salida vacía y exit 0', () => {
   for (const i of ['no json', '{}', JSON.stringify({ prompt: 3 })]) {
     const r = run(i);

@@ -20,13 +20,16 @@ const PATRONES = [
   /\.zip\b[^\n]{0,20}\blogs?\b|\bzip\s+de\s+logs?\b/i,
 ];
 
+// Texto relayado (informes de subagente, notificaciones del harness): no es texto del usuario, no se avisa.
+const RELAYADO = /\[Subagent hand-back\]|<agent-message\s+from=|<task-notification>|\[SYSTEM NOTIFICATION - NOT USER INPUT\]/;
+
 let datos = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (c) => (datos += c));
 process.stdin.on('end', () => {
   try {
     const { prompt } = JSON.parse(datos);
-    if (typeof prompt === 'string' && PATRONES.some((re) => re.test(prompt))) {
+    if (typeof prompt === 'string' && !RELAYADO.test(prompt) && PATRONES.some((re) => re.test(prompt))) {
       process.stdout.write(
         JSON.stringify({
           hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: CONTEXTO },

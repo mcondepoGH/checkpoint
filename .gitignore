@@ -44,3 +44,6 @@ packaging/windows/build/
 packaging/windows/Output/
 
 /dist/
+
+# Memoria local de Claude (no versionada)
+CLAUDE.local.md

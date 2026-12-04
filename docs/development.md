@@ -42,23 +42,19 @@ python -m pytest -n 0 --cov=app --cov-fail-under=90                       # cobe
 "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/deck-zip-guard.js\"" } ] } ] }
 ```
 
-### Hook contra añadir a git la caché y credenciales de Claude
+### Barreras de git y CI (plugin repo-warden)
 
-`.claude/hooks/sensitive-add-guard.js` (hook `PreToolUse` de Bash, sin dependencias) bloquea con exit 2 `git add` o `git commit -a|--all` que incluya `.claude/cache`, `.claude/.credentials.json`, `.claude/.claude.json`, `.claude/settings.json`, `.claude/projects`, `.claude/file-history` o ficheros `.env` (`.env.example`, `.env.sample` y `.env.template` pasan). También bloquea `git add -A`, `--all`, `.` o un directorio que los contenga mientras `git status` los vea sin ignorar; si están ignorados, o se añaden rutas concretas sanas, deja pasar. Entiende `cd X &&` y `git -C X`. Pruebas: `node --test .claude/hooks/sensitive-add-guard.test.mjs`.
+Ya no hay hooks locales para evitar añadir a git la caché y las credenciales de Claude (`.claude/cache`, `.claude/.credentials.json`, `.claude/.claude.json`, `.claude/settings.json`, `.claude/projects`, `.claude/file-history`, `.env`) ni para bloquear pushes a `main` con workflows sin validar: las da el plugin repo-warden (>= 0.12.0) con sus hooks `secret-guard` y `ci-push-guard`. Sus pruebas viven en el repositorio del plugin.
 
 ### Hook de formato al editar
 
 `.claude/hooks/format-on-edit.js` (hook `PostToolUse` de Edit, Write y MultiEdit, sin dependencias) formatea el fichero editado: `ruff format` para los `.py` de `backend/`, `checkpoint-client/` y `checkpoint-core/` (usa el `ruff` del `PATH`; sin él no hace nada) y `node_modules/.bin/prettier --write` para `frontend/**/*.{js,jsx,mjs,scss,css,json}` (excepto `src/shared/locales`, que Prettier excluye; sin Prettier instalado no hace nada). Nunca bloquea: siempre sale con 0, con tiempo límite de 15 s y errores en silencio. Pruebas: `node --test .claude/hooks/format-on-edit.test.mjs`.
 
-### Hook contra pushes a main con workflows sin validar
-
-`.claude/hooks/ci-push-guard.js` (hook `PreToolUse` de Bash, sin dependencias) bloquea con exit 2 un `git push` a `main` (`origin main`, `HEAD:main`, `x:main` o `git push` sin refspec estando en `main`; entiende `cd X &&` y `git -C X`) cuando los commits a empujar tocan `.github/workflows/` y el árbol de esa carpeta no coincide con el de ningún commit con CI en verde (los últimos 30 runs en verde de la API pública de GitHub, `actions/runs?status=success&per_page=30`, sin `gh` ni credenciales, con `owner/repo` sacado de la URL del remote; ignora los SHA que no están en local; las pruebas cambian la URL con `CI_PUSH_GUARD_API` y el repo con `CI_PUSH_GUARD_REPO`). Es la regla «probar arreglos de CI en rama antes de main»: empuja la rama, espera CI en verde y después empuja `main`. Si la API falla o no responde en 10 s, bloquea explicando que no se pudo verificar. Los pushes de tags y de otras ramas, y los que no tocan workflows, pasan. Pruebas: `node --test .claude/hooks/ci-push-guard.test.mjs`.
-
 ### Hook de aviso ante fallos de CI
 
 `.claude/hooks/ci-nudge.js` (hook `UserPromptSubmit`, sin dependencias) añade contexto al prompt cuando menciona CI, GitHub Actions, un workflow, «ha fallado»/«falla» junto a CI, test o job, o un zip de logs: recuerda delegar la investigación en el agente `ci-investigator` y probar el arreglo en rama antes de `main`. Nunca bloquea: siempre sale con 0 y sin salida si el prompt no trata de CI. Pruebas: `node --test .claude/hooks/ci-nudge.test.mjs`.
 
-Registro completo de los cinco hooks en `.claude/settings.json` (sustituye al bloque anterior):
+Registro completo de los tres hooks locales en `.claude/settings.json` (sustituye al bloque anterior):
 
 ```json
 "hooks": {
@@ -66,9 +62,7 @@ Registro completo de los cinco hooks en `.claude/settings.json` (sustituye al bl
     {
       "matcher": "Bash",
       "hooks": [
-        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/deck-zip-guard.js\"" },
-        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-add-guard.js\"" },
-        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ci-push-guard.js\"" }
+        { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/deck-zip-guard.js\"" }
       ]
     }
   ],
