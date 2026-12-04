@@ -1,6 +1,6 @@
 ---
 name: checkpoint-dev-env
-description: Específico de Checkpoint para levantar la app en local y probarla. Úsala con «levantar la app», «arrancar Checkpoint en local», «prueba visual», «prueba e2e», «datos de prueba», «SIGILL» o «tests del frontend». Cubre backend nativo, build del frontend sin AVX2, datos de prueba con sincronizaciones reales y los comandos de test sin SIGILL.
+description: Específico de Checkpoint para levantar la app en local y probarla. Úsala con «levantar la app», «arrancar Checkpoint en local», «prueba visual», «captura», «Playwright», «prueba e2e», «e2e», «levanta el servidor de pruebas», «datos de prueba», «SIGILL» o «tests del frontend», y también al usar `repo-warden:warden-visual-testing`. Cubre backend nativo, build del frontend sin AVX2, datos de prueba con sincronizaciones reales y los comandos de test sin SIGILL.
 ---
 
 # Entorno de desarrollo de Checkpoint
