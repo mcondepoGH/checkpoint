@@ -1,6 +1,7 @@
 import React from 'react';
 
 // Iconos de trazo (24x24, decorativos): el nombre accesible lo pone el botón que los contiene.
+// strokeWidth: grosor del trazo (por defecto 2); solo se sube donde un icono debe verse más marcado.
 const PATHS = {
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
@@ -23,7 +24,7 @@ const PATHS = {
   alert: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
 };
 
-export default function Icon({ name }) {
+export default function Icon({ name, strokeWidth = 2 }) {
   return (
     <svg
       className="ico"
@@ -32,7 +33,7 @@ export default function Icon({ name }) {
       height="20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

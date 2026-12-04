@@ -39,7 +39,7 @@ export default function VersionList({ current, list, onRestore, onDelete }) {
               data-version-delete
               onClick={() => onDelete(v)}
             >
-              <Icon name="x" />
+              <Icon name="x" strokeWidth={3} />
             </Button>
           </div>
           {v.sources.map((s) => {
