@@ -1,9 +1,10 @@
 // Pruebas del hook ci-push-guard.js: node --test .claude/hooks/ci-push-guard.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, chmodSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -15,8 +16,8 @@ function git(cwd, ...args) {
   return r.stdout.trim();
 }
 
-// Repo con origin (bare) y main publicada; gh falso en PATH (lista los headSha verdes que se le indiquen).
-function entorno(t) {
+// Repo con origin (bare) y main publicada; API de GitHub falsa en un servidor local.
+async function entorno(t) {
   const raiz = realpathSync(mkdtempSync(path.join(tmpdir(), 'ci-guard-')));
   t.after(() => rmSync(raiz, { recursive: true, force: true }));
   const origin = path.join(raiz, 'origin.git');
@@ -40,33 +41,34 @@ function entorno(t) {
   w('.github/workflows/ci.yml', 'v1');
   commit('inicio');
   git(dir, 'push', '-q', 'origin', 'main');
-  const bin = path.join(raiz, 'bin');
-  mkdirSync(bin);
-  const gh = path.join(bin, 'gh');
-  writeFileSync(
-    gh,
-    '#!/bin/sh\nif [ -n "$FAKE_GH_FAIL" ]; then echo "gh: sin red" >&2; exit 1; fi\nprintf "%s" "$FAKE_GH_OUT"\n',
-  );
-  chmodSync(gh, 0o755);
-  // PATH solo con git (sin gh).
-  const soloGit = path.join(raiz, 'solo-git');
-  mkdirSync(soloGit);
-  symlinkSync(spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim(), path.join(soloGit, 'git'));
-  const run = (command, { verdes = [], ghFalla = false, sinGh = false } = {}) => {
-    const env = { ...process.env, PATH: sinGh ? soloGit : `${bin}:${process.env.PATH}` };
-    env.FAKE_GH_OUT = JSON.stringify(verdes.map((headSha) => ({ headSha })));
-    if (ghFalla) env.FAKE_GH_FAIL = '1';
-    return spawnSync(process.execPath, [HOOK], {
-      input: JSON.stringify({ cwd: dir, tool_input: { command } }),
-      encoding: 'utf8',
-      env,
-    });
+  // API de GitHub falsa: servidor local que devuelve los head_sha indicados (o un error HTTP).
+  let respuesta = { status: 200, body: { workflow_runs: [] } };
+  const server = http.createServer((req, res) => {
+    res.writeHead(respuesta.status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(respuesta.body));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  t.after(() => server.close());
+  const api = `http://127.0.0.1:${server.address().port}`;
+  const run = async (command, { verdes = [], apiFalla = false, apiCaida = false } = {}) => {
+    respuesta = apiFalla
+      ? { status: 500, body: {} }
+      : { status: 200, body: { workflow_runs: verdes.map((head_sha) => ({ head_sha })) } };
+    const env = { ...process.env, CI_PUSH_GUARD_API: apiCaida ? 'http://127.0.0.1:1' : api, CI_PUSH_GUARD_REPO: 'o/r' };
+    const p = spawn(process.execPath, [HOOK], { env });
+    let stdout = '';
+    let stderr = '';
+    p.stdout.on('data', (c) => (stdout += c));
+    p.stderr.on('data', (c) => (stderr += c));
+    p.stdin.end(JSON.stringify({ cwd: dir, tool_input: { command } }));
+    const status = await new Promise((ok) => p.on('close', ok));
+    return { status, stdout, stderr };
   };
   return { dir, w, commit, run };
 }
 
-test('bloquea push a main con workflows sin validar', (t) => {
-  const e = entorno(t);
+test('bloquea push a main con workflows sin validar', async (t) => {
+  const e = await entorno(t);
   e.w('.github/workflows/ci.yml', 'v2');
   e.commit('arreglo ci');
   for (const c of [
@@ -79,14 +81,14 @@ test('bloquea push a main con workflows sin validar', (t) => {
     `git -C ${e.dir} push origin main`,
     'echo x; git push origin main',
   ]) {
-    const r = e.run(c, { verdes: [] });
+    const r = await e.run(c, { verdes: [] });
     assert.equal(r.status, 2, `${c}: ${r.stderr}`);
     assert.match(r.stderr, /Arreglo de CI sin validar/);
   }
 });
 
-test('permite si el tree de workflows ya pasó CI en otro commit (rama)', (t) => {
-  const e = entorno(t);
+test('permite si el tree de workflows ya pasó CI en otro commit (rama)', async (t) => {
+  const e = await entorno(t);
   git(e.dir, 'checkout', '-q', '-b', 'fix');
   e.w('.github/workflows/ci.yml', 'v2');
   const sha = e.commit('arreglo ci');
@@ -94,32 +96,32 @@ test('permite si el tree de workflows ya pasó CI en otro commit (rama)', (t) =>
   e.commit('otro cambio');
   git(e.dir, 'checkout', '-q', 'main');
   git(e.dir, 'merge', '-q', '--ff-only', 'fix');
-  const r = e.run('git push origin main', { verdes: ['deadbeef'.repeat(5), sha] });
+  const r = await e.run('git push origin main', { verdes: ['deadbeef'.repeat(5), sha] });
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('bloquea si gh falla o no existe', (t) => {
-  const e = entorno(t);
+test('bloquea si la API falla o no responde', async (t) => {
+  const e = await entorno(t);
   e.w('.github/workflows/ci.yml', 'v2');
   e.commit('arreglo ci');
-  const r1 = e.run('git push origin main', { ghFalla: true });
+  const r1 = await e.run('git push origin main', { apiFalla: true });
   assert.equal(r1.status, 2);
   assert.match(r1.stderr, /No se pudo verificar/);
-  const r2 = e.run('git push origin main', { sinGh: true });
+  const r2 = await e.run('git push origin main', { apiCaida: true });
   assert.equal(r2.status, 2);
   assert.match(r2.stderr, /No se pudo verificar/);
 });
 
-test('permite si no se tocan workflows (sin llamar a gh)', (t) => {
-  const e = entorno(t);
+test('permite si no se tocan workflows (sin llamar a la API)', async (t) => {
+  const e = await entorno(t);
   e.w('src/a.txt', '2');
   e.commit('cambio');
-  const r = e.run('git push origin main', { ghFalla: true });
+  const r = await e.run('git push origin main', { apiFalla: true });
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('permite tags, otras ramas y comandos ajenos', (t) => {
-  const e = entorno(t);
+test('permite tags, otras ramas y comandos ajenos', async (t) => {
+  const e = await entorno(t);
   e.w('.github/workflows/ci.yml', 'v2');
   e.commit('arreglo ci');
   for (const c of [
@@ -133,18 +135,18 @@ test('permite tags, otras ramas y comandos ajenos', (t) => {
     'git status',
     'ls',
   ]) {
-    const r = e.run(c, { ghFalla: true });
+    const r = await e.run(c, { apiFalla: true });
     assert.equal(r.status, 0, `${c}: ${r.stderr}`);
   }
 });
 
-test('git push sin refspec en otra rama se permite', (t) => {
-  const e = entorno(t);
+test('git push sin refspec en otra rama se permite', async (t) => {
+  const e = await entorno(t);
   git(e.dir, 'checkout', '-q', '-b', 'fix');
   e.w('.github/workflows/ci.yml', 'v2');
   e.commit('arreglo ci');
-  assert.equal(e.run('git push', { ghFalla: true }).status, 0);
-  assert.equal(e.run('git push origin HEAD', { ghFalla: true }).status, 0);
+  assert.equal((await e.run('git push', { apiFalla: true })).status, 0);
+  assert.equal((await e.run('git push origin HEAD', { apiFalla: true })).status, 0);
 });
 
 test('entrada inválida no bloquea', () => {

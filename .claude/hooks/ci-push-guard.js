@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Hook PreToolUse (Bash): bloquea `git push` a main cuando los commits tocan .github/workflows/ y ese árbol de
-// workflows no ha pasado CI en ninguna ejecución verde reciente (`gh run list --status success`): los arreglos de CI
+// workflows no ha pasado CI en ninguna ejecución verde reciente (API pública de GitHub, runs en verde): los arreglos de CI
 // se prueban primero en una rama. Compara el tree hash de `.github/workflows` del commit a empujar con el de cada
-// headSha verde (los SHA que no existen en local se ignoran; no hace red salvo `gh`). Push de tags y de otras ramas
-// pasan. Si gh falla, bloquea. Lee el JSON del hook por stdin; exit 2 bloquea, exit 0 deja pasar. Sin dependencias.
+// headSha verde (los SHA que no existen en local se ignoran; la única red es la API pública, sin gh ni credenciales). Push de tags y de otras ramas
+// pasan. Si la API falla, bloquea. Lee el JSON del hook por stdin; exit 2 bloquea, exit 0 deja pasar. Sin dependencias.
 // Pruebas: node --test .claude/hooks/ci-push-guard.test.mjs
 
 const { spawnSync } = require('node:child_process');
@@ -67,10 +67,38 @@ function destinos(args, cwd) {
   return { remote, refs };
 }
 
+
+// owner/repo del remote (https o ssh, con o sin .git). CI_PUSH_GUARD_REPO lo fija a mano (pruebas).
+function repoDe(cwd, remote) {
+  if (process.env.CI_PUSH_GUARD_REPO) return process.env.CI_PUSH_GUARD_REPO;
+  const u = git(cwd, 'remote', 'get-url', remote);
+  const m = u.status === 0 && u.stdout.trim().match(/github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+
+// headSha de las últimas ejecuciones en verde, por la API pública de GitHub (sin credenciales ni gh).
+// CI_PUSH_GUARD_API cambia la URL base (pruebas). Devuelve { shas } o { error }.
+async function shasVerdes(cwd, remote) {
+  const repo = repoDe(cwd, remote);
+  if (!repo) return { error: 'no se pudo deducir owner/repo del remote' };
+  const base = process.env.CI_PUSH_GUARD_API || 'https://api.github.com';
+  try {
+    const res = await fetch(`${base}/repos/${repo}/actions/runs?status=success&per_page=30`, {
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return { error: `la API de GitHub respondió ${res.status}` };
+    const j = await res.json();
+    return { shas: [...new Set((j.workflow_runs || []).map((r) => r.head_sha).filter(Boolean))] };
+  } catch (e) {
+    return { error: `error de red o de la API: ${e.name}` };
+  }
+}
+
 const esMain = (dst) => dst === 'main' || dst === 'refs/heads/main';
 
 // Devuelve null si pasa, o el mensaje de bloqueo.
-function revisaPush(args, cwd) {
+async function revisaPush(args, cwd) {
   const d = destinos(args, cwd);
   for (const { src, dst } of d.refs) {
     if (!esMain(dst)) continue;
@@ -85,20 +113,9 @@ function revisaPush(args, cwd) {
     const tree = git(cwd, 'rev-parse', `${src}:${WF}`);
     if (tree.status !== 0) continue; // sin directorio de workflows en el commit: nada que validar
     const hash = tree.stdout.trim();
-    const gh = spawnSync('gh', ['run', 'list', '--status', 'success', '--limit', '30', '--json', 'headSha'], {
-      cwd,
-      encoding: 'utf8',
-    });
-    if (gh.error || gh.status !== 0) {
-      const motivo = gh.error ? 'gh no disponible' : `gh falló: ${(gh.stderr || '').trim().split('\n')[0]}`;
-      return SIN_VERIFICAR.replace('{MOTIVO}', motivo);
-    }
-    let shas;
-    try {
-      shas = [...new Set(JSON.parse(gh.stdout || '[]').map((r) => r.headSha))];
-    } catch {
-      return SIN_VERIFICAR.replace('{MOTIVO}', 'salida de gh no válida');
-    }
+    const r = await shasVerdes(cwd, d.remote);
+    if (r.error) return SIN_VERIFICAR.replace('{MOTIVO}', r.error);
+    const shas = r.shas;
     const validado = shas.some((sha) => {
       const t = git(cwd, 'rev-parse', `${sha}:${WF}`);
       return t.status === 0 && t.stdout.trim() === hash;
@@ -108,7 +125,7 @@ function revisaPush(args, cwd) {
   return null;
 }
 
-function bloqueado(command, cwdInicial) {
+async function bloqueado(command, cwdInicial) {
   let cwd = cwdInicial;
   for (const seg of sinTexto(command).split(/&&|\|\||;|\||\n/)) {
     const s = seg.trim();
@@ -131,7 +148,7 @@ function bloqueado(command, cwdInicial) {
       else i += 1;
     }
     if (tokens[i] !== 'push') continue;
-    const m = revisaPush(tokens.slice(i + 1), c);
+    const m = await revisaPush(tokens.slice(i + 1), c);
     if (m) return m;
   }
   return null;
@@ -140,7 +157,7 @@ function bloqueado(command, cwdInicial) {
 let datos = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (c) => (datos += c));
-process.stdin.on('end', () => {
+process.stdin.on('end', async () => {
   let command;
   let cwd = process.cwd();
   try {
@@ -153,7 +170,7 @@ process.stdin.on('end', () => {
   if (typeof command !== 'string') process.exit(0);
   let m = null;
   try {
-    m = bloqueado(command, cwd);
+    m = await bloqueado(command, cwd);
   } catch {
     process.exit(0);
   }
