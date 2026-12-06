@@ -1,5 +1,11 @@
 # Cambios
 
+## 2.12.0-rc.1 (2026-12-06)
+
+### Novedades
+
+- Avisos por webhook (Configuración › Notificaciones; «Avisos» en móvil): Checkpoint avisa cuando una sincronización falla (error, conflicto, cancelada o parcial, también en el cierre automático) y cuando vuelve a funcionar. Solo avisa al cambiar el estado de cada juego, no en cada fallo repetido; los juegos omitidos no avisan. Formato JSON genérico (Gotify, Apprise, Discord) o ntfy, filtro de eventos, botón «Enviar prueba» y último resultado del envío. La URL del webhook se guarda en `DATA_DIR/notifications.json` (permisos 0600) y nunca se muestra entera ni sale en los logs.
+
 ## 2.11.0 (2026-12-06)
 
 ### Novedades
