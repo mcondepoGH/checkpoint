@@ -58,16 +58,22 @@ async def body_json(request: Request) -> dict:
     return body
 
 
-async def body_json_limited(request: Request, max_bytes: int, code: str) -> dict:
-    """Como `body_json`, con tope de bytes (sin leer más de la cuenta): pasarse es 400 `code`."""
+async def read_limited(request: Request, max_bytes: int, code: str) -> bytes:
+    """Cuerpo en bruto con tope de bytes (sin leer más de la cuenta): pasarse es 400 `code`."""
     cl = request.headers.get("content-length", "")
     if cl.isdigit() and int(cl) > max_bytes:
         raise ApiError(400, code)
-    raw = b""
+    raw = bytearray()
     async for chunk in request.stream():
         raw += chunk
         if len(raw) > max_bytes:
             raise ApiError(400, code)
+    return bytes(raw)
+
+
+async def body_json_limited(request: Request, max_bytes: int, code: str) -> dict:
+    """Como `body_json`, con tope de bytes (sin leer más de la cuenta): pasarse es 400 `code`."""
+    raw = await read_limited(request, max_bytes, code)
     try:
         body = json.loads(raw)
     except ValueError:

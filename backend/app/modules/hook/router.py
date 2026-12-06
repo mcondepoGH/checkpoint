@@ -17,7 +17,7 @@ from app.core import protocol
 from app.core.errors import ApiError
 from app.modules.hook.service import SYNC_RESULT_MAX_BYTES, parse_sync_result
 from app.shared.sync import resolution
-from app.shared.api.deps import Principal, body_json_limited, get_ctx, hook_any, hook_device, hook_user
+from app.shared.api.deps import Principal, body_json_limited, get_ctx, hook_any, hook_device, hook_user, read_limited
 
 api_log = logging.getLogger(
     "checkpoint.api"
@@ -54,14 +54,7 @@ def hook_watches(ctx: AppContext = Depends(get_ctx)):
 async def _sync_result(request: Request) -> Optional[dict]:
     """Cuerpo opcional `{"result": {...}}` de `opened`/`closed` de un dispositivo http. Máx. `SYNC_RESULT_MAX_BYTES`
     (más = 400 `err.hook.result_invalid`, sin leer el resto). Vacío, no JSON o sin `result` = None (como antes)."""
-    cl = request.headers.get("content-length", "")
-    if cl.isdigit() and int(cl) > SYNC_RESULT_MAX_BYTES:
-        raise ApiError(400, "err.hook.result_invalid")
-    raw = b""
-    async for chunk in request.stream():
-        raw += chunk
-        if len(raw) > SYNC_RESULT_MAX_BYTES:
-            raise ApiError(400, "err.hook.result_invalid")
+    raw = await read_limited(request, SYNC_RESULT_MAX_BYTES, "err.hook.result_invalid")
     try:
         body = json.loads(raw) if raw.strip() else None
     except ValueError:
