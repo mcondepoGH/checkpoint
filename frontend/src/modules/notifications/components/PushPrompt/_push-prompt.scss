@@ -1,0 +1,35 @@
+@use '../../../../app/styles/variables' as v;
+
+// Barra de invitación a las notificaciones: arriba del contenido, no modal.
+.push-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: v.$gap;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: v.$radius;
+  background: var(--surface-2);
+  min-width: 0;
+  .push-prompt-text {
+    margin: 0;
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .push-prompt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .push-prompt-error {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+  @media (max-width: v.$bp-sm) {
+    .btn {
+      min-height: v.$touch;
+    }
+  }
+}

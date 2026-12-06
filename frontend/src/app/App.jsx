@@ -9,6 +9,7 @@ import { UpdateBadge, UpdateDialog } from '#src/modules/updates/index.js';
 import { ProfileMenu } from '#src/modules/profile/index.js';
 import { WatchSummary, useWatches, SyncPage as Sync } from '#src/modules/sync/index.js';
 import { installedVersion, updatesApplicable } from '#src/shared/lib/updates.js';
+import { PushPrompt } from '#src/modules/notifications/index.js';
 import { LoginPage as Login } from '#src/modules/auth/index.js';
 import Settings from '#src/app/settings/SettingsPage.jsx';
 import { VersionsPage as Versions } from '#src/modules/versions/index.js';
@@ -187,6 +188,7 @@ export default function App() {
         />
       </header>
       <main className="content">
+        <PushPrompt />
         {error && (
           <Alert variant="error" role="alert">
             {errText(error)}

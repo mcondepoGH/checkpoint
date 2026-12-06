@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+### Cambios
+
+- Al abrir Checkpoint en un dispositivo sin notificaciones aparece una barra para activarlas con un toque («Ahora no» la oculta en ese dispositivo).
+
 ## 2.12.0-rc.2 (2026-12-06)
 
 ### Cambios

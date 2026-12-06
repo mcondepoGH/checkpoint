@@ -7,9 +7,8 @@ import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Badge from '#src/shared/ui/Badge/Badge.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
-import { addSubscription, getNotifications, putEvents, removeDevice, testNotification } from '#src/shared/api/notifications.js';
+import { getNotifications, putEvents, removeDevice, testNotification } from '#src/shared/api/notifications.js';
 import {
-  DEVICE_KEY,
   actionError,
   EVENTS,
   eventsDirty,
@@ -17,7 +16,8 @@ import {
   resultErrorText,
   toggleEvent,
 } from '#src/modules/notifications/lib/notifications.js';
-import { currentSubscription, deviceLabel, subscribe, supportStatus, unsubscribe } from '#src/modules/notifications/lib/push.js';
+import { activateThisDevice, storeDeviceId, storedDeviceId } from '#src/modules/notifications/lib/device.js';
+import { currentSubscription, supportStatus, unsubscribe } from '#src/modules/notifications/lib/push.js';
 
 // Texto de «último envío»: correcto o fallido (con su causa) y la fecha; sin registro, «Sin envíos todavía».
 function lastText(r, t, locale) {
@@ -114,22 +114,6 @@ export function NotificationsForm({ saved, events, onEvents, status, hasSub, thi
   );
 }
 
-const storedId = () => {
-  try {
-    return window.localStorage.getItem(DEVICE_KEY) || '';
-  } catch {
-    return '';
-  }
-};
-const storeId = (id) => {
-  try {
-    if (id) window.localStorage.setItem(DEVICE_KEY, id);
-    else window.localStorage.removeItem(DEVICE_KEY);
-  } catch {
-    /* sin almacenamiento: este dispositivo no se reconocerá tras recargar */
-  }
-};
-
 // Tarjeta «Notificaciones» de Configuración: se guarda por su cuenta (endpoint /api/notifications), sin pasar por config.yaml.
 // Solo se monta al abrir su subpestaña, así que la petición de carga no se hace antes.
 export default function NotificationsPanel() {
@@ -137,7 +121,7 @@ export default function NotificationsPanel() {
   const [events, setEvents] = useState([]);
   const [status, setStatus] = useState(() => (typeof window === 'undefined' ? 'unsupported' : supportStatus(window)));
   const [hasSub, setHasSub] = useState(false);
-  const [thisId, setThisId] = useState(storedId);
+  const [thisId, setThisId] = useState(() => (typeof window === 'undefined' ? '' : storedDeviceId(window)));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
@@ -177,17 +161,10 @@ export default function NotificationsPanel() {
   };
 
   const enable = async () => {
-    const sub = await subscribe(window, saved.vapid_public_key);
-    try {
-      const r = await addSubscription({ subscription: sub, label: deviceLabel(window.navigator.userAgent) });
-      storeId(r.id);
-      setThisId(r.id);
-      setHasSub(true);
-      apply(r);
-    } catch (e) {
-      await unsubscribe(window).catch(() => {}); // sin alta en el hub no hay motivo para mantener la suscripción del navegador
-      throw e;
-    }
+    const r = await activateThisDevice(window, saved.vapid_public_key);
+    setThisId(r.id);
+    setHasSub(true);
+    apply(r);
   };
 
   const drop = async (device) => {
@@ -200,7 +177,7 @@ export default function NotificationsPanel() {
     }
     if (mine || device.id === thisId) {
       await unsubscribe(window).catch(() => {});
-      storeId('');
+      storeDeviceId(window, '');
       setThisId('');
       setHasSub(false);
     }

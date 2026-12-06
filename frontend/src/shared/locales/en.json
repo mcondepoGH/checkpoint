@@ -558,6 +558,7 @@
   },
   "notifications": {
     "title": "Notifications",
+    "prompt": { "text": "Do you want to get notifications on this device?", "enable": "Enable", "later": "Not now" },
     "intro": "Get a notification on this device when a sync fails or recovers.",
     "enable": "Enable on this device",
     "disable": "Disable on this device",

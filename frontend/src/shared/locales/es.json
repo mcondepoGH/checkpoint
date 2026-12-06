@@ -558,6 +558,7 @@
   },
   "notifications": {
     "title": "Notificaciones",
+    "prompt": { "text": "¿Quieres recibir notificaciones en este dispositivo?", "enable": "Activar", "later": "Ahora no" },
     "intro": "Recibe una notificación en este dispositivo cuando una sincronización falla o se recupera.",
     "enable": "Activar en este dispositivo",
     "disable": "Desactivar en este dispositivo",
