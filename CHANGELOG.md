@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 2.12.0-rc.3 (2026-12-06)
 
 ### Cambios
 
