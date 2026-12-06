@@ -1,5 +1,11 @@
 # Cambios
 
+## 2.11.0 (2026-12-06)
+
+### Novedades
+
+- Papelera (Ajustes generales › Papelera): ahora es una tabla con juego, tipo (versión guardada, dispositivo desconocido o juego fuera de la configuración), versiones con su rango de fechas, tamaño y fecha de borrado definitivo con cuenta atrás (en color de aviso a 7 días o menos). En pantallas estrechas cada fila se muestra como una tarjeta.
+
 ## 2.10.1 (2026-12-03)
 
 Consolida las versiones preliminares 2.10.1-rc.1, 2.10.1-rc.2, 2.10.1-rc.3 y 2.10.1-rc.4.
