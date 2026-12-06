@@ -128,6 +128,31 @@ def iter_file(fh, start: int, length: int) -> Iterator[bytes]:
 _busy_parts: set = set()
 _committing: set = set()  # stages con un commit en curso (ver `stage_lock`)
 _busy_guard = threading.Lock()
+_staged: dict = {}  # raíz del juego -> bytes que aún faltan por escribir de las subidas en curso (bajo `_busy_guard`)
+
+
+def _reserve(game_root: Path, need: int, cap: int) -> int:
+    """Reserva `need` bytes del cupo del juego. Mide el disco bajo el guard (una subida paralela no se cuela entre la
+    medida y la reserva); lo ya escrito por otras ya está en disco y no en su reserva (`_written` la descuenta).
+    Devuelve lo ocupado por todo lo demás (disco + reservas ajenas). 413 si no cabe."""
+    key = str(game_root)
+    with _busy_guard:
+        base = dir_bytes(game_root) + _staged.get(key, 0)
+        if base + need > cap:
+            raise staging_full()
+        if need > 0:  # fichero vacío: nada que reservar (y nadie lo liberaría)
+            _staged[key] = _staged.get(key, 0) + need
+    return base
+
+
+def _written(game_root: Path, n: int) -> None:
+    key = str(game_root)
+    with _busy_guard:
+        left = _staged.get(key, 0) - n
+        if left > 0:
+            _staged[key] = left
+        else:
+            _staged.pop(key, None)
 
 
 @contextmanager
@@ -226,11 +251,14 @@ async def receive_file(
 async def _receive(stage, rel, size, sha, offset, stream, max_bytes, game_root, cap_bytes) -> dict:
     part, meta = await run_in_threadpool(_prepare_part, stage, rel, size, sha, offset)
     received = offset
+    track = game_root is not None and bool(cap_bytes)
+    held = 0  # bytes aún reservados por esta subida (se liberan al escribir y, lo que sobre, en el `finally`)
+
     try:
-        # Ocupado ya (con la parte a `offset` bytes: un reinicio ya la vació) + lo que falta por llegar.
-        used = await run_in_threadpool(dir_bytes, game_root) if game_root is not None and cap_bytes else 0
-        if cap_bytes and used + (size - offset) > cap_bytes:
-            raise staging_full()
+        # Ocupado ya + reservado por otras subidas + lo que falta por llegar de esta (con la parte a `offset` bytes:
+        # un reinicio ya la vació). La reserva evita que dos subidas paralelas pasen cada una por separado el tope.
+        base = await run_in_threadpool(_reserve, game_root, size - offset, cap_bytes) if track else 0
+        held = size - offset if track else 0
         with open(part, "ab") as f:
             async for chunk in stream:
                 if not chunk:
@@ -238,14 +266,21 @@ async def _receive(stage, rel, size, sha, offset, stream, max_bytes, game_root, 
                 received += len(chunk)
                 if received > max_bytes:
                     raise too_large()
-                if cap_bytes and used + (received - offset) > cap_bytes:
+                if cap_bytes and base + (received - offset) > cap_bytes:
                     raise staging_full()
                 if received > size:
                     raise ApiError(422, "err.hook.upload_size_mismatch")
                 await run_in_threadpool(f.write, chunk)
+                # Fuera del hilo: si la subida se cancela, lo liberado y `held` no se descuentan dos veces.
+                if track:
+                    held -= len(chunk)
+                    _written(game_root, len(chunk))
     except ApiError:
         _drop(part, meta)
         raise
+    finally:
+        if held > 0:
+            _written(game_root, held)
     out = {"received": received, "size": size, "complete": False}
     if received < size:
         return out
