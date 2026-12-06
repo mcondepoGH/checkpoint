@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.12.1-rc.1 (2026-12-07)
+
+### Correcciones
+
+- Notificaciones: el estado de los avisos va ahora por juego y dispositivo. Dos dispositivos del mismo juego ya no se pisan (un fallo en uno y un éxito en otro daban avisos de error y recuperación alternos) y el aviso muestra «Juego (Dispositivo)».
+- Las subidas de ficheros en paralelo de un mismo juego respetan el tope de espacio de staging (antes cada una lo comprobaba por separado y juntas lo superaban).
+- Los guardados de configuración (alta y unión de juegos, biblioteca, aceptar, activar y emparejamiento) reintentan de forma uniforme si el fichero cambia a la vez.
+- La lectura de cuerpos con límite de tamaño es ahora la misma en toda la aplicación.
+
 ## 2.12.0 (2026-12-06)
 
 Consolida las versiones preliminares 2.12.0-rc.1, 2.12.0-rc.2, 2.12.0-rc.3 y 2.12.0-rc.4.
