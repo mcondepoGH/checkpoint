@@ -19,7 +19,21 @@ const swaggerAssets = () => ({
   },
 });
 
+// iOS descarga el icono de «Añadir a pantalla de inicio» en un proceso aparte que no confía en la CA interna
+// (p. ej. `tls internal` de Caddy) y pone una letra. Se incrusta como data URI en el index.html del build para que
+// no haga falta otra descarga. `public/apple-touch-icon.png` se mantiene: iOS también consulta esa ruta en la raíz.
+export const inlineAppleTouchIcon = () => ({
+  name: 'inline-apple-touch-icon',
+  apply: 'build',
+  transformIndexHtml(html) {
+    const link = '<link rel="apple-touch-icon" href="/apple-touch-icon.png"';
+    if (!html.includes(link)) throw new Error('index.html no tiene el <link rel="apple-touch-icon" href="/apple-touch-icon.png">');
+    const png = readFileSync(new URL('./public/apple-touch-icon.png', import.meta.url));
+    return html.replace(link, `<link rel="apple-touch-icon" href="data:image/png;base64,${png.toString('base64')}"`);
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), swaggerAssets()],
+  plugins: [react(), swaggerAssets(), inlineAppleTouchIcon()],
   server: { proxy: { '/api': 'http://localhost:8088' } },
 });

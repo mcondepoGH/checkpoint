@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+### Correcciones
+
+- El icono de Checkpoint aparece al añadirlo a la pantalla de inicio del iPhone/iPad aunque el https use una CA interna (por ejemplo `tls internal` de Caddy).
+
 ## 2.12.0-rc.3 (2026-12-06)
 
 ### Cambios
