@@ -557,29 +557,33 @@
     "restoring": "Restaurando…"
   },
   "notifications": {
-    "title": "Avisos por webhook",
-    "intro": "Recibe un aviso en tu servidor de mensajes cuando una sincronización falla o se recupera.",
-    "enable": "Enviar avisos de fallos",
-    "url": "URL del webhook",
-    "urlSaved": "Guardada: {url} (vacío = conservar)",
-    "format": "Formato",
-    "formats": { "generic": "JSON genérico (Gotify, Apprise, Discord)", "ntfy": "ntfy" },
+    "title": "Notificaciones",
+    "intro": "Recibe una notificación en este dispositivo cuando una sincronización falla o se recupera.",
+    "enable": "Activar en este dispositivo",
+    "disable": "Desactivar en este dispositivo",
+    "needHttps": "Las notificaciones solo funcionan si abres Checkpoint por https.",
+    "iosInstall": "En iPhone, añade Checkpoint a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrelo desde ahí.",
+    "denied": "Has bloqueado las notificaciones de Checkpoint. Permítelas en los ajustes del navegador.",
+    "unsupported": "Este navegador no admite notificaciones.",
+    "devices": "Dispositivos con notificaciones",
+    "devicesEmpty": "Ningún dispositivo recibe notificaciones.",
+    "thisDevice": "Este dispositivo",
+    "remove": "Quitar",
+    "removeLabel": "Quitar {label}",
+    "added": "Añadido: {date}",
     "events": "Avisar de",
     "event": { "error": "Error", "conflict": "Conflicto", "aborted": "Cancelada", "partial": "Parcial", "recovery": "Recuperación" },
     "test": "Enviar prueba",
-    "testNeedsSave": "Guarda los cambios antes de enviar la prueba.",
-    "testOk": "Prueba enviada",
-    "clearUrl": "Borrar URL guardada",
+    "testOk": {
+      "one": "Prueba enviada a {count} dispositivo",
+      "other": "Prueba enviada a {count} dispositivos"
+    },
+    "testFail": "No se pudo enviar la prueba ({error})",
     "saved": "Avisos guardados",
-    "cleared": "URL borrada y avisos desactivados",
     "last": {
       "ok": "Último envío: correcto · {date}",
       "failed": "Último envío: falló ({error}) · {date}",
       "none": "Sin envíos todavía"
-    },
-    "fail": {
-      "status": "no se pudo enviar el aviso (HTTP {status})",
-      "type": "no se pudo enviar el aviso ({type})"
     }
   },
   "autosync": {
@@ -1070,12 +1074,11 @@
       "summary": "{causes}"
     },
     "notify": {
-      "url_invalid": "la URL debe empezar por http:// o https:// e incluir un servidor",
-      "url_missing": "no hay una URL de aviso guardada",
-      "format_invalid": "formato no válido",
       "events_invalid": "eventos no válidos",
-      "bool_required": "debe ser verdadero o falso",
-      "send_failed": "no se pudo enviar el aviso"
+      "subscription_invalid": "suscripción no válida",
+      "no_devices": "ningún dispositivo recibe notificaciones",
+      "device_missing": "ese dispositivo ya no recibe notificaciones",
+      "too_many": "demasiados dispositivos (máximo 20)"
     }
   },
   "profile": {

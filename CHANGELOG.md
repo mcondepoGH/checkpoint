@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+### Cambios
+
+- Las notificaciones usan Web Push en lugar del webhook de la 2.12.0-rc.1 (Configuración › Notificaciones; «Avisos» en móvil): cada dispositivo se activa por su cuenta con «Activar en este dispositivo», hay una lista de dispositivos con «Quitar» y un botón «Enviar prueba». No hace falta ninguna app ni servicio extra. Requiere abrir Checkpoint por https (en iPhone, desde la pantalla de inicio). La URL del webhook guardada se descarta; las claves se guardan en `DATA_DIR/notifications.json` y `DATA_DIR/vapid_private.pem` (permisos 0600).
+
 ## 2.12.0-rc.1 (2026-12-06)
 
 ### Novedades

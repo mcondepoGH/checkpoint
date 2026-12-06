@@ -7,3 +7,5 @@ cryptography==50.0.2
 # Transitiva de fastapi (telemetría). 1.46.0 cambia la firma de _logs.get_logger y rompe
 # fastapi==0.165.0 con TypeError en cada petición. Subir junto con fastapi cuando lo corrija.
 opentelemetry-api==1.45.3
+# Avisos Web Push (VAPID). Trae aiohttp, requests, py-vapid y http-ece; exige cryptography>=47.
+pywebpush==2.5.0

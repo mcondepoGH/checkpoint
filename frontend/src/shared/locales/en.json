@@ -557,29 +557,33 @@
     "restoring": "Restoring…"
   },
   "notifications": {
-    "title": "Webhook alerts",
-    "intro": "Get an alert on your messaging server when a sync fails or recovers.",
-    "enable": "Send failure alerts",
-    "url": "Webhook URL",
-    "urlSaved": "Saved: {url} (empty = keep)",
-    "format": "Format",
-    "formats": { "generic": "Generic JSON (Gotify, Apprise, Discord)", "ntfy": "ntfy" },
-    "events": "Alert on",
+    "title": "Notifications",
+    "intro": "Get a notification on this device when a sync fails or recovers.",
+    "enable": "Enable on this device",
+    "disable": "Disable on this device",
+    "needHttps": "Notifications only work if you open Checkpoint over https.",
+    "iosInstall": "On iPhone, add Checkpoint to the Home Screen (Share → Add to Home Screen) and open it from there.",
+    "denied": "You have blocked Checkpoint notifications. Allow them in the browser settings.",
+    "unsupported": "This browser does not support notifications.",
+    "devices": "Devices with notifications",
+    "devicesEmpty": "No device receives notifications.",
+    "thisDevice": "This device",
+    "remove": "Remove",
+    "removeLabel": "Remove {label}",
+    "added": "Added: {date}",
+    "events": "Notify about",
     "event": { "error": "Error", "conflict": "Conflict", "aborted": "Aborted", "partial": "Partial", "recovery": "Recovery" },
     "test": "Send test",
-    "testNeedsSave": "Save your changes before sending the test.",
-    "testOk": "Test sent",
-    "clearUrl": "Delete saved URL",
-    "saved": "Alerts saved",
-    "cleared": "URL deleted and alerts turned off",
+    "testOk": {
+      "one": "Test sent to {count} device",
+      "other": "Test sent to {count} devices"
+    },
+    "testFail": "Could not send the test ({error})",
+    "saved": "Notification settings saved",
     "last": {
       "ok": "Last send: ok · {date}",
       "failed": "Last send: failed ({error}) · {date}",
       "none": "No sends yet"
-    },
-    "fail": {
-      "status": "could not send the alert (HTTP {status})",
-      "type": "could not send the alert ({type})"
     }
   },
   "autosync": {
@@ -1070,12 +1074,11 @@
       "summary": "{causes}"
     },
     "notify": {
-      "url_invalid": "the URL must start with http:// or https:// and include a host",
-      "url_missing": "no alert URL is saved",
-      "format_invalid": "invalid format",
       "events_invalid": "invalid events",
-      "bool_required": "must be true or false",
-      "send_failed": "could not send the alert"
+      "subscription_invalid": "invalid subscription",
+      "no_devices": "no device receives notifications",
+      "device_missing": "that device no longer receives notifications",
+      "too_many": "too many devices (max 20)"
     }
   },
   "profile": {

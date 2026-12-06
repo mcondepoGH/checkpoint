@@ -2,210 +2,226 @@ import json
 import logging
 import os
 import stat
-import urllib.parse
+import threading
 from datetime import datetime, timezone
 
 import pytest
+from push_helpers import sub_body
 
-from app.modules.notifications import service, texts
+from app.modules.notifications import service, texts, webpush
 from app.shared.users import history
 
 NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 
 
-# ---- URL ----
-@pytest.mark.parametrize(
-    "url,ok",
-    [
-        ("http://h.example/x", True),
-        ("https://h.example:8080/x?a=1", True),
-        ("ftp://h.example/x", False),
-        ("javascript:alert(1)", False),
-        ("https://", False),
-        ("h.example/x", False),
-        ("", False),
-        (None, False),
-        (5, False),
-    ],
-)
-def test_validate_url(url, ok):
-    assert service.valid_url(url) is ok
-
-
-def test_mask_url():
-    assert service.mask_url("https://user:pw@ntfy.example:8443/topic/secret?x=1") == "https://ntfy.example:8443/…"
-    assert service.mask_url("http://h.example/a/b") == "http://h.example/…"
-    assert service.mask_url("") == ""
-
-
 # ---- persistencia ----
 def test_defaults_and_corrupt(data_dir):
     s = service.load()
-    assert s["enabled"] is False and s["url"] == "" and s["format"] == "generic"
     assert s["events"] == list(service.EVENTS) and s["last_result"] is None and s["state"] == {}
+    assert s["subscriptions"] == [] and not {"url", "format", "enabled"} & set(s)
     data_dir.mkdir(parents=True)
     (data_dir / service.FILE).write_text("{no json", encoding="utf-8")
-    assert service.load()["enabled"] is False
+    assert service.load()["subscriptions"] == []
     (data_dir / service.FILE).write_text(
-        json.dumps(
-            {"enabled": "x", "format": "zz", "events": ["error", "zz"], "url": 3, "state": [1], "last_result": 5}
-        ),
+        json.dumps({"events": ["error", "zz"], "state": [1], "last_result": 5, "subscriptions": [1, {"id": "a"}]}),
         encoding="utf-8",
     )
     s = service.load()
-    assert s["enabled"] is False and s["format"] == "generic" and s["events"] == ["error"]
-    assert s["url"] == "" and s["state"] == {} and s["last_result"] is None
+    assert s["events"] == ["error"] and s["state"] == {} and s["last_result"] is None and s["subscriptions"] == []
 
 
 @pytest.mark.skipif(os.name == "nt", reason="permisos POSIX")
 def test_file_mode_0600(data_dir):
-    service.update({"enabled": True, "url": "https://h.example/x"})
-    mode = stat.S_IMODE((data_dir / service.FILE).stat().st_mode)
-    assert mode == 0o600
-    service.update({"format": "ntfy"})
+    service.subscribe(sub_body())
+    assert stat.S_IMODE((data_dir / service.FILE).stat().st_mode) == 0o600
+    service.update({"events": ["error"]})
     assert stat.S_IMODE((data_dir / service.FILE).stat().st_mode) == 0o600
 
 
+def test_legacy_rc1_file_is_rewritten_without_url(data_dir):
+    data_dir.mkdir(parents=True)
+    legacy = {
+        "enabled": True,
+        "url": "https://h.example/legacy-token",
+        "format": "ntfy",
+        "events": ["error"],
+        "last_result": None,
+        "state": {"z": "error:x"},
+    }
+    (data_dir / service.FILE).write_text(json.dumps(legacy), encoding="utf-8")
+    s = service.load()
+    assert not {"url", "format", "enabled"} & set(s) and s["events"] == ["error"] and s["state"] == {"z": "error:x"}
+    assert "legacy-token" not in json.dumps(service.public_state())
+    service.update({})  # cualquier guardado
+    raw = json.loads((data_dir / service.FILE).read_text(encoding="utf-8"))
+    assert "legacy-token" not in json.dumps(raw) and not {"url", "format", "enabled"} & set(raw)
+    assert raw["events"] == ["error"] and raw["state"] == {"z": "error:x"}
+
+
 # ---- update ----
-def err(**body):
-    with pytest.raises(service.NotifyError) as e:
-        service.update(body)
-    return e.value.code
-
-
 def test_update_validation(data_dir):
-    assert err(url="ftp://x/y") == "err.notify.url_invalid"
-    assert err(url=7) == "err.notify.url_invalid"
-    assert err(enabled=True) == "err.notify.url_missing"
-    assert err(enabled="yes") == "err.notify.bool_required"
-    assert err(format="xml") == "err.notify.format_invalid"
-    assert err(events="error") == "err.notify.events_invalid"
-    assert err(events=["error", "nope"]) == "err.notify.events_invalid"
+    for bad in ("error", ["error", "nope"], [1]):
+        with pytest.raises(service.NotifyError) as e:
+            service.update({"events": bad})
+        assert e.value.code == "err.notify.events_invalid"
     assert not (data_dir / service.FILE).exists()
 
 
-def test_update_keep_and_delete_url(data_dir):
-    service.update({"enabled": True, "url": "https://h.example/secret", "format": "ntfy", "events": ["error"]})
-    service.update({"enabled": True})  # url ausente: conserva
-    service.update({"url": ""})  # vacía: conserva
-    s = service.load()
-    assert s["url"] == "https://h.example/secret" and s["format"] == "ntfy" and s["events"] == ["error"]
-    assert err(url=None, enabled=True) == "err.notify.url_missing"
-    assert service.load()["url"] == "https://h.example/secret"
-    service.update({"url": None, "enabled": False})
-    s = service.load()
-    assert s["url"] == "" and s["enabled"] is False
+def test_update_events_only_unknown_keys_ignored(data_dir):
+    p = service.update({"events": ["recovery", "error"], "url": "https://x/y", "enabled": True})
+    assert p["events"] == ["error", "recovery"]
+    assert service.load()["events"] == ["error", "recovery"]
+    assert "url" not in service.load() and "enabled" not in service.load()
 
 
-def test_public_state_never_full_url(data_dir):
-    service.update({"enabled": True, "url": "http://h.example/token123"})
+def test_public_state_shape_never_exposes_endpoints(data_dir):
+    r = service.subscribe(sub_body())
     p = service.public_state()
-    assert p["url_set"] is True and p["url_masked"] == "http://h.example/…"
-    assert "token123" not in json.dumps(p) and "url" not in p and "state" not in p
-    service.update({"url": None, "enabled": False})
-    p = service.public_state()
-    assert p["url_set"] is False and p["url_masked"] == ""
+    assert set(p) == {"events", "vapid_public_key", "devices", "last_result"}
+    assert p["vapid_public_key"] == webpush.public_key_b64url()
+    assert p["devices"] == [{"id": r["id"], "label": "Móvil", "created": p["devices"][0]["created"]}]
+    txt = json.dumps(p)
+    assert "secret-endpoint" not in txt and "p256dh" not in txt and "auth" not in txt and "state" not in p
+
+
+# ---- dispositivos ----
+def bad(**mod):
+    b = sub_body()
+    b.update(mod)
+    return b
+
+
+def code_of(body):
+    with pytest.raises(service.NotifyError) as e:
+        service.subscribe(body)
+    return e.value.code
+
+
+def test_subscribe_validation(data_dir):
+    inv = "err.notify.subscription_invalid"
+    sub = sub_body()["subscription"]
+    cases = [
+        None,
+        [],
+        {},
+        {"subscription": "x"},
+        {"subscription": {"endpoint": sub["endpoint"]}},
+        {"subscription": {"endpoint": "http://push.example/x", "keys": sub["keys"]}},
+        {"subscription": {"endpoint": "https://", "keys": sub["keys"]}},
+        {"subscription": {"endpoint": 5, "keys": sub["keys"]}},
+        {"subscription": {"endpoint": sub["endpoint"], "keys": {"p256dh": "AAAA", "auth": sub["keys"]["auth"]}}},
+        {"subscription": {"endpoint": sub["endpoint"], "keys": {"p256dh": sub["keys"]["p256dh"], "auth": "AAAA"}}},
+        {"subscription": {"endpoint": sub["endpoint"], "keys": {"p256dh": "", "auth": ""}}},
+        {"subscription": {"endpoint": sub["endpoint"], "keys": {"p256dh": 1, "auth": 2}}},
+        {"subscription": {"endpoint": sub["endpoint"], "keys": {"p256dh": "!!!", "auth": "???"}}},
+        bad(label="x" * 61),
+        bad(label=5),
+    ]
+    for c in cases:
+        assert code_of(c) == inv, c
+    assert service.load()["subscriptions"] == []
+
+
+def test_subscribe_label_fallback_and_strip(data_dir):
+    service.subscribe(bad(label="  Mi tablet "))
+    assert service.load()["subscriptions"][0]["label"] == "Mi tablet"
+    b = sub_body(2)
+    b.pop("label")
+    service.subscribe(b)
+    service.subscribe(sub_body(3, label="   "))
+    assert [s["label"] for s in service.load()["subscriptions"]] == ["Mi tablet", "Dispositivo", "Dispositivo"]
+
+
+def test_subscribe_idempotent_by_endpoint_keeps_id(data_dir):
+    a = service.subscribe(sub_body(1, "Uno"))
+    b = service.subscribe(sub_body(1, "Renombrado"))  # mismas URL, claves nuevas
+    assert a["id"] == b["id"] and len(b["devices"]) == 1 and b["devices"][0]["label"] == "Renombrado"
+    assert b["devices"][0]["created"] == a["devices"][0]["created"]
+    assert service.load()["subscriptions"][0]["keys"] != sub_body(1)["subscription"]["keys"]
+    c = service.subscribe(sub_body(2))
+    assert c["id"] != a["id"] and len(c["devices"]) == 2 and len(c["id"]) >= 8
+
+
+def test_subscribe_max_20(data_dir):
+    for n in range(20):
+        service.subscribe(sub_body(n))
+    assert code_of(sub_body(99)) == "err.notify.too_many"
+    service.subscribe(sub_body(3, "Ya existe"))  # actualizar uno existente sigue permitido
+    assert len(service.load()["subscriptions"]) == 20
+
+
+def test_unsubscribe(data_dir):
+    a = service.subscribe(sub_body(1))
+    service.subscribe(sub_body(2))
+    p = service.unsubscribe(a["id"])
+    assert len(p["devices"]) == 1 and len(service.load()["subscriptions"]) == 1
+    with pytest.raises(service.NotifyError) as e:
+        service.unsubscribe(a["id"])
+    assert e.value.code == "err.notify.device_missing"
 
 
 # ---- envío ----
-def test_send_generic(data_dir, hub):
-    service.update({"url": hub.url, "format": "generic"})
-    msg = {
-        "title": "Checkpoint: Zelda error",
-        "message": "Zelda: error (err.sync.x)",
-        "event": "error",
-        "code": "err.sync.x",
-        "params": {"a": 1},
-        "game": "Zelda",
-        "trigger": "manual",
-        "failure": True,
-    }
-    r = service.send_and_record(msg)
-    assert r["ok"] is True and "code" not in r and r["at"]
-    req = hub.requests[0]
-    assert req["method"] == "POST" and req["path"] == "/hook/secret-token"
-    assert req["headers"]["Content-Type"].startswith("application/json")
-    assert req["headers"]["User-Agent"].startswith("Checkpoint/")
-    b = hub.json()
-    assert b["title"] == "Checkpoint: Zelda error" and b["message"] == "Zelda: error (err.sync.x)"
-    assert b["body"] == b["message"] and b["content"] == "**Checkpoint: Zelda error**\nZelda: error (err.sync.x)"
-    assert b["event"] == "error" and b["code"] == "err.sync.x" and b["params"] == {"a": 1}
-    assert b["game"] == "Zelda" and b["trigger"] == "manual"
+MSG = {"title": "Zelda: error", "body": "Zelda: error (err.x)", "tag": "Zelda", "event": "error", "game": "Zelda"}
+
+
+def test_send_to_all_devices_payload_and_urgency(data_dir, pushes):
+    service.subscribe(sub_body(1))
+    service.subscribe(sub_body(2))
+    r = service.send_and_record({**MSG, "failure": True, "code": "err.x", "trigger": "manual"})
+    assert r["ok"] is True and r["sent"] == 2 and r["failed"] == 0 and r["removed"] == 0 and r["at"]
+    assert "error" not in r
+    assert len(pushes.calls) == 2
+    assert pushes.payload() == MSG  # solo title/body/tag/event/game
+    assert pushes.calls[0]["headers"]["Urgency"] == "high" and pushes.calls[0]["ttl"] == 86400
+    assert (
+        pushes.calls[0]["timeout"] == 10.0
+        and pushes.calls[0]["vapid_claims"]["sub"] == webpush.VAPID_SUB == "https://github.com"
+    )
+    service.send_and_record({**MSG, "event": "recovery", "failure": False})
+    assert pushes.calls[-1]["headers"]["Urgency"] == "normal"
     assert service.load()["last_result"]["ok"] is True
 
 
-def test_send_generic_discord_limit(data_dir, hub):
-    service.update({"url": hub.url})
-    service.send_and_record({"title": "T", "message": "x" * 5000, "event": "error"})
-    assert len(hub.json()["content"]) <= 2000
+def test_gone_subscription_is_deleted(data_dir, pushes):
+    a = service.subscribe(sub_body(1))
+    service.subscribe(sub_body(2))
+    pushes.by_endpoint[sub_body(1)["subscription"]["endpoint"]] = 410
+    r = service.send_and_record(MSG)
+    assert r["ok"] is True and r["sent"] == 1 and r["removed"] == 1 and r["failed"] == 0
+    ids = [s["id"] for s in service.load()["subscriptions"]]
+    assert len(ids) == 1 and a["id"] not in ids
+    pushes.by_endpoint[sub_body(2)["subscription"]["endpoint"]] = 404
+    r = service.send_and_record(MSG)
+    assert r["ok"] is False and r["removed"] == 1 and r["sent"] == 0
+    assert service.load()["subscriptions"] == []
 
 
-def test_send_ntfy(data_dir, hub):
-    service.update({"url": hub.url + "?tag=a", "format": "ntfy"})
-    service.send_and_record(
-        {"title": "Checkpoint: Ñandú error ✓", "message": "Ñandú: error áé", "event": "error", "failure": True}
-    )
-    req = hub.requests[0]
-    assert req["body"].decode("utf-8") == "Ñandú: error áé"
-    assert req["headers"]["Content-Type"].startswith("text/plain")
-    q = urllib.parse.parse_qs(urllib.parse.urlsplit(req["path"]).query)
-    assert q["title"] == ["Checkpoint: Ñandú error ✓"] and q["priority"] == ["high"] and q["tag"] == ["a"]
-    assert "Title" not in req["headers"]
-    service.send_and_record({"title": "ok", "message": "m", "event": "recovery", "failure": False})
-    q = urllib.parse.parse_qs(urllib.parse.urlsplit(hub.requests[1]["path"]).query)
-    assert "priority" not in q
-
-
-def test_no_redirects(data_dir, hub):
-    hub.status, hub.location = 302, "http://127.0.0.1:9/other"
-    service.update({"url": hub.url})
-    r = service.send_and_record({"title": "t", "message": "m", "event": "error"})
-    assert r["ok"] is False and r["code"] == "err.notify.send_failed" and r["params"] == {"status": 302}
-    assert len(hub.requests) == 1
-
-
-def test_http_error_status(data_dir, hub, caplog):
-    hub.status = 500
-    service.update({"url": hub.url})
+def test_failure_recorded_without_endpoint(data_dir, pushes, caplog):
+    service.subscribe(sub_body(1))
+    pushes.status = 503
     with caplog.at_level(logging.DEBUG):
-        r = service.send_and_record({"title": "t", "message": "m", "event": "error"})
-    assert r["ok"] is False and r["params"] == {"status": 500}
-    assert len(hub.requests) == 1  # un único intento
-    assert "secret-token" not in caplog.text and "127.0.0.1" not in caplog.text
-    assert service.load()["last_result"]["code"] == "err.notify.send_failed"
+        r = service.send_and_record(MSG)
+    assert r["ok"] is False and r["failed"] == 1 and r["error"] == {"status": 503}
+    assert len(service.load()["subscriptions"]) == 1  # un fallo transitorio no borra el dispositivo
+    assert "secret-endpoint" not in caplog.text and "secret-endpoint" not in json.dumps(service.load()["last_result"])
+    pushes.status, pushes.raises = 201, RuntimeError("fallo con https://push.example/secret-endpoint-1")
+    r = service.send_and_record(MSG)
+    assert r["ok"] is False and r["error"] == {"type": "RuntimeError"}
+    assert "secret-endpoint" not in caplog.text
 
 
-def test_timeout_and_connection_failure(data_dir, hub, monkeypatch, caplog):
-    monkeypatch.setattr(service, "TIMEOUT", 0.2)
-    hub.delay = 0.6
-    service.update({"url": hub.url})
-    with caplog.at_level(logging.DEBUG):
-        r = service.send_and_record({"title": "t", "message": "m", "event": "error"})
-    assert r["ok"] is False and r["code"] == "err.notify.send_failed" and "type" in r["params"]
-    hub.httpd.shutdown()
-    hub.httpd.server_close()
-    r = service.send_and_record({"title": "t", "message": "m", "event": "error"})
-    assert r["ok"] is False and r["params"]["type"]
-    assert "secret-token" not in caplog.text
-    hub.httpd.server_close()
+def test_send_without_devices_never_raises(data_dir, pushes):
+    r = service.send_and_record(MSG)
+    assert r["ok"] is False and r["sent"] == 0 and r["error"] == {"type": "no_devices"} and pushes.calls == []
 
 
-def test_send_without_url_or_error_never_raises(data_dir, monkeypatch):
-    r = service.send_and_record({"title": "t", "message": "m", "event": "error"})
-    assert r["ok"] is False and r["code"] == "err.notify.url_missing"
-    service.update({"url": "https://h.example/x"})
-
-    def boom(*a, **k):
-        raise RuntimeError("fallo con https://h.example/x")
-
-    monkeypatch.setattr(service, "_post", boom)
-    r = service.send_and_record({"title": "t", "message": "m", "event": "error"})
-    assert r["ok"] is False and r["params"] == {"type": "RuntimeError"}
+def test_test_message(data_dir, monkeypatch):
+    monkeypatch.setenv("CHECKPOINT_LANG", "es")
+    m = service.test_message()
+    assert m["title"] == "Aviso de prueba" and m["tag"] == "checkpoint" and m["event"] == "test" and not m["failure"]
 
 
 def test_dispatch_runs_in_daemon_thread_and_swallows(data_dir):
-    import threading
-
     seen = []
     t = service.dispatch({"title": "t"}, sender=lambda m: seen.append((m, threading.current_thread())))
     t.join(2)
@@ -238,7 +254,7 @@ def g(result, code=None, name=None, params=None):
 def sent(data_dir, monkeypatch):
     out = []
     monkeypatch.setenv("CHECKPOINT_LANG", "es")
-    service.update({"enabled": True, "url": "https://h.example/x"})
+    service.subscribe(sub_body())
 
     def d(m):
         out.append(m)
@@ -264,7 +280,12 @@ def test_recovery_and_change_of_code(sent):
     m = run(entry("error", {"z": g("error", "err.sync.b", "Zelda")}), d)
     assert m and m["event"] == "error" and m["code"] == "err.sync.b"
     m = run(entry("ok", {"z": g("ok", name="Zelda")}), d)
-    assert m["event"] == "recovery" and "vuelve a sincronizar" in m["title"] and m["failure"] is False
+    assert (
+        m["event"] == "recovery"
+        and m["title"] == "Zelda: vuelve a sincronizar"
+        and m["tag"] == "Zelda"
+        and m["failure"] is False
+    )
     assert service.load()["state"] == {"z": None}
     assert run(entry("ok", {"z": g("ok")}), d) is None
     assert run(entry("skipped", {"z": g("skipped")}), d) is None
@@ -289,9 +310,9 @@ def test_events_filter_still_updates_state(sent):
     assert run(entry("ok", {"z": g("ok")}), d)["event"] == "recovery"
 
 
-def test_disabled_does_nothing(sent):
+def test_no_devices_does_nothing(sent):
     out, d = sent
-    service.update({"enabled": False})
+    service.unsubscribe(service.load()["subscriptions"][0]["id"])
     assert run(entry("error", {"z": g("error", "err.x")}), d) is None
     assert service.load()["state"] == {} and out == []
 
@@ -312,9 +333,9 @@ def test_several_games_one_message(sent):
         trigger="hook",
     )
     m = run(e, d)
-    assert len(out) == 1 and m["title"] == "Checkpoint: 2 juegos con cambios de estado"
-    assert m["message"].count("\n") == 1 and "Alfa" in m["message"] and "Beta" in m["message"]
-    assert "Gama" not in m["message"] and "(err.x)" in m["message"]
+    assert len(out) == 1 and m["title"] == "2 juegos con cambios de estado" and m["tag"] == "checkpoint"
+    assert m["body"].count("\n") == 1 and "Alfa" in m["body"] and "Beta" in m["body"]
+    assert "Gama" not in m["body"] and "(err.x)" in m["body"]
     assert m["trigger"] == "hook" and m["failure"] is True
     assert service.load()["state"] == {"a": "error:err.x", "b": "conflict:err.sync.conflict", "c": None}
 
@@ -323,7 +344,7 @@ def test_game_name_falls_back_to_key_and_lang(sent, monkeypatch):
     out, d = sent
     monkeypatch.setenv("CHECKPOINT_LANG", "en")
     m = run(entry("aborted", {"zelda": g("aborted")}), d)
-    assert m["title"] == "Checkpoint: zelda aborted" and m["game"] == "zelda"
+    assert m["title"] == "zelda: aborted" and m["game"] == "zelda"
 
 
 def test_last_result_not_touched_by_notify_without_send(sent):
@@ -332,24 +353,23 @@ def test_last_result_not_touched_by_notify_without_send(sent):
     assert service.load()["last_result"] is None
 
 
-def test_notify_entry_default_dispatcher_and_invalid_entry(sent, hub):
+def test_notify_entry_default_dispatcher_and_invalid_entry(sent, pushes):
     out, d = sent
     assert service.notify_entry({"result": "error"}, dispatcher=d)["event"] == "error"  # sin games: _global
     assert service.notify_entry("basura", dispatcher=d) is None
-    service.update({"url": hub.url})
     t = []
     service.notify_entry(
         entry("error", {"q": g("error", "err.q", "Q")}), dispatcher=lambda m: t.append(service.dispatch(m))
     )
     t[0].join(5)
-    assert hub.requests and service.load()["last_result"]["ok"] is True
+    assert pushes.calls and pushes.payload()["tag"] == "Q" and service.load()["last_result"]["ok"] is True
 
 
 # ---- textos ----
 def test_texts_recuperacion_sin_codigo():
     rec = [{"game": "Zelda", "event": "recovery", "code": "err.sync.done", "params": {}}]
-    assert texts.render(rec, "es") == ("Checkpoint: Zelda vuelve a sincronizar", "Zelda: vuelve a sincronizar")
-    assert texts.render(rec, "en") == ("Checkpoint: Zelda syncs again", "Zelda: syncs again")
+    assert texts.render(rec, "es") == ("Zelda: vuelve a sincronizar", "Zelda: vuelve a sincronizar")
+    assert texts.render(rec, "en") == ("Zelda: syncs again", "Zelda: syncs again")
     mixed = rec + [{"game": "Mario", "event": "error", "code": "err.sync.x", "params": {}}]
     assert texts.render(mixed, "en")[1] == "Zelda: syncs again\nMario: error (err.sync.x)"
 
@@ -357,27 +377,27 @@ def test_texts_recuperacion_sin_codigo():
 def test_texts_es_en():
     one = [{"game": "Zelda", "event": "conflict", "code": "err.sync.conflict", "params": {}}]
     t, m = texts.render(one, "es")
-    assert t == "Checkpoint: Zelda conflicto" and "(err.sync.conflict)" in m
+    assert t == "Zelda: conflicto" and "(err.sync.conflict)" in m
     t, m = texts.render(one, "en")
-    assert t == "Checkpoint: Zelda conflict" and "(err.sync.conflict)" in m
+    assert t == "Zelda: conflict" and "(err.sync.conflict)" in m
     for ev, es, en in [
         ("error", "error", "error"),
         ("aborted", "cancelada", "aborted"),
         ("partial", "parcial", "partial"),
     ]:
         c = [{"game": "G", "event": ev, "code": None, "params": {}}]
-        assert texts.render(c, "es")[0] == f"Checkpoint: G {es}"
-        assert texts.render(c, "en")[0] == f"Checkpoint: G {en}"
+        assert texts.render(c, "es")[0] == f"G: {es}"
+        assert texts.render(c, "en")[0] == f"G: {en}"
         assert "(" not in texts.render(c, "es")[1]
     rec = [{"game": "G", "event": "recovery", "code": None, "params": {}}]
-    assert texts.render(rec, "es")[0] == "Checkpoint: G vuelve a sincronizar"
-    assert texts.render(rec, "en")[0] == "Checkpoint: G syncs again"
+    assert texts.render(rec, "es")[0] == "G: vuelve a sincronizar"
+    assert texts.render(rec, "en")[0] == "G: syncs again"
     many = one + rec
-    assert texts.render(many, "en")[0] == "Checkpoint: 2 games changed state"
-    assert texts.render(many, "es")[0] == "Checkpoint: 2 juegos con cambios de estado"
-    assert texts.test_message("es")[0] == "Checkpoint: aviso de prueba"
-    assert texts.test_message("en")[0] == "Checkpoint: test alert"
-    assert texts.render(one, "xx")[0] == "Checkpoint: Zelda conflict"  # idioma desconocido: inglés
+    assert texts.render(many, "en")[0] == "2 games changed state"
+    assert texts.render(many, "es")[0] == "2 juegos con cambios de estado"
+    assert texts.test_message("es") == ("Aviso de prueba", "Si ves esto, las notificaciones funcionan.")
+    assert texts.test_message("en") == ("Test notification", "If you see this, notifications work.")
+    assert texts.render(one, "xx")[0] == "Zelda: conflict"  # idioma desconocido: inglés
 
 
 def test_skipped_does_not_change_state(sent):

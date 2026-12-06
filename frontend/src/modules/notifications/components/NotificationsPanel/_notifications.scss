@@ -1,16 +1,20 @@
 @use '../../../../app/styles/variables' as v;
 
-// Tarjeta de avisos por webhook (subpestaña Notificaciones de Configuración).
+// Tarjeta de notificaciones push (subpestaña Notificaciones de Configuración).
 .notifications {
   gap: 0.75rem;
   max-width: 640px;
   h3,
+  h4,
   p {
     margin: 0;
   }
   .alert.inline {
     display: inline-block;
     margin: 0;
+  }
+  .notify-status {
+    overflow-wrap: anywhere;
   }
   .notify-events {
     border: 0;
@@ -26,13 +30,44 @@
       padding: 0;
     }
   }
+  .notify-devices-title {
+    font-size: v.$fs-body;
+    font-weight: 700;
+  }
+  .notify-devices {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+  .notify-device {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .notify-device-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+  .notify-device-label {
+    overflow-wrap: anywhere;
+  }
   .notify-last {
     font-size: v.$fs-body;
     line-height: 1.7;
     overflow-wrap: anywhere;
   }
   @media (max-width: v.$bp-sm) {
-    .row .btn {
+    .row .btn,
+    .notify-device .btn {
       min-height: v.$touch;
     }
   }

@@ -1,26 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import './_notifications.scss';
-import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
+import { errText, t as i18nT, useI18n } from '#src/shared/hooks/useI18n.js';
 import { fmtDateTime } from '#src/shared/lib/format.js';
 import { ui } from '#src/shared/lib/errors.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
+import Badge from '#src/shared/ui/Badge/Badge.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
-import Field from '#src/shared/ui/Field/Field.jsx';
-import Input from '#src/shared/ui/Input/Input.jsx';
-import Select from '#src/shared/ui/Select/Select.jsx';
-import Switch from '#src/shared/ui/Switch/Switch.jsx';
-import { getNotifications, putNotifications, testNotification } from '#src/shared/api/notifications.js';
+import { addSubscription, getNotifications, putEvents, removeDevice, testNotification } from '#src/shared/api/notifications.js';
 import {
+  DEVICE_KEY,
+  actionError,
   EVENTS,
-  FORMATS,
-  buildPayload,
-  formFromSaved,
-  isDirty,
-  resultBody,
+  eventsDirty,
+  isThisDevice,
   resultErrorText,
   toggleEvent,
 } from '#src/modules/notifications/lib/notifications.js';
+import { currentSubscription, deviceLabel, subscribe, supportStatus, unsubscribe } from '#src/modules/notifications/lib/push.js';
 
 // Texto de «último envío»: correcto o fallido (con su causa) y la fecha; sin registro, «Sin envíos todavía».
 function lastText(r, t, locale) {
@@ -29,84 +26,85 @@ function lastText(r, t, locale) {
   return r.ok ? t('notifications.last.ok', { date }) : t('notifications.last.failed', { error: resultErrorText(r, t), date });
 }
 
-// Formulario de avisos (presentacional): el estado y las llamadas viven en NotificationsPanel.
-// `msg` y `testMsg` son {kind:'ok'|'error', body}: `body` es un error o mensaje {code} (se traduce al pintar).
-export function NotificationsForm({ saved, form, onForm, busy, msg, testMsg, serverErr, onSave, onTest, onClear }) {
+// Bloque «este dispositivo»: el motivo por el que no se puede, o el botón de activar/desactivar.
+function ThisDevice({ status, active, busy, onToggle }) {
+  const { t } = useI18n();
+  if (status !== 'ok') return <p className="notify-status muted">{t(`notifications.${status}`)}</p>;
+  return (
+    <div className="row">
+      <Button variant={active ? undefined : 'primary'} disabled={busy} onClick={onToggle}>
+        {active ? t('notifications.disable') : t('notifications.enable')}
+      </Button>
+    </div>
+  );
+}
+
+// Formulario de avisos (presentacional): el estado, el navegador y las llamadas viven en NotificationsPanel.
+// `msg` es {kind:'ok'|'error', body}: `body` es un error o mensaje {code} (se traduce al pintar).
+export function NotificationsForm({ saved, events, onEvents, status, hasSub, thisId, busy, msg, onSave, onToggle, onRemove, onTest }) {
   const { t, locale } = useI18n();
-  const dirty = isDirty(form, saved);
-  const set = (patch) => onForm({ ...form, ...patch });
+  const devices = saved.devices || [];
+  const active = devices.some((d) => isThisDevice(d, thisId, hasSub));
+  const dirty = eventsDirty(events, saved);
   return (
     <section className="card notifications" aria-labelledby="notifications-title">
       <h3 id="notifications-title">{t('notifications.title')}</h3>
       <p className="muted">{t('notifications.intro')}</p>
 
-      <Switch checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} label={t('notifications.enable')} />
-
-      <Field
-        label={t('notifications.url')}
-        error={serverErr}
-        hint={saved.url_set ? t('notifications.urlSaved', { url: saved.url_masked }) : undefined}
-      >
-        {(p) => (
-          <Input
-            {...p}
-            type="url"
-            autoComplete="off"
-            spellCheck={false}
-            inputMode="url"
-            value={form.url}
-            onChange={(e) => set({ url: e.target.value })}
-          />
-        )}
-      </Field>
-
-      <Field label={t('notifications.format')}>
-        {(p) => (
-          <Select
-            {...p}
-            value={form.format}
-            onChange={(e) => set({ format: e.target.value })}
-            options={FORMATS.map((f) => ({ value: f, label: t(`notifications.formats.${f}`) }))}
-          />
-        )}
-      </Field>
+      <ThisDevice status={status} active={active} busy={busy} onToggle={onToggle} />
 
       <fieldset className="notify-events">
         <legend>{t('notifications.events')}</legend>
         {EVENTS.map((ev) => (
           <Checkbox
             key={ev}
-            checked={form.events.includes(ev)}
-            onChange={(e) => set({ events: toggleEvent(form.events, ev, e.target.checked) })}
+            checked={events.includes(ev)}
+            onChange={(e) => onEvents(toggleEvent(events, ev, e.target.checked))}
             label={t(`notifications.event.${ev}`)}
           />
         ))}
       </fieldset>
-
       <div className="row">
         <Button variant="primary" disabled={busy || !dirty} onClick={onSave}>
           {t('common.save')}
         </Button>
-        <Button disabled={busy || !saved.url_set || dirty} onClick={onTest}>
+      </div>
+
+      <h4 className="notify-devices-title">{t('notifications.devices')}</h4>
+      {devices.length === 0 ? (
+        <p className="muted">{t('notifications.devicesEmpty')}</p>
+      ) : (
+        <ul className="notify-devices">
+          {devices.map((d) => (
+            <li key={d.id} className="notify-device">
+              <div className="notify-device-info">
+                <strong className="notify-device-label">{d.label}</strong>
+                {isThisDevice(d, thisId, hasSub) && <Badge status="ok">{t('notifications.thisDevice')}</Badge>}
+                <small className="muted">{t('notifications.added', { date: fmtDateTime(d.created, locale) })}</small>
+              </div>
+              <Button
+                variant="danger"
+                disabled={busy}
+                aria-label={t('notifications.removeLabel', { label: d.label })}
+                onClick={() => onRemove(d)}
+              >
+                {t('notifications.remove')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="row">
+        <Button disabled={busy || devices.length === 0} onClick={onTest}>
           {t('notifications.test')}
         </Button>
-        {saved.url_set && (
-          <Button variant="danger" disabled={busy} onClick={onClear}>
-            {t('notifications.clearUrl')}
-          </Button>
-        )}
       </div>
-      {saved.url_set && dirty && <small className="muted">{t('notifications.testNeedsSave')}</small>}
 
       <div role="status" aria-live="polite">
         {msg && (
           <Alert as="span" variant={msg.kind} inline>
             {errText(msg.body)}
-          </Alert>
-        )}
-        {testMsg && (
-          <Alert as="span" variant={testMsg.kind} inline>
-            {errText(testMsg.body)}
           </Alert>
         )}
       </div>
@@ -116,19 +114,36 @@ export function NotificationsForm({ saved, form, onForm, busy, msg, testMsg, ser
   );
 }
 
-// Tarjeta «Avisos por webhook» de Configuración: se guarda por su cuenta (endpoint /api/notifications), sin pasar por config.yaml.
+const storedId = () => {
+  try {
+    return window.localStorage.getItem(DEVICE_KEY) || '';
+  } catch {
+    return '';
+  }
+};
+const storeId = (id) => {
+  try {
+    if (id) window.localStorage.setItem(DEVICE_KEY, id);
+    else window.localStorage.removeItem(DEVICE_KEY);
+  } catch {
+    /* sin almacenamiento: este dispositivo no se reconocerá tras recargar */
+  }
+};
+
+// Tarjeta «Notificaciones» de Configuración: se guarda por su cuenta (endpoint /api/notifications), sin pasar por config.yaml.
 // Solo se monta al abrir su subpestaña, así que la petición de carga no se hace antes.
 export default function NotificationsPanel() {
   const [saved, setSaved] = useState(null);
-  const [form, setForm] = useState(formFromSaved(null));
+  const [events, setEvents] = useState([]);
+  const [status, setStatus] = useState(() => (typeof window === 'undefined' ? 'unsupported' : supportStatus(window)));
+  const [hasSub, setHasSub] = useState(false);
+  const [thisId, setThisId] = useState(storedId);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  const [testMsg, setTestMsg] = useState(null);
-  const [serverErr, setServerErr] = useState('');
 
   const apply = (s) => {
     setSaved(s);
-    setForm(formFromSaved(s));
+    setEvents([...(s.events || [])]);
   };
 
   const load = useCallback(async () => {
@@ -140,37 +155,66 @@ export default function NotificationsPanel() {
   }, []);
   useEffect(() => {
     load();
+    if (supportStatus(window) === 'ok') {
+      currentSubscription(window)
+        .then((s) => setHasSub(!!s))
+        .catch(() => {});
+    }
   }, [load]);
 
-  const send = async (body, okMsg) => {
+  // Ejecuta una acción con `busy` y el mensaje de resultado (un error se guarda tal cual y se traduce al pintar).
+  const run = async (fn) => {
     setBusy(true);
     setMsg(null);
-    setTestMsg(null);
-    setServerErr('');
     try {
-      apply(await putNotifications(body));
-      setMsg({ kind: 'ok', body: ui(okMsg) });
+      await fn();
     } catch (e) {
-      if (e.code === 'err.notify.url_invalid') setServerErr({ code: e.code, params: e.params });
-      setMsg({ kind: 'error', body: e });
+      if (e?.message === 'permission_denied') setStatus(supportStatus(window));
+      setMsg(actionError(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const test = async () => {
-    setBusy(true);
-    setMsg(null);
-    setTestMsg(null);
+  const enable = async () => {
+    const sub = await subscribe(window, saved.vapid_public_key);
     try {
-      const r = await testNotification();
-      setSaved((s) => ({ ...s, last_result: r.last_result }));
-      setTestMsg(r.ok ? { kind: 'ok', body: ui('notifications.testOk') } : { kind: 'error', body: resultBody(r.last_result) });
+      const r = await addSubscription({ subscription: sub, label: deviceLabel(window.navigator.userAgent) });
+      storeId(r.id);
+      setThisId(r.id);
+      setHasSub(true);
+      apply(r);
     } catch (e) {
-      setTestMsg({ kind: 'error', body: e });
-    } finally {
-      setBusy(false);
+      await unsubscribe(window).catch(() => {}); // sin alta en el hub no hay motivo para mantener la suscripción del navegador
+      throw e;
     }
+  };
+
+  const drop = async (device) => {
+    const mine = isThisDevice(device, thisId, hasSub);
+    try {
+      apply(await removeDevice(device.id));
+    } catch (e) {
+      if (e?.code !== 'err.notify.device_missing') throw e;
+      await load();
+    }
+    if (mine || device.id === thisId) {
+      await unsubscribe(window).catch(() => {});
+      storeId('');
+      setThisId('');
+      setHasSub(false);
+    }
+  };
+
+  const test = async () => {
+    const r = await testNotification();
+    setSaved((s) => ({ ...s, last_result: r.last_result }));
+    setMsg(
+      r.ok
+        ? { kind: 'ok', body: ui('notifications.testOk', { count: r.last_result.sent }) }
+        : { kind: 'error', body: ui('notifications.testFail', { error: resultErrorText(r.last_result, i18nT) }) },
+    );
+    if (r.last_result.removed) await load(); // los dispositivos caducados ya no están
   };
 
   if (!saved) {
@@ -182,18 +226,26 @@ export default function NotificationsPanel() {
       </section>
     ) : null;
   }
+  const mine = saved.devices.find((d) => isThisDevice(d, thisId, hasSub));
   return (
     <NotificationsForm
       saved={saved}
-      form={form}
-      onForm={setForm}
+      events={events}
+      onEvents={setEvents}
+      status={status}
+      hasSub={hasSub}
+      thisId={thisId}
       busy={busy}
       msg={msg}
-      testMsg={testMsg}
-      serverErr={serverErr}
-      onSave={() => send(buildPayload(form), 'notifications.saved')}
-      onTest={test}
-      onClear={() => send(buildPayload(form, { clearUrl: true }), 'notifications.cleared')}
+      onSave={() =>
+        run(async () => {
+          apply(await putEvents(events));
+          setMsg({ kind: 'ok', body: ui('notifications.saved') });
+        })
+      }
+      onToggle={() => run(() => (mine ? drop(mine) : enable()))}
+      onRemove={(d) => run(() => drop(d))}
+      onTest={() => run(test)}
     />
   );
 }

@@ -1,4 +1,4 @@
-"""Plantillas es/en del mensaje legible de los avisos (el backend no usa el catálogo de la UI: el texto sale ya
+"""Plantillas es/en del mensaje de los avisos push (el backend no usa el catálogo de la UI: el texto sale ya
 traducido al idioma del hub, `settings.default_lang()`; el `code` crudo de un fallo va entre paréntesis para quien lo busque; la recuperación no lo lleva)."""
 
 from typing import List, Optional, Tuple
@@ -8,10 +8,10 @@ RESULT_WORD = {
     "en": {"error": "error", "conflict": "conflict", "aborted": "aborted", "partial": "partial"},
 }
 RECOVERY = {"es": "vuelve a sincronizar", "en": "syncs again"}
-MANY = {"es": "Checkpoint: {n} juegos con cambios de estado", "en": "Checkpoint: {n} games changed state"}
+MANY = {"es": "{n} juegos con cambios de estado", "en": "{n} games changed state"}
 TEST = {
-    "es": ("Checkpoint: aviso de prueba", "Aviso de prueba de Checkpoint."),
-    "en": ("Checkpoint: test alert", "Checkpoint test alert."),
+    "es": ("Aviso de prueba", "Si ves esto, las notificaciones funcionan."),
+    "en": ("Test notification", "If you see this, notifications work."),
 }
 
 
@@ -34,7 +34,7 @@ def render(changes: List[dict], lang: Optional[str]) -> Tuple[str, str]:
             line += f" ({c['code']})"
         lines.append(line)
     if len(changes) == 1:
-        return f"Checkpoint: {changes[0]['game']} {_what(changes[0], lang)}", lines[0]
+        return f"{changes[0]['game']}: {_what(changes[0], lang)}", lines[0]
     return MANY[lang].format(n=len(changes)), "\n".join(lines)
 
 

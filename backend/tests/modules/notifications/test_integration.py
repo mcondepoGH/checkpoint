@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
+from push_helpers import sub_body
 
 from app.core import settings
 from app.modules.hook.service import HookService
@@ -22,7 +23,7 @@ NOW = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 def sent(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     monkeypatch.setenv("CHECKPOINT_LANG", "es")
-    service.update({"enabled": True, "url": "https://h.example/x"})
+    service.subscribe(sub_body())
     out = []
     history.add_listener(lambda e: service.notify_entry(e, dispatcher=out.append))
     return out

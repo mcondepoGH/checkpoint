@@ -1,17 +1,20 @@
 import json
 import logging
+import re
+from pathlib import Path
 
-from test_api import PW, client, login  # noqa: F401  (fixture `client`)
+from push_helpers import sub_body
+from test_api import client, login  # noqa: F401  (fixture `client`)
 
-from app.modules.notifications import service
-
-SECRET = "https://h.example/super-secret-token"
+from app.modules.notifications import service, webpush
 
 
 def test_requires_session(client):
     assert client.get("/api/notifications").status_code == 401
     assert client.put("/api/notifications", json={}).status_code == 401
     assert client.post("/api/notifications/test").status_code == 401
+    assert client.post("/api/notifications/subscriptions", json=sub_body()).status_code == 401
+    assert client.delete("/api/notifications/subscriptions/x").status_code == 401
 
 
 def test_get_defaults(client):
@@ -19,76 +22,85 @@ def test_get_defaults(client):
     r = client.get("/api/notifications")
     assert r.status_code == 200
     assert r.json() == {
-        "enabled": False,
-        "format": "generic",
         "events": list(service.EVENTS),
-        "url_set": False,
-        "url_masked": "",
+        "vapid_public_key": webpush.public_key_b64url(),
+        "devices": [],
         "last_result": None,
     }
 
 
-def test_put_get_never_leaks_url(client, caplog):
+def test_put_events(client):
     login(client)
-    with caplog.at_level(logging.DEBUG):
-        r = client.put(
-            "/api/notifications",
-            json={"enabled": True, "format": "ntfy", "events": ["error", "recovery"], "url": SECRET},
-        )
-        g = client.get("/api/notifications")
-    for resp in (r, g):
-        assert resp.status_code == 200 and "super-secret-token" not in resp.text
-        assert resp.json()["url_masked"] == "https://h.example/…" and resp.json()["url_set"] is True
-        assert resp.json()["events"] == ["error", "recovery"] and resp.json()["format"] == "ntfy"
-    assert "super-secret-token" not in caplog.text
-    # conservar y borrar
-    assert client.put("/api/notifications", json={"enabled": True, "url": ""}).json()["url_set"] is True
-    r = client.put("/api/notifications", json={"enabled": False, "url": None})
-    assert r.json()["url_set"] is False
-
-
-def test_put_errors_422(client):
-    login(client)
-    for body, code in [
-        ({"url": "ftp://x/y"}, "err.notify.url_invalid"),
-        ({"enabled": True}, "err.notify.url_missing"),
-        ({"format": "zz"}, "err.notify.format_invalid"),
-        ({"events": ["zz"]}, "err.notify.events_invalid"),
-        ({"enabled": 1}, "err.notify.bool_required"),
-    ]:
+    r = client.put("/api/notifications", json={"events": ["error", "recovery"]})
+    assert r.status_code == 200 and r.json()["events"] == ["error", "recovery"]
+    assert client.get("/api/notifications").json()["events"] == ["error", "recovery"]
+    for body in ({"events": ["zz"]}, {"events": "error"}):
         r = client.put("/api/notifications", json=body)
-        assert r.status_code == 422 and r.json()["detail"] == {"code": code, "params": {}}
+        assert r.status_code == 422 and r.json()["detail"] == {"code": "err.notify.events_invalid", "params": {}}
     assert client.put("/api/notifications", content="[1]").status_code == 400
 
 
-def test_test_endpoint_without_url(client):
+def test_subscribe_list_delete_never_leaks(client, caplog):
     login(client)
-    r = client.post("/api/notifications/test")
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "err.notify.url_missing"
+    with caplog.at_level(logging.DEBUG):
+        r = client.post("/api/notifications/subscriptions", json=sub_body(1, "Móvil"))
+        g = client.get("/api/notifications")
+    assert r.status_code == 200 and r.json()["id"] and r.json()["devices"][0]["label"] == "Móvil"
+    for resp in (r, g):
+        assert "secret-endpoint" not in resp.text and "p256dh" not in resp.text
+    assert "secret-endpoint" not in caplog.text and sub_body(1)["subscription"]["keys"]["auth"] not in caplog.text
+    sid = r.json()["id"]
+    d = client.delete(f"/api/notifications/subscriptions/{sid}")
+    assert d.status_code == 200 and d.json()["devices"] == []
+    d = client.delete(f"/api/notifications/subscriptions/{sid}")
+    assert d.status_code == 404 and d.json()["detail"]["code"] == "err.notify.device_missing"
 
 
-def test_test_endpoint_ok_and_failure(client, hub):
+def test_subscribe_errors(client):
     login(client)
-    client.put("/api/notifications", json={"url": hub.url})
+    r = client.post("/api/notifications/subscriptions", json={"subscription": {"endpoint": "http://x/y"}})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "err.notify.subscription_invalid"
+    for n in range(20):
+        assert client.post("/api/notifications/subscriptions", json=sub_body(n)).status_code == 200
+    r = client.post("/api/notifications/subscriptions", json=sub_body(99))
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "err.notify.too_many"
+    assert client.post("/api/notifications/subscriptions", content="[1]").status_code == 400
+
+
+def test_test_endpoint_without_devices(client):
+    login(client)
     r = client.post("/api/notifications/test")
-    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["last_result"]["ok"] is True
-    assert hub.json()["title"] == "Checkpoint: aviso de prueba"
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "err.notify.no_devices"
+
+
+def test_test_endpoint_ok_and_failure(client, monkeypatch):
+    from push_helpers import Pushes
+
+    p = Pushes()
+    monkeypatch.setattr(webpush.pywebpush, "webpush", p)
+    login(client)
+    client.post("/api/notifications/subscriptions", json=sub_body(1))
+    r = client.post("/api/notifications/test")
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["last_result"]["sent"] == 1
+    assert p.payload()["title"] in ("Aviso de prueba", "Test notification") and p.payload()["tag"] == "checkpoint"
     assert client.get("/api/notifications").json()["last_result"]["ok"] is True
-    hub.status = 503
+    p.status = 503
     r = client.post("/api/notifications/test")
     assert r.status_code == 200 and r.json()["ok"] is False
-    assert r.json()["last_result"]["code"] == "err.notify.send_failed"
-    assert r.json()["last_result"]["params"] == {"status": 503}
+    assert r.json()["last_result"]["failed"] == 1 and r.json()["last_result"]["error"] == {"status": 503}
+    p.status = 410
+    r = client.post("/api/notifications/test")
+    assert r.json()["ok"] is False and r.json()["last_result"]["removed"] == 1
+    assert client.get("/api/notifications").json()["devices"] == []
 
 
 def test_codes_in_locales():
-    import re
-    from pathlib import Path
-
     root = Path(__file__).parents[3]
-    src = (root / "app/modules/notifications/service.py").read_text(encoding="utf-8")
+    src = "".join(
+        (root / f"app/modules/notifications/{f}").read_text(encoding="utf-8") for f in ("service.py", "router.py")
+    )
     codes = set(re.findall(r'"(err\.notify\.[a-z_]+)"', src))
-    assert len(codes) >= 6, codes
+    assert len(codes) >= 5, codes
     for lang in ("es", "en"):
         d = json.loads((root.parent / f"frontend/src/shared/locales/{lang}.json").read_text(encoding="utf-8"))
         for c in codes:

@@ -23,7 +23,7 @@ Checkpoint sincroniza las partidas guardadas de un juego entre dos dispositivos,
 - [Instalador para Windows](#instalador-para-windows)
 - [Primeros pasos](#primeros-pasos)
 - [Lanzadores](#lanzadores)
-- [Avisos por webhook](#avisos-por-webhook)
+- [Notificaciones](#notificaciones)
 - [Plugin de Steam Deck](#plugin-de-steam-deck)
 - [Cliente de Linux y Windows](#cliente-de-linux-y-windows)
 - [Seguridad](#seguridad)
@@ -254,14 +254,30 @@ El cliente debe esperar (hasta 60 s) y arrancar el juego **aunque falle el aviso
 
 El `process` de cada juego (para el cierre automático) debe coincidir con el proceso real; en Proton/Wine, el `.exe` bajo Wine. Con `pgrep -f` basta un fragmento del nombre. Las claves, los hooks y el resto de la API están en [`docs/api.md`](docs/api.md).
 
-## Avisos por webhook
+## Notificaciones
 
-Checkpoint puede avisar a un servicio externo cuando una sincronización falla, sin que tengas que mirar la web. Se configura en **Configuración > Notificaciones**: activa los avisos, pega la URL del webhook, elige el formato y los eventos de los que avisar (error, conflicto, cancelada, parcial y recuperación) y pulsa «Enviar prueba» para comprobarlo.
+Checkpoint puede avisarte en el móvil o el ordenador cuando una sincronización falla o se recupera, sin que tengas que mirar la web. Usa notificaciones Web Push: no necesitas ninguna app ni servicio extra, solo el navegador.
 
-- **Formatos**: «JSON genérico» (Gotify, Apprise, Discord) y «ntfy».
-- **Cuándo avisa**: solo cuando un juego cambia de estado (de correcto a fallo o de un fallo a otro distinto) y cuando se recupera, no en cada intento fallido. Una sincronización `skipped` no cambia el estado del juego y no avisa.
-- **Privacidad**: la URL suele llevar un secreto. Se guarda en `DATA_DIR/notifications.json` con permisos `0600` y la web nunca la muestra entera.
-- **Fallos de envío**: nunca afectan a la sincronización; el último resultado se ve en la misma tarjeta.
+- **Dónde se configura**: **Configuración > Notificaciones** («Avisos» en el móvil). En cada dispositivo pulsa «Activar en este dispositivo» y acepta el permiso del navegador. Puedes activar varios dispositivos; la lista permite quitar cualquiera.
+- **Eventos**: error, conflicto, cancelada, parcial y recuperación; marca los que quieras recibir.
+- **Cuándo avisa**: solo cuando un juego cambia de estado (de correcto a fallo o de un fallo a otro distinto) y cuando se recupera, no en cada intento fallido. Una sincronización `skipped` no cambia el estado del juego y no avisa. Si varios juegos cambian a la vez, llega un único aviso.
+- **Prueba**: «Enviar prueba» manda una notificación a todos los dispositivos y muestra a cuántos llegó; el último resultado se ve en la misma tarjeta.
+- **Requisitos**:
+  - Abrir Checkpoint por **https con un certificado válido** (los navegadores no permiten notificaciones en `http`; `localhost` es la excepción).
+  - En **iPhone/iPad** (iOS 16.4 o posterior): añade Checkpoint a la pantalla de inicio (Compartir > Añadir a pantalla de inicio) y ábrelo desde ahí; Safari no permite notificaciones desde una pestaña normal.
+  - **Acceso a internet** desde el hub y desde el dispositivo: los mensajes pasan por el servicio push del navegador (Google, Apple o Mozilla). Van cifrados de extremo a extremo; esos servicios no pueden leerlos.
+- **Ficheros** (en `DATA_DIR`, permisos `0600`): `notifications.json` (ajustes, estado por juego y dispositivos suscritos; las direcciones de suscripción son secretos y la web nunca las muestra) y `vapid_private.pem` (clave del hub, se crea sola la primera vez). Si borras `vapid_private.pem`, todas las suscripciones dejan de valer y hay que volver a activar cada dispositivo.
+- **Fallos de envío**: nunca afectan a la sincronización. Un dispositivo cuya suscripción ya no existe se quita solo de la lista.
+
+Ejemplo de https con [Caddy](https://caddyserver.com) delante de Checkpoint (certificado de Let's Encrypt automático; necesita un dominio público que apunte al equipo):
+
+```
+checkpoint.example.com {
+    reverse_proxy 127.0.0.1:8088
+}
+```
+
+Define también `CHECKPOINT_COOKIE_SECURE=true` y `CHECKPOINT_TRUST_PROXY` (ver [`docs/configuration.md`](docs/configuration.md)). Con `tls internal` (certificado propio de Caddy) el móvil solo aceptará las notificaciones si tiene instalada la CA de Caddy como de confianza.
 
 ## Plugin de Steam Deck
 
