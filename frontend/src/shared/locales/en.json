@@ -244,7 +244,16 @@
     "partial": "Moved: {moved}. Not moved: {skipped}: {causes}",
     "trashTitle": "Trash",
     "trashIntro": "It empties itself: each item is deleted for good {days} days after it was moved.",
-    "expires": "deleted on {date}",
+    "trashCols": {
+      "game": "Game",
+      "type": "Type",
+      "versions": "Versions",
+      "size": "Size",
+      "expires": "Deleted"
+    },
+    "trashKind": { "version": "Saved version", "origin": "Unknown device", "game": "Game not in the configuration" },
+    "trashToday": "today",
+    "trashIn": { "one": "in {count} day", "other": "in {count} days" },
     "restore": "Restore",
     "restored": "Restored from the trash",
     "relocateBtn": "Relocate…",

@@ -1,0 +1,126 @@
+@use '../../../../app/styles/variables' as v;
+
+// Tabla de la papelera. Escritorio y Steam Deck: tabla normal; por debajo de $bp-sm la misma tabla pasa a tarjetas apiladas.
+.TrashTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: v.$fs-hint;
+  text-align: left;
+  th,
+  td {
+    padding: 0.5rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+  th {
+    font-size: v.$fs-label;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  &__nowrap {
+    white-space: nowrap;
+  }
+  &__size {
+    text-align: right;
+    white-space: nowrap;
+  }
+  &__action {
+    text-align: right;
+    white-space: nowrap;
+  }
+  &__game strong {
+    font-size: v.$fs-body;
+  }
+  &__left {
+    display: block;
+    color: var(--muted);
+    font-size: v.$fs-label;
+    &--warn {
+      color: var(--warn);
+    }
+  }
+}
+
+@media (max-width: v.$bp-sm) {
+  .TrashTable {
+    display: block;
+    // Cabecera fuera de la vista pero accesible para lectores de pantalla.
+    &__head {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    tbody {
+      display: flex;
+      flex-direction: column;
+      gap: v.$gap-title;
+    }
+    &__row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.25rem 0.75rem;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: v.$radius;
+      background: var(--surface-2);
+    }
+    &__row > td {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      grid-column: 1 / -1;
+      padding: 0;
+      border: 0;
+      text-align: right;
+      &::before {
+        content: attr(data-label);
+        flex: none;
+        color: var(--muted);
+        text-align: left;
+      }
+    }
+    // Cabecera de la tarjeta: Juego (negrita) y Tipo en la misma línea, sin etiqueta.
+    &__row > &__game,
+    &__row > &__type {
+      display: block;
+      grid-column: auto;
+      text-align: left;
+      &::before {
+        content: none;
+      }
+    }
+    &__row > &__type {
+      align-self: center;
+      color: var(--muted);
+      text-align: right;
+    }
+    &__nowrap {
+      white-space: normal;
+    }
+    &__value {
+      text-align: right;
+    }
+    &__left {
+      display: inline;
+      &::before {
+        content: ' · ';
+        color: var(--muted);
+      }
+    }
+    &__row > &__action {
+      display: block;
+      padding-top: 0.25rem;
+      .btn {
+        width: 100%;
+        min-height: v.$touch;
+      }
+    }
+  }
+}

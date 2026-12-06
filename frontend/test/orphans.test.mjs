@@ -104,7 +104,13 @@ test('papelera: entradas con restaurar y fecha de borrado', { skip }, () => {
     },
   ];
   const h = render({ trash });
-  assert.ok(h.includes('Papelera') && h.includes('old · juego fuera de la configuración') && h.includes('>Restaurar<'));
+  assert.ok(
+    h.includes('Papelera') &&
+      h.includes('<table class="TrashTable">') &&
+      h.includes('<strong>old</strong>') &&
+      h.includes('Juego fuera de la configuración'),
+  );
+  assert.ok(h.includes('>Restaurar<'));
 });
 
 test('papelera: una versión guardada movida desde Versiones se nombra como tal', { skip }, () => {
@@ -116,8 +122,8 @@ test('papelera: una versión guardada movida desde Versiones se nombra como tal'
       items: [{ index: 0, kind: 'version', game: 'g', source: '2026-01-01_100000', size: 1024 }],
     },
   ];
-  assert.ok(render({ trash }).includes('g · versión guardada 2026-01-01_100000'));
-  assert.ok(render({ trash }, 'en').includes('g · saved version 2026-01-01_100000'));
+  assert.ok(render({ trash }).includes('Versión guardada'));
+  assert.ok(render({ trash }, 'en').includes('Saved version'));
 });
 
 test('aviso tras mover o restaurar', { skip }, () => {

@@ -244,7 +244,16 @@
     "partial": "Movidos: {moved}. No se han movido {skipped}: {causes}",
     "trashTitle": "Papelera",
     "trashIntro": "Se vacía sola: cada elemento se borra del todo {days} días después de moverlo.",
-    "expires": "se borra el {date}",
+    "trashCols": {
+      "game": "Juego",
+      "type": "Tipo",
+      "versions": "Versiones",
+      "size": "Tamaño",
+      "expires": "Se borra"
+    },
+    "trashKind": { "version": "Versión guardada", "origin": "Dispositivo desconocido", "game": "Juego fuera de la configuración" },
+    "trashToday": "hoy",
+    "trashIn": { "one": "en {count} día", "other": "en {count} días" },
     "restore": "Restaurar",
     "restored": "Restaurado desde la papelera",
     "relocateBtn": "Reubicar…",

@@ -12,12 +12,13 @@ import {
   totalSize,
 } from '#src/modules/library/lib/orphans.js';
 import { shouldRefresh } from '#src/modules/library/lib/refreshOnShow.js';
-import { fmtDateTime, fmtSize } from '#src/shared/lib/format.js';
+import { fmtSize } from '#src/shared/lib/format.js';
 import { ui } from '#src/shared/lib/errors.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
+import TrashTable from '#src/modules/library/components/TrashTable/TrashTable.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
 import Field from '#src/shared/ui/Field/Field.jsx';
 import Modal from '#src/shared/ui/Modal/Modal.jsx';
@@ -227,20 +228,7 @@ export function OrphanList({
             {t('orphans.trashTitle')} <span className="pairing-count">{trash.reduce((n, e) => n + e.items.length, 0)}</span>
           </summary>
           <p className="muted steam-dismissed-intro">{t('orphans.trashIntro', { days: ttlDays })}</p>
-          <ul className="pairing-list">
-            {trash.map((e) =>
-              e.items.map((it) => (
-                <li key={`${e.entry}/${it.index}`} className="steam-dismissed-row">
-                  <span className="steam-dismissed-text">
-                    {nameOf(t, it)} · {fmtSize(it.size, locale)} · {t('orphans.expires', { date: fmtDateTime(e.expires, locale) })}
-                  </span>
-                  <Button disabled={busy} onClick={() => onRestore(e.entry, it.index)}>
-                    {t('orphans.restore')}
-                  </Button>
-                </li>
-              )),
-            )}
-          </ul>
+          <TrashTable trash={trash} busy={busy} locale={locale} onRestore={onRestore} />
         </details>
       )}
     </section>
