@@ -24,17 +24,21 @@ def _what(change: dict, lang: str) -> str:
     return RECOVERY[lang] if ev == "recovery" else RESULT_WORD[lang].get(ev, ev)
 
 
+def _game(c: dict) -> str:
+    return f"{c['game']} ({c['device']})" if c.get("device") else c["game"]
+
+
 def render(changes: List[dict], lang: Optional[str]) -> Tuple[str, str]:
     """(título, mensaje) de uno o varios cambios de estado `{game, event, code, params}`."""
     lang = _lang(lang)
     lines = []
     for c in changes:
-        line = f"{c['game']}: {_what(c, lang)}"
+        line = f"{_game(c)}: {_what(c, lang)}"
         if c.get("code") and c["event"] != "recovery":
             line += f" ({c['code']})"
         lines.append(line)
     if len(changes) == 1:
-        return f"{changes[0]['game']}: {_what(changes[0], lang)}", lines[0]
+        return f"{_game(changes[0])}: {_what(changes[0], lang)}", lines[0]
     return MANY[lang].format(n=len(changes)), "\n".join(lines)
 
 

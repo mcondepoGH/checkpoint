@@ -268,7 +268,11 @@ def notify_entry(entry, dispatcher: Callable[[dict], object] = dispatch) -> Opti
         else:
             items = [(GLOBAL_KEY, entry, False)]
         state, changes = dict(cfg["state"]), []
-        for key, d, named in items:
+        dev = entry.get("device") if isinstance(entry.get("device"), str) and entry["device"] else None
+        dev_name = entry.get("device_name") if isinstance(entry.get("device_name"), str) else None
+        for gid, d, named in items:
+            # un dispositivo http tiene su propio estado: si no, el ok de uno «recupera» el error de otro
+            key = f"{gid}@{dev}" if dev and named else gid
             if d.get("result") == "skipped":
                 continue  # no se ejecutó (ocupado, desactivado, borrado): no dice nada del estado del juego
             sig = _signature(d.get("result"), d.get("code"))
@@ -287,7 +291,8 @@ def notify_entry(entry, dispatcher: Callable[[dict], object] = dispatch) -> Opti
             name = d.get("name") if named and isinstance(d.get("name"), str) and d["name"] else None
             changes.append(
                 {
-                    "game": name or (key if named else "Checkpoint"),
+                    "game": name or (gid if named else "Checkpoint"),
+                    "device": (dev_name or dev) if dev and named else None,
                     "key": key,
                     "event": event,
                     "code": d.get("code"),
@@ -304,7 +309,7 @@ def notify_entry(entry, dispatcher: Callable[[dict], object] = dispatch) -> Opti
         message = {
             "title": title,
             "body": text,
-            "tag": one["game"] if one else GENERIC_TAG,
+            "tag": f"{one['game']}@{one['device']}" if one and one["device"] else one["game"] if one else GENERIC_TAG,
             "event": one["event"] if one else "multiple",
             "game": one["game"] if one else None,
             "code": one["code"] if one else None,

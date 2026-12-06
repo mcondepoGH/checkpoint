@@ -416,3 +416,45 @@ def test_skipped_alone_leaves_no_state(sent):
     assert service.load()["state"] == {}
     assert run(entry("skipped", {}, trigger="hook_closed"), d) is None  # global skipped
     assert out == [] and service.load()["state"] == {}
+
+
+# ---- dispositivo http: estado de dedupe propio ----
+def dev_entry(result, device, name, code=None):
+    return history.make_entry(
+        NOW, 0.0, "hook", result, {"z": g(result, code, "Zelda")}, code=code, device=device, device_name=name
+    )
+
+
+def test_two_devices_same_game_do_not_flap(sent):
+    out, d = sent
+    err = lambda: dev_entry("error", "deck", "Steam Deck", "err.sync.a")  # noqa: E731
+    ok = lambda: dev_entry("ok", "pc", "PC")  # noqa: E731
+    assert run(err(), d)["event"] == "error"
+    assert run(ok(), d) is None
+    assert run(err(), d) is None
+    assert run(ok(), d) is None
+    assert len(out) == 1
+    assert service.load()["state"] == {"z@deck": "error:err.sync.a", "z@pc": None}
+
+
+def test_device_recovery_is_real_and_named(sent):
+    out, d = sent
+    run(dev_entry("error", "deck", "Steam Deck", "err.sync.a"), d)
+    m = run(dev_entry("ok", "deck", "Steam Deck"), d)
+    assert m["event"] == "recovery" and m["title"] == "Zelda (Steam Deck): vuelve a sincronizar"
+    assert m["tag"] == "Zelda@Steam Deck"
+
+
+def test_entry_without_device_keeps_plain_key_and_text(sent):
+    out, d = sent
+    m = run(entry("error", {"z": g("error", "err.sync.a", "Zelda")}), d)
+    assert m["title"] == "Zelda: error" and m["tag"] == "Zelda"
+    assert service.load()["state"] == {"z": "error:err.sync.a"}
+
+
+def test_texts_device_name_es_en():
+    c = [{"game": "Zelda", "device": "Steam Deck", "event": "error", "code": "err.x", "params": {}}]
+    assert texts.render(c, "es") == ("Zelda (Steam Deck): error", "Zelda (Steam Deck): error (err.x)")
+    assert texts.render(c, "en")[0] == "Zelda (Steam Deck): error"
+    many = c + [{"game": "Mario", "event": "recovery", "code": None, "params": {}}]
+    assert texts.render(many, "en")[1] == "Zelda (Steam Deck): error (err.x)\nMario: syncs again"

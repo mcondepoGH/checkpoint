@@ -144,6 +144,13 @@ class HookService:
         self._playing_lock = threading.Lock()
         self._last_purge = 0.0  # time.time() de la última purga del staging (para la purga oportunista de `upload`)
 
+    def _dev_name(self, dev: Optional[str], cfg: Optional[Config] = None) -> Optional[str]:
+        """Nombre visible del dispositivo para el historial; None si no existe o la config no se lee."""
+        try:
+            return (cfg or self.auto_cfg()).devices[dev].name
+        except Exception:
+            return None
+
     # ---- ejecución del checkpoint del hook ----
     def start_run(self, cfg, game: str, trigger: str, device: Optional[str] = None):
         """Lanza en un hilo el checkpoint de un juego para el hook (`opened`: trigger `hook`; cierre: `hook_closed`):
@@ -206,6 +213,7 @@ class HookService:
                             summary.get("code"),
                             summary.get("params"),
                             device=device,
+                            device_name=self._dev_name(device, cfg),
                         ),
                         now=scheduler.clock(),
                     )
@@ -261,7 +269,16 @@ class HookService:
                 d["name"] = name
             history.append(
                 history.make_entry(
-                    scheduler.clock(), 0.0, trigger, result, {game: d}, "", code, params or {}, device=device
+                    scheduler.clock(),
+                    0.0,
+                    trigger,
+                    result,
+                    {game: d},
+                    "",
+                    code,
+                    params or {},
+                    device=device,
+                    device_name=self._dev_name(device),
                 ),
                 now=scheduler.clock(),
             )
@@ -612,6 +629,7 @@ class HookService:
                     code,
                     params,
                     device=dev,
+                    device_name=self._dev_name(dev, cfg),
                 ),
                 now=self.scheduler.clock(),
             )
@@ -954,7 +972,18 @@ class HookService:
             try:
                 d = {"result": "skipped", "message": "", "code": code, "params": {}, "name": g.name}
                 history.append(
-                    history.make_entry(scheduler.clock(), 0.0, "hook", "skipped", {game: d}, "", code, {}, device=dev),
+                    history.make_entry(
+                        scheduler.clock(),
+                        0.0,
+                        "hook",
+                        "skipped",
+                        {game: d},
+                        "",
+                        code,
+                        {},
+                        device=dev,
+                        device_name=self._dev_name(dev, cfg),
+                    ),
                     now=scheduler.clock(),
                 )
             except Exception as e:  # el registro nunca rompe el aviso

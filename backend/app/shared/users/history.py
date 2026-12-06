@@ -93,10 +93,12 @@ def make_entry(
     code: Optional[str] = None,
     params: Optional[dict] = None,
     device: Optional[str] = None,
+    device_name: Optional[str] = None,
 ) -> dict:
     """`games`: {id del juego: {"result": ..., "message": ..., "name": ..., "code"?, "params"?}}. Registros nuevos
     llevan `code`+`params` (sin `message`); los antiguos solo `message` y se leen tal cual. Valores desconocidos se normalizan.
     `device` (solo hook / hook_closed): id del dispositivo del aviso; las entradas antiguas no lo tienen.
+    `device_name`: su nombre visible (para los avisos push).
     Se guarda el id (clave estable) y el nombre que tenía entonces (legible aunque el juego se renombre o borre)."""
     gs = {}
     for g, d in games.items():
@@ -120,6 +122,8 @@ def make_entry(
     }
     if isinstance(device, str) and device:
         entry["device"] = short(device, 64)
+    if isinstance(device_name, str) and device_name:
+        entry["device_name"] = short(device_name, 64)
     return _coded({"code": code, "params": params}, entry)
 
 
