@@ -1,5 +1,17 @@
 # Cambios
 
+## 2.12.0 (2026-12-06)
+
+Consolida las versiones preliminares 2.12.0-rc.1, 2.12.0-rc.2, 2.12.0-rc.3 y 2.12.0-rc.4.
+
+### Novedades
+
+- Notificaciones Web Push desde la propia web, sin instalar ninguna app (Configuración › Notificaciones; «Avisos» en móvil): cada dispositivo se activa por su cuenta, los eventos (error, conflicto, cancelada, parcial, recuperación) son comunes, hay lista de dispositivos con «Quitar» y botón «Enviar prueba». Solo avisa al cambiar de estado cada juego y agrupa varios juegos en un aviso. Requiere https (en iPhone/iPad, desde la pantalla de inicio, iOS 16.4+). Al abrir Checkpoint en un dispositivo sin notificaciones aparece una barra para activarlas con un toque.
+
+### Correcciones
+
+- El icono de Checkpoint aparece al añadirlo a la pantalla de inicio del iPhone/iPad aunque el https use una CA interna (por ejemplo `tls internal` de Caddy).
+
 ## 2.12.0-rc.4 (2026-12-06)
 
 ### Correcciones
