@@ -25,9 +25,8 @@ from app.shared.config.models import (
     OSES,
     name_error,
     normalize_path,
-    validate_config,
 )
-from app.shared.config.store import Conflict, ConfigStore, InvalidConfig
+from app.shared.config.store import ConfigStore, InvalidConfig
 from app.core.errors import ApiError
 from app.shared.users import apikey
 
@@ -39,7 +38,6 @@ MAX_PENDING_PER_IP = 3  # ... y por IP
 MAX_REQUESTS_PER_IP = 5  # solicitudes que una IP puede crear por ventana (se cuentan aunque ya no estén pendientes)
 WINDOW_S = 600  # ventana del límite anterior
 MAX_CODE_TRIES = 3  # códigos equivocados al aceptar antes de anular la solicitud
-SAVE_TRIES = 3  # reintentos si config.yaml cambia mientras se acepta
 SECRET_BYTES = 32
 _DUMMY = hashlib.sha256(b"pairing-dummy").digest()  # comparación señuelo: misma ruta con id desconocido
 
@@ -222,49 +220,36 @@ class PairingService:
 
     def _ensure_device(self, r: _Req):
         """(id, creado). Reutiliza un dispositivo `http` con ese nombre; uno no-http con ese nombre es 409.
-        El alta pasa por `ConfigStore.save` (versión base, validación completa, copia de seguridad, YAML con
+        El alta pasa por `ConfigStore.update` (versión base, validación completa, copia de seguridad, YAML con
         comentarios), igual que `PUT /api/config`; si el fichero cambia a mitad, reintenta."""
-        for _ in range(SAVE_TRIES):
-            snap_cfg = self._cfg()  # 500 err.main.config_file_invalid si el fichero es inválido
-            version = self._store.snapshot().version
-            conflict = False
+        box: dict = {}
+
+        def mutate(snap_cfg):
             for did, d in snap_cfg.devices.items():
                 if d.name.casefold() == r.name.casefold():
                     if not d.http:
                         raise ApiError(409, "err.pairing.device_not_http", name=r.name)
+                    box["did"], box["created"] = did, False
                     new_os = r.os if d.os != r.os and self._paths_fit_os(snap_cfg, did, r.os) else None
                     new_agent = r.agent if r.agent is not None and d.agent != r.agent else None
-                    if new_os or new_agent:
-                        data = snap_cfg.model_dump(exclude_none=True)
-                        if new_os:
-                            data["devices"][did]["os"] = new_os
-                        if new_agent:
-                            data["devices"][did]["agent"] = new_agent
-                        cfg, errors = validate_config(data)
-                        if errors:
-                            raise InvalidConfig(errors)
-                        try:
-                            self._store.save(version, cfg)
-                        except Conflict:
-                            conflict = True
-                            break
-                    return did, False
-            if conflict:
-                continue
-            did = self._new_id(snap_cfg, r.name)
+                    if not (new_os or new_agent):
+                        return None
+                    data = snap_cfg.model_dump(exclude_none=True)
+                    if new_os:
+                        data["devices"][did]["os"] = new_os
+                    if new_agent:
+                        data["devices"][did]["agent"] = new_agent
+                    return data
+            did = box["did"] = self._new_id(snap_cfg, r.name)
+            box["created"] = True
             data = snap_cfg.model_dump(exclude_none=True)
             data.setdefault("devices", {})[did] = Device(name=r.name, http=True, os=r.os, agent=r.agent).model_dump(
                 exclude_none=True
             )
-            cfg, errors = validate_config(data)
-            if errors:
-                raise InvalidConfig(errors)
-            try:
-                self._store.save(version, cfg)
-            except Conflict:
-                continue
-            return did, True
-        raise ApiError(409, "err.main.config_changed")
+            return data
+
+        self._store.update(mutate, InvalidConfig)
+        return box["did"], box["created"]
 
     @staticmethod
     def _paths_fit_os(cfg, did: str, os_name: str) -> bool:

@@ -251,45 +251,48 @@ class SteamService:
             raise ApiError(500, "err.main.config_file_invalid", cause=snap.error)
         return snap
 
-    def _write_appids(self, snap, assign: Dict[str, int], assign_dev: Dict[str, Tuple[str, int]] = None):
-        """Guarda `steam_appid` de cada juego de `assign` y `steam_appids[dispositivo]` de cada juego de `assign_dev`
-        ({juego: (dispositivo, appid)}) con la versión base de `snap` (mismas validaciones que `PUT /api/config`).
-        Lanza `Conflict` si el fichero cambió, `InvalidConfig` si el resultado no vale."""
-        data = snap.cfg.model_dump(exclude_none=True)
+    @staticmethod
+    def _appid_data(cfg, assign: Dict[str, int], assign_dev: Dict[str, Tuple[str, int]] = None) -> dict:
+        """Datos de config con `steam_appid` de cada juego de `assign` y `steam_appids[dispositivo]` de cada juego de
+        `assign_dev` ({juego: (dispositivo, appid)}); `ConfigStore.update` los valida y guarda (como `PUT /api/config`)."""
+        data = cfg.model_dump(exclude_none=True)
         for gid, appid in assign.items():
             data["games"][gid]["steam_appid"] = appid
         for gid, (device, appid) in (assign_dev or {}).items():
             data["games"][gid]["steam_appids"] = {**data["games"][gid].get("steam_appids", {}), device: appid}
-        cfg, errors = validate_config(data)
-        if errors:
-            raise InvalidConfig(errors)
-        self._store.save(snap.version, cfg)
+        return data
 
     def create_game(self, device: str, appid: int, name: str, path: str) -> dict:
         """Crea un juego con SOLO ese dispositivo, la ruta dada y el appid (activo), o, si el hub ya tiene un juego con ese
         nombre normalizado (`normalize`, la misma comparación que `plan_matches`), lo UNE a él (`_join`). Misma validación
         que `PUT /api/config` (nombre, ruta, appid único): un fallo es `422 game_invalid` con campo y código."""
-        for _ in range(SAVE_TRIES):
-            snap = self._snap()
-            twins = self._twins(snap.cfg.games, name)
+        box: dict = {}
+
+        def mutate(cfg):
+            twins = self._twins(cfg.games, name)
             if twins:
-                out = self._join(snap, twins, device, appid, path)
-                if out is None:
-                    continue
-                return out
-            gid = new_game_id(name, appid, snap.cfg.games)
-            data = snap.cfg.model_dump(exclude_none=True)
+                box["join"] = self._join(cfg, twins, device, appid, path)
+                box["gid"], box["reply"], data = box["join"]
+                return data
+            box["join"] = None
+            gid = box["gid"] = new_game_id(name, appid, cfg.games)
+            data = cfg.model_dump(exclude_none=True)
             data["games"][gid] = {"name": name, "devices": [device], "paths": {device: path}, "steam_appid": appid}
-            cfg, errors = validate_config(data)
-            if errors:
-                raise ApiError(422, "err.steam.game_invalid", **game_error(errors, gid))
-            try:
-                self._store.save(snap.version, cfg)
-            except Conflict:
-                continue
-            api_log.debug("steam: juego creado desde dispositivo=%s juego=%s", device, gid)
-            return {"id": gid, "name": name, "appid": appid, "path": cfg.games[gid].paths[device]}
-        raise ApiError(409, "err.main.config_changed")
+            return data
+
+        def invalid(errors):
+            return ApiError(422, "err.steam.game_invalid", **game_error(errors, box["gid"]))
+
+        cfg = self._store.update(mutate, invalid)
+        gid = box["gid"]
+        if cfg is None:  # unión sin cambios (`joined: false`)
+            return box["reply"]
+        if box["join"]:
+            api_log.debug("steam: dispositivo=%s unido al juego=%s", device, gid)
+            j = cfg.games[gid]
+            return {**box["reply"], "appid": appid, "path": j.paths[device], "devices": list(j.devices), "joined": True}
+        api_log.debug("steam: juego creado desde dispositivo=%s juego=%s", device, gid)
+        return {"id": gid, "name": name, "appid": appid, "path": cfg.games[gid].paths[device]}
 
     @staticmethod
     def _twins(games: dict, name: str) -> List[str]:
@@ -297,9 +300,9 @@ class SteamService:
         key = normalize(name)
         return [gid for gid, g in games.items() if key and normalize(g.name) == key]
 
-    def _join(self, snap, twins: List[str], device: str, appid: int, path: str):
-        """Añade `device` (con `path`) al juego existente. Devuelve la respuesta, o None si `config.yaml` cambió (el
-        llamador relee y repite). Solo une con UN juego de ese nombre, hueco libre (<2 dispositivos), el dispositivo fuera,
+    def _join(self, cfg, twins: List[str], device: str, appid: int, path: str):
+        """Prepara añadir `device` (con `path`) al juego existente. Devuelve `(id, respuesta, datos)`: con `datos` None no
+        hay nada que escribir y la respuesta es la final (`joined: false`). Solo une con UN juego de ese nombre, hueco libre (<2 dispositivos), el dispositivo fuera,
         y appid no usado por otro juego (igual al general o juego sin appid: va al general; distinto del general: va a
         `steam_appids[dispositivo]`, sin tocar el general). Un juego desactivado se une igual y
         sigue desactivado. Dispositivo ya dentro con el mismo appid: no cambia nada (`joined: false`). Cualquier otro
@@ -308,11 +311,11 @@ class SteamService:
         if len(twins) != 1:
             raise ApiError(422, "err.steam.game_invalid", **dup)
         gid = twins[0]
-        g = snap.cfg.games[gid]
+        g = cfg.games[gid]
         reply = {"id": gid, "name": g.name, "appid": g.steam_appid, "enabled": g.enabled}
         if device in g.devices:
             if g.effective_appid(device) == appid:
-                return {**reply, "path": g.paths[device], "devices": list(g.devices), "joined": False}
+                return gid, {**reply, "path": g.paths[device], "devices": list(g.devices), "joined": False}, None
             raise ApiError(422, "err.steam.game_invalid", **dup)
         if len(g.devices) >= 2:
             raise ApiError(422, "err.steam.game_invalid", field="name", reason="err.steam.no_free_slot")
@@ -321,53 +324,38 @@ class SteamService:
         per_device = g.steam_appid is not None and g.steam_appid != appid
         if per_device:
             taken = any(
-                o != gid and device in og.devices and og.effective_appid(device) == appid
-                for o, og in snap.cfg.games.items()
+                o != gid and device in og.devices and og.effective_appid(device) == appid for o, og in cfg.games.items()
             )
         else:
-            taken = any(o != gid and og.steam_appid == appid for o, og in snap.cfg.games.items())
+            taken = any(o != gid and og.steam_appid == appid for o, og in cfg.games.items())
         if taken:
             raise ApiError(422, "err.steam.game_invalid", field="name", reason="err.steam.appid_in_use")
-        data = snap.cfg.model_dump(exclude_none=True)
+        data = cfg.model_dump(exclude_none=True)
         data["games"][gid]["devices"] = [*g.devices, device]
         data["games"][gid]["paths"] = {**g.paths, device: path}
         if per_device:
             data["games"][gid]["steam_appids"] = {**data["games"][gid].get("steam_appids", {}), device: appid}
         else:
             data["games"][gid]["steam_appid"] = appid
-        cfg, errors = validate_config(data)
-        if errors:
-            raise ApiError(422, "err.steam.game_invalid", **game_error(errors, gid))
-        try:
-            self._store.save(snap.version, cfg)
-        except Conflict:
-            return None
-        api_log.debug("steam: dispositivo=%s unido al juego=%s", device, gid)
-        j = cfg.games[gid]
-        return {**reply, "appid": appid, "path": j.paths[device], "devices": list(j.devices), "joined": True}
+        return gid, reply, data
 
     def set_enabled(self, device: str, game: str, enabled: bool) -> dict:
         """Activa o desactiva uno de LOS JUEGOS de ese dispositivo (campo `enabled` del juego: vale para todos sus
         dispositivos y para el hub). Inexistente o de otro dispositivo: el mismo 404."""
-        for _ in range(SAVE_TRIES):
-            snap = self._snap()
-            g = snap.cfg.games.get(game)
+
+        def mutate(cfg):
+            g = cfg.games.get(game)
             if g is None or device not in g.devices:
                 raise ApiError(404, "err.steam.game_unknown")
             if g.enabled == enabled:
-                return {"game": game, "enabled": enabled}
-            data = snap.cfg.model_dump(exclude_none=True)
+                return None
+            data = cfg.model_dump(exclude_none=True)
             data["games"][game]["enabled"] = enabled
-            cfg, errors = validate_config(data)
-            if errors:
-                raise ApiError(409, "err.steam.config_invalid")
-            try:
-                self._store.save(snap.version, cfg)
-            except Conflict:
-                continue
+            return data
+
+        if self._store.update(mutate, lambda errors: ApiError(409, "err.steam.config_invalid")) is not None:
             api_log.debug("steam: juego=%s enabled=%s dispositivo=%s", game, enabled, device)
-            return {"game": game, "enabled": enabled}
-        raise ApiError(409, "err.main.config_changed")
+        return {"game": game, "enabled": enabled}
 
     def change_path(self, device: str, game: str, path: str) -> dict:
         """Cambia la carpeta de guardado de ESTE dispositivo en uno de SUS juegos (solo `paths[device]`; nada más de la
@@ -483,23 +471,21 @@ class SteamService:
 
     # ---- Deck ----
     def library(self, device: str, entries: List[Tuple[int, str]]) -> dict:
-        for _ in range(SAVE_TRIES):
-            snap = self._snap()
-            plan = plan_matches(entries, snap.cfg.games, device)
-            if plan.associate or plan.associate_dev:
-                try:
-                    self._write_appids(
-                        snap,
-                        {gid: a for a, gid in plan.associate.items()},
-                        {gid: (device, a) for a, gid in plan.associate_dev.items()},
-                    )
-                except Conflict:
-                    continue
-                except InvalidConfig:
-                    raise ApiError(409, "err.steam.config_invalid") from None  # sin detalle de la config a la Deck
-            break
-        else:
-            raise ApiError(409, "err.main.config_changed")
+        box: dict = {}
+
+        def mutate(cfg):
+            plan = box["plan"] = plan_matches(entries, cfg.games, device)
+            if not (plan.associate or plan.associate_dev):
+                return None
+            return self._appid_data(
+                cfg,
+                {gid: a for a, gid in plan.associate.items()},
+                {gid: (device, a) for a, gid in plan.associate_dev.items()},
+            )
+
+        # sin detalle de la config a la Deck
+        self._store.update(mutate, lambda errors: ApiError(409, "err.steam.config_invalid"))
+        plan = box["plan"]
         names = dict(entries)
         with self._dlock:
             dismissed = self._dload()
@@ -591,10 +577,11 @@ class SteamService:
 
     def accept(self, sid: str) -> dict:
         s = self._take(sid)
-        for _ in range(SAVE_TRIES):
-            snap = self._snap()
-            games = snap.cfg.games
-            g = games.get(s.game)
+        box: dict = {}
+
+        def mutate(cfg):
+            games = cfg.games
+            g = box["g"] = games.get(s.game)
             if g is None:
                 self._drop(s)
                 raise ApiError(404, "err.steam.game_unknown")
@@ -607,17 +594,14 @@ class SteamService:
             if self._appid_taken(games, s, g):
                 self._drop(s)
                 raise ApiError(409, "err.steam.appid_in_use", appid=s.appid)
-            try:
-                if not s.per_device:
-                    self._write_appids(snap, {s.game: s.appid})
-                else:  # con general: el de este dispositivo va aparte, el general no se toca
-                    self._write_appids(snap, {}, {s.game: (s.device, s.appid)})
-            except Conflict:
-                continue
-            self._drop(s, rivals=True)
-            api_log.debug("steam: sugerencia aceptada juego=%s", s.game)
-            return {"id": sid, "appid": s.appid, "game": s.game, "name": g.name}
-        raise ApiError(409, "err.main.config_changed")
+            if not s.per_device:
+                return self._appid_data(cfg, {s.game: s.appid})
+            return self._appid_data(cfg, {}, {s.game: (s.device, s.appid)})  # el general no se toca
+
+        self._store.update(mutate, InvalidConfig)
+        self._drop(s, rivals=True)
+        api_log.debug("steam: sugerencia aceptada juego=%s", s.game)
+        return {"id": sid, "appid": s.appid, "game": s.game, "name": box["g"].name}
 
     def dismiss(self, sid: str) -> dict:
         s = self._take(sid)

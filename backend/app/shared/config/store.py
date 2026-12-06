@@ -10,14 +10,14 @@ import time
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import yaml
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 from app.core import settings
-from app.core.errors import error_body
+from app.core.errors import ApiError, error_body
 from app.shared.config.models import (
     DEFAULT_MAX_VERSIONS,
     Config,
@@ -230,6 +230,32 @@ class ConfigStore:
             if snap.cfg is not None and snap.version == base_version and snap.cfg == cfg:
                 return {"changed": False, "backup": None, "version": snap.version}  # nada que escribir
             return self._write(base_version, render_yaml(snap.text, cfg))
+
+    def update(
+        self,
+        mutate: Callable[[Config], Optional[dict]],
+        on_invalid: Callable[[Dict[str, dict]], BaseException],
+        tries: int = 3,
+    ) -> Optional[Config]:
+        """Leer-cambiar-validar-guardar con reintento ante `Conflict`. `mutate(cfg)` devuelve los datos (`model_dump`
+        ya cambiado) o None si no hay nada que escribir (devuelve None); puede lanzar sus propios `ApiError`.
+        `on_invalid(errors)` da la excepción a lanzar si el resultado no valida."""
+        for _ in range(tries):
+            snap = self.snapshot()
+            if snap.error:
+                raise ApiError(500, "err.main.config_file_invalid", cause=snap.error)
+            data = mutate(snap.cfg)
+            if data is None:
+                return None
+            cfg, errors = validate_config(data)
+            if errors:
+                raise on_invalid(errors)
+            try:
+                self.save(snap.version, cfg)
+            except Conflict:
+                continue
+            return cfg
+        raise ApiError(409, "err.main.config_changed")
 
     def _write(self, base_version: str, new_text: str) -> dict:
         snap = self.snapshot()

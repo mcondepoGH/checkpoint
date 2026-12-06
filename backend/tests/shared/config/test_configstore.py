@@ -330,3 +330,80 @@ def test_enabled_false_written_and_true_omitted(env):
     store.save(snap.version, validate_config(d)[0])
     assert "enabled" not in settings.CONFIG_PATH.read_text(encoding="utf-8")
     assert store.snapshot().cfg.games["g"].enabled is True
+
+
+# ---- ConfigStore.update ----
+def _rename(cfg):
+    data = cfg.model_dump(exclude_none=True)
+    data["games"]["g"]["name"] = "Otro nombre"
+    return data
+
+
+def test_update_saves_and_returns_config(env):
+    store, _ = env
+    cfg = store.update(_rename, InvalidConfig)
+    assert cfg.games["g"].name == "Otro nombre"
+    assert "Otro nombre" in settings.CONFIG_PATH.read_text(encoding="utf-8")
+
+
+def test_update_none_writes_nothing(env):
+    store, _ = env
+    before = settings.CONFIG_PATH.read_text(encoding="utf-8")
+    assert store.update(lambda cfg: None, InvalidConfig) is None
+    assert settings.CONFIG_PATH.read_text(encoding="utf-8") == before and store.list_backups() == []
+
+
+def test_update_invalid_raises_on_invalid_exception(env):
+    store, _ = env
+
+    def bad(cfg):
+        data = _rename(cfg)
+        data["games"]["g"]["name"] = ""
+        return data
+
+    class Boom(Exception):
+        pass
+
+    with pytest.raises(Boom):
+        store.update(bad, lambda errors: Boom(errors))
+    assert "Juego de prueba" in settings.CONFIG_PATH.read_text(encoding="utf-8")
+
+
+def test_update_conflict_every_time_is_409(env, monkeypatch):
+    from app.core.errors import ApiError
+
+    store, _ = env
+    calls = []
+
+    def always(base, cfg):
+        calls.append(1)
+        raise Conflict("x")
+
+    monkeypatch.setattr(store, "save", always)
+    with pytest.raises(ApiError) as ei:
+        store.update(_rename, InvalidConfig)
+    assert ei.value.status_code == 409 and ei.value.detail["code"] == "err.main.config_changed" and len(calls) == 3
+
+
+def test_update_conflict_once_then_saves(env, monkeypatch):
+    store, _ = env
+    real, calls = store.save, []
+
+    def flaky(base, cfg):
+        calls.append(1)
+        if len(calls) == 1:
+            raise Conflict("x")
+        return real(base, cfg)
+
+    monkeypatch.setattr(store, "save", flaky)
+    assert store.update(_rename, InvalidConfig).games["g"].name == "Otro nombre" and len(calls) == 2
+
+
+def test_update_invalid_file_is_500(env):
+    from app.core.errors import ApiError
+
+    store, _ = env
+    settings.CONFIG_PATH.write_text("devices: [", encoding="utf-8")
+    with pytest.raises(ApiError) as ei:
+        store.update(_rename, InvalidConfig)
+    assert ei.value.status_code == 500 and ei.value.detail["code"] == "err.main.config_file_invalid"
