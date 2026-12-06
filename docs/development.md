@@ -42,6 +42,16 @@ python -m pytest -n 0 --cov=app --cov-fail-under=90                       # cobe
 "hooks": { "PreToolUse": [ { "matcher": "Bash", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/deck-zip-guard.js\"" } ] } ] }
 ```
 
+### Hook del líder sin código
+
+`.claude/hooks/leader-no-code.js` (hook `PreToolUse` de Edit, Write, MultiEdit y NotebookEdit, sin dependencias) deniega (salida JSON `permissionDecision: deny`, exit 0) que la sesión principal edite ficheros que no sean `.md`, ni estén bajo `.claude/` (del proyecto o de `$HOME`, mismo directorio montado), ni fuera del proyecto. Con `agent_id` en el JSON (llamada de un subagente) no decide nada, y un JSON inválido o sin ruta tampoco bloquea. La skill `.claude/skills/orchestrator/` describe el reparto líder/agentes. Pruebas: `node --test .claude/hooks/leader-no-code.test.mjs`. Registro en `.claude/settings.json`:
+
+```json
+{ "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/leader-no-code.js\"" } ] }
+```
+
+(añádelo como entrada nueva de `hooks.PreToolUse`, junto a la de Bash).
+
 ### Barreras de git y CI (plugin repo-warden)
 
 Ya no hay hooks locales para evitar añadir a git la caché y las credenciales de Claude (`.claude/cache`, `.claude/.credentials.json`, `.claude/.claude.json`, `.claude/settings.json`, `.claude/projects`, `.claude/file-history`, `.env`) ni para bloquear pushes a `main` con workflows sin validar: las da el plugin repo-warden (>= 0.12.0) con sus hooks `secret-guard` y `ci-push-guard`. Sus pruebas viven en el repositorio del plugin.
