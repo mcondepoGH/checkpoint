@@ -1,4 +1,4 @@
-// Subpestañas de Configuración (General, Biblioteca, Lanzadores): render a HTML (esbuild + react-dom/server, sin DOM).
+// Subpestañas de Configuración (General, Biblioteca, Lanzadores, Notificaciones): render a HTML (esbuild + react-dom/server, sin DOM).
 // Cubre el contenedor (por defecto, paneles conservados, barra de guardar solo en Biblioteca, punto de aviso) y el contrato de ui/Tabs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,8 +10,9 @@ const { mod: m, skip } = await bundle(
   import { i18n } from '#src/shared/hooks/useI18n.js';
   import Settings from '#src/app/settings/SettingsPage.jsx';
   import Launchers from '#src/app/settings/LaunchersTab.jsx';
+  import Notifications from '#src/app/settings/NotificationsTab.jsx';
   import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
-  export { React, renderToStaticMarkup, i18n, Settings, Launchers, Tabs };`,
+  export { React, renderToStaticMarkup, i18n, Settings, Launchers, Notifications, Tabs };`,
   { navigator: true, tag: 'ckpt-subtabs' },
 );
 
@@ -51,14 +52,14 @@ const panelTag = (h, label) => {
   return new RegExp(`<div[^>]*aria-labelledby="${tabId}"[^>]*>`).exec(h)?.[0];
 };
 
-test('Configuración: tres subpestañas (las etiquetas largas y cortas, es y en), barra superior intacta', { skip }, () => {
+test('Configuración: cuatro subpestañas (las etiquetas largas y cortas, es y en), barra superior intacta', { skip }, () => {
   const h = S();
-  assert.equal((h.match(/role="tab"/g) || []).length, 3);
-  for (const t of ['Ajustes generales', 'Biblioteca de juegos', 'Lanzadores', '>General<', '>Biblioteca<']) assert.ok(has(h, t), t);
+  assert.equal((h.match(/role="tab"/g) || []).length, 4);
+  for (const t of ['Ajustes generales', 'Biblioteca de juegos', 'Lanzadores', 'Notificaciones', '>Avisos<', '>General<', '>Biblioteca<'])
+    assert.ok(has(h, t), t);
   assert.ok(has(h, 'class="uitabs subnav"') && has(h, 'aria-label="Subpestañas de Configuración"'));
-  assert.ok(!has(h, 'Notificaciones'), 'Notificaciones la crea otra tarjeta');
   const e = S({}, 'en');
-  for (const t of ['General settings', 'Game library', '>Library<', 'Launchers']) assert.ok(has(e, t), t);
+  for (const t of ['General settings', 'Game library', '>Library<', 'Launchers', 'Notifications', '>Alerts<']) assert.ok(has(e, t), t);
 });
 
 test('Por defecto abre General; con firstUse (sin dispositivos) abre Biblioteca', { skip }, () => {
@@ -71,7 +72,7 @@ test('Por defecto abre General; con firstUse (sin dispositivos) abre Biblioteca'
 });
 
 test(
-  'Los paneles General y Biblioteca se conservan montados (ocultos, no desmontados); Lanzadores no se monta hasta abrirla',
+  'Los paneles General y Biblioteca se conservan montados (ocultos, no desmontados); Lanzadores y Notificaciones no se montan hasta abrirlos',
   { skip },
   () => {
     const h = S();
@@ -79,6 +80,10 @@ test(
     assert.ok(has(h, 'Dispositivos') && has(h, 'Mi PC'), 'Biblioteca montada aunque oculta (el borrador sobrevive)');
     assert.ok(!has(h, 'class="launcher"') && !has(h, 'launchers-panel'), 'Lanzadores sin montar (sin peticiones)');
     assert.ok(has(panelTag(h, 'Lanzadores'), 'hidden=""'));
+    assert.ok(
+      !has(h, 'notifications-title') && has(panelTag(h, 'Notificaciones'), 'hidden=""'),
+      'Notificaciones sin montar (sin peticiones)',
+    );
   },
 );
 
@@ -108,6 +113,12 @@ test('Lanzadores: solo el contenido (sin plegado Mostrar/Ocultar) y el botón de
   assert.ok(!has(h.slice(h.indexOf('launchers-panel')), 'aria-expanded'), 'el card de lanzadores no se pliega');
   assert.ok(has(h, 'deck-plugin'));
   assert.ok(!/onShowLaunchers|showLaunchers|launchers-section|launchersOpen/.test(readSrc('app', 'settings', 'SettingsPage.jsx')));
+});
+
+test('Notificaciones: la subpestaña monta el panel (sin datos aún no pinta nada) y se abre de forma perezosa', { skip }, () => {
+  m.i18n.setLocale('es');
+  assert.equal(m.renderToStaticMarkup(m.React.createElement(m.Notifications)), '');
+  assert.match(readSrc('app', 'settings', 'SettingsPage.jsx'), /notifications: sub === 'notifications' \? <Notifications \/> : null/);
 });
 
 test('ui/Tabs keepMounted: todos los paneles, inactivos con hidden; null no se pinta; dot y short', { skip }, () => {

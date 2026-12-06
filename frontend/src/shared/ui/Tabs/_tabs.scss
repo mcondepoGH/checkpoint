@@ -119,6 +119,7 @@
 }
 @media (max-width: v.$bp-xs) {
   .uitabs.subnav .uitab {
+    font-size: v.$fs-tab-narrow; // cuatro subpestañas caben a 320 px sin scroll lateral
     padding: 0 0.45rem;
   }
 }

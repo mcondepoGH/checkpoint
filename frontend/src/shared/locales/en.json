@@ -277,6 +277,7 @@
       "general": { "full": "General settings", "short": "General" },
       "library": { "full": "Game library", "short": "Library" },
       "launchers": { "full": "Launchers", "short": "Launchers" },
+      "notifications": { "full": "Notifications", "short": "Alerts" },
       "dirty": "Unsaved changes in Library"
     },
     "title": "Settings",
@@ -554,6 +555,32 @@
     "back": "Back",
     "restore": "Restore",
     "restoring": "Restoring…"
+  },
+  "notifications": {
+    "title": "Webhook alerts",
+    "intro": "Get an alert on your messaging server when a sync fails or recovers.",
+    "enable": "Send failure alerts",
+    "url": "Webhook URL",
+    "urlSaved": "Saved: {url} (empty = keep)",
+    "format": "Format",
+    "formats": { "generic": "Generic JSON (Gotify, Apprise, Discord)", "ntfy": "ntfy" },
+    "events": "Alert on",
+    "event": { "error": "Error", "conflict": "Conflict", "aborted": "Aborted", "partial": "Partial", "recovery": "Recovery" },
+    "test": "Send test",
+    "testNeedsSave": "Save your changes before sending the test.",
+    "testOk": "Test sent",
+    "clearUrl": "Delete saved URL",
+    "saved": "Alerts saved",
+    "cleared": "URL deleted and alerts turned off",
+    "last": {
+      "ok": "Last send: ok · {date}",
+      "failed": "Last send: failed ({error}) · {date}",
+      "none": "No sends yet"
+    },
+    "fail": {
+      "status": "could not send the alert (HTTP {status})",
+      "type": "could not send the alert ({type})"
+    }
   },
   "autosync": {
     "title": "Automatic sync",
@@ -1041,6 +1068,14 @@
       "skipped_busy": "skipped (already running)",
       "skipped_conflict": "skipped due to conflict: {cause}",
       "summary": "{causes}"
+    },
+    "notify": {
+      "url_invalid": "the URL must start with http:// or https:// and include a host",
+      "url_missing": "no alert URL is saved",
+      "format_invalid": "invalid format",
+      "events_invalid": "invalid events",
+      "bool_required": "must be true or false",
+      "send_failed": "could not send the alert"
     }
   },
   "profile": {

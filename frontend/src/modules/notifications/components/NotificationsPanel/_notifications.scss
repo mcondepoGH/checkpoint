@@ -1,0 +1,39 @@
+@use '../../../../app/styles/variables' as v;
+
+// Tarjeta de avisos por webhook (subpestaña Notificaciones de Configuración).
+.notifications {
+  gap: 0.75rem;
+  max-width: 640px;
+  h3,
+  p {
+    margin: 0;
+  }
+  .alert.inline {
+    display: inline-block;
+    margin: 0;
+  }
+  .notify-events {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    display: grid;
+    gap: 0.5rem;
+    legend {
+      font-size: v.$fs-body;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+      padding: 0;
+    }
+  }
+  .notify-last {
+    font-size: v.$fs-body;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: v.$bp-sm) {
+    .row .btn {
+      min-height: v.$touch;
+    }
+  }
+}

@@ -23,6 +23,7 @@ Checkpoint sincroniza las partidas guardadas de un juego entre dos dispositivos,
 - [Instalador para Windows](#instalador-para-windows)
 - [Primeros pasos](#primeros-pasos)
 - [Lanzadores](#lanzadores)
+- [Avisos por webhook](#avisos-por-webhook)
 - [Plugin de Steam Deck](#plugin-de-steam-deck)
 - [Cliente de Linux y Windows](#cliente-de-linux-y-windows)
 - [Seguridad](#seguridad)
@@ -252,6 +253,15 @@ El cliente debe esperar (hasta 60 s) y arrancar el juego **aunque falle el aviso
   Alternativa con `curl.exe` (incluido en Windows 10/11): el mismo `curl` de las líneas anteriores con `curl.exe` (sin el script).
 
 El `process` de cada juego (para el cierre automático) debe coincidir con el proceso real; en Proton/Wine, el `.exe` bajo Wine. Con `pgrep -f` basta un fragmento del nombre. Las claves, los hooks y el resto de la API están en [`docs/api.md`](docs/api.md).
+
+## Avisos por webhook
+
+Checkpoint puede avisar a un servicio externo cuando una sincronización falla, sin que tengas que mirar la web. Se configura en **Configuración > Notificaciones**: activa los avisos, pega la URL del webhook, elige el formato y los eventos de los que avisar (error, conflicto, cancelada, parcial y recuperación) y pulsa «Enviar prueba» para comprobarlo.
+
+- **Formatos**: «JSON genérico» (Gotify, Apprise, Discord) y «ntfy».
+- **Cuándo avisa**: solo cuando un juego cambia de estado (de correcto a fallo o de un fallo a otro distinto) y cuando se recupera, no en cada intento fallido. Una sincronización `skipped` no cambia el estado del juego y no avisa.
+- **Privacidad**: la URL suele llevar un secreto. Se guarda en `DATA_DIR/notifications.json` con permisos `0600` y la web nunca la muestra entera.
+- **Fallos de envío**: nunca afectan a la sincronización; el último resultado se ve en la misma tarjeta.
 
 ## Plugin de Steam Deck
 

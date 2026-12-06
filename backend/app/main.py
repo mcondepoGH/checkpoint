@@ -31,13 +31,15 @@ from app.modules.steam import docs as steam_docs
 from app.modules.steam import router as steam
 from app.modules.hook import docs as hook_docs
 from app.modules.hook import router as hook
+from app.modules.notifications import router as notifications
+from app.modules.notifications import service as notifications_service
 from app.modules.sync import router as sync
 from app.modules.session import profile
 from app.modules.session import router as session
 from app.core import bootstrap, updates
 from app.context import AppContext
 from app.modules.devices.service import prune_device_keys
-from app.shared.users import avatar
+from app.shared.users import avatar, history
 
 api_log = logging.getLogger(
     "checkpoint.api"
@@ -84,6 +86,8 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
     if auth is None:
         auth = Auth.from_env()
     ctx = AppContext(auth)
+    # `shared` no importa `modules`: el enganche historial -> avisos se hace aquí. Idempotente (varias apps en tests).
+    history.add_listener(notifications_service.notify_entry)
     app.state.ctx = ctx
     app.state.watcher = ctx.watcher
     for router in (
@@ -94,6 +98,7 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
         updates_router.router,
         system.router,
         sync.router,
+        notifications.router,
         versions.router,
         orphans.router,
         hook.router,

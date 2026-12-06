@@ -32,9 +32,12 @@ backend/app/
     ├── pairing/         vinculación de dispositivos por solicitud y código (router, service, docs)
     ├── steam/           asociación de juegos con Steam (router, service, docs)
     ├── hook/            avisos y API de los lanzadores (router, service, hookfiles, docs)
+    ├── notifications/   avisos por webhook de fallos de sync (router, service, texts)
     ├── sync/            sincronización manual y planificador (router)
     └── session/         login, sesión y perfil (router, profile)
 ```
+
+Avisos por webhook (`modules/notifications/`): `service.py` guarda los ajustes en `DATA_DIR/notifications.json` (0600, la URL es un secreto y la API solo devuelve `url_masked`), envía el POST con la biblioteca estándar (formatos `generic` y `ntfy`, 5 s de tiempo de espera, sin propagar excepciones) y decide qué avisar en `notify_entry` (dedupe por juego: avisa al cambiar de estado y en la recuperación; `skipped` no cambia el estado). `texts.py` renderiza el mensaje es/en con el idioma del hub (la recuperación no lleva código). `router.py` expone `GET`/`PUT /api/notifications` (el `PUT` también borra la URL) y `POST /api/notifications/test`, y los errores son `err.notify.*`. El enganche con el historial es un listener: `shared/users/history.py` ofrece `add_listener` y avisa tras cada `append` sin romper la escritura; como `shared` no puede importar `modules`, el registro (`history.add_listener(notifications_service.notify_entry)`) se hace en `main.py`, que sí conoce todos los módulos (idempotente: varias apps en tests).
 
 Los tests reflejan el código: `backend/tests/core/`, `backend/tests/shared/<carpeta>/` y `backend/tests/modules/<módulo>/`.
 
@@ -81,7 +84,7 @@ Estructura «react-modular» (skill `warden-react-structure` de repo-warden; con
 ```
 frontend/src/
 ├── app/                     main.jsx (arranque), App.jsx (pestañas, sesión, cabecera); cualquier fichero va aquí
-│   ├── settings/            pantalla de Ajustes: SettingsPage (contenedor de las subpestañas), GeneralTab, LibraryTab (con la barra de guardar) y LaunchersTab
+│   ├── settings/            pantalla de Ajustes: SettingsPage (contenedor de las subpestañas), GeneralTab, LibraryTab (con la barra de guardar), LaunchersTab y NotificationsTab (montaje perezoso)
 │   │                        (solo componen paneles de los módulos), SaveDialog, YamlDialog, BackupsDialog y DiffView; sus tests al lado
 │   ├── hooks/               useTheme
 │   ├── lib/                 pwa (registro del service worker)
@@ -99,13 +102,14 @@ frontend/src/
 │   ├── launchers/           components LaunchersPanel, LauncherBlock, DeviceSelect, DeckPlugin; lib launchers, deviceSelectKeys, deck; api deck
 │   ├── sshkey/              components SshConnection (bloque «Conexión SSH»), KeyHelp (los 3 pasos y los comandos por sistema); lib keyhelpSteps
 │   ├── autosync/            components AutoSync, AutoSyncLog; lib runLog
+│   ├── notifications/       components NotificationsPanel (subpestaña Notificaciones de Ajustes: formulario, envío de prueba y borrado de la URL); lib notifications (lógica pura del formulario)
 │   ├── updates/             components UpdateCheck, UpdateDialog, UpdateBadge, Autostart; hooks useUpdateInstall; api system
 │   └── profile/             components ProfileMenu, ApiKeySection, Avatar, LanguageSelect; lib photo
 └── shared/
     ├── ui/<Nombre>/         componentes genéricos, cada uno en su carpeta con su SCSS (Button, Badge, Alert, Pill, Select, Checkbox, Switch, Tabs, CopyBox,
     │                        Input, Icon, Modal, Field, EmptyState, AppIcon, ErrorBoundary, CrashToasts)
     ├── hooks/               useI18n, useConfigDraft
-    ├── api/                 config, profile, session, orphans, updates, sync (un fichero por recurso; usan `lib/api.js`)
+    ├── api/                 config, profile, session, orphans, updates, sync, notifications (un fichero por recurso; usan `lib/api.js`)
     ├── lib/                 api (cliente y ApiError), i18n, errors, format, clipboard, tabs, names, updates, apikey, devicekind, draft (borrador de la
     │                        config), poll, crash, crashtext, crashwatch
     ├── locales/             es.json, en.json e index.js

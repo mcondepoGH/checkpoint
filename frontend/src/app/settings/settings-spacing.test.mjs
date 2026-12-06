@@ -85,7 +85,7 @@ test('los bloques de primer nivel de cada subpestaña no definen margen vertical
     }),
   );
   const panels = [...html.matchAll(/<div[^>]*class="uitabs-panel"[^>]*>/g)];
-  assert.equal(panels.length, 3);
+  assert.equal(panels.length, 4);
   let checked = 0;
   for (const p of panels) {
     for (const child of directChildren(html, p.index + p[0].length)) {

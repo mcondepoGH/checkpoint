@@ -5,11 +5,12 @@ Un fichero JSONL (DATA_DIR/scheduler-history.jsonl), una entrada por línea. Ret
 Nunca guarda secretos: los mensajes pasan por redact() y se truncan."""
 
 import json
+import logging
 import os
 import threading
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 from app.core import settings
 from app.core.redact import redact
@@ -22,6 +23,37 @@ RESULTS = {"ok", "error", "aborted", "skipped", "conflict", "partial"}
 TRIGGERS = {"scheduled", "startup", "hook", "hook_opened", "hook_closed", "manual"}
 
 _lock = threading.Lock()
+log = logging.getLogger("checkpoint.history")
+_listeners: List[Callable[[dict], object]] = []
+_listeners_lock = threading.Lock()
+
+
+def add_listener(cb: Callable[[dict], object]) -> None:
+    """Registra `cb(entrada)`, llamado tras cada `append` escrito. Idempotente (la misma función no se duplica)."""
+    with _listeners_lock:
+        if cb not in _listeners:
+            _listeners.append(cb)
+
+
+def remove_listener(cb: Callable[[dict], object]) -> None:
+    with _listeners_lock:
+        if cb in _listeners:
+            _listeners.remove(cb)
+
+
+def clear_listeners() -> None:
+    with _listeners_lock:
+        _listeners.clear()
+
+
+def _notify(entry: dict) -> None:
+    with _listeners_lock:
+        cbs = list(_listeners)
+    for cb in cbs:
+        try:
+            cb(entry)
+        except Exception as e:  # un listener nunca rompe el registro ni la sincronización: solo el tipo, sin mensaje
+            log.warning("listener del historial falló (%s)", type(e).__name__)
 
 
 def path():
@@ -147,6 +179,7 @@ def append(entry: dict, now: Optional[datetime] = None) -> None:
         entries.append(entry)
         entries = [e for e in entries if (_parse(e["started"]) or now) >= cutoff][-MAX_ENTRIES:]
         _write(entries)
+    _notify(entry)  # fuera del candado; si la escritura lanza, no se llega aquí (no hay registro que avisar)
 
 
 def annotate(entries: List[dict], games: dict) -> List[dict]:

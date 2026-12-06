@@ -16,13 +16,14 @@ import { installedVersion } from '#src/shared/lib/updates.js';
 import General from './GeneralTab.jsx';
 import Library from './LibraryTab.jsx';
 import Launchers from './LaunchersTab.jsx';
+import Notifications from './NotificationsTab.jsx';
 
-const SUBTABS = ['general', 'library', 'launchers'];
+const SUBTABS = ['general', 'library', 'launchers', 'notifications'];
 
-// Configuración con tres subpestañas (General, Biblioteca, Lanzadores; estado en memoria). Biblioteca edita el borrador de config.yaml
+// Configuración con cuatro subpestañas (General, Biblioteca, Lanzadores, Notificaciones; estado en memoria). Biblioteca edita el borrador de config.yaml
 // (dispositivos y juegos como tarjetas, validación en vivo con el validador del backend, vista previa antes de guardar) y es la única con
-// barra de guardar. Los paneles se conservan montados (el borrador sobrevive al cambiar de subpestaña) salvo Lanzadores, que solo se monta
-// al abrirla (sus peticiones no se hacen antes). Abre General; Biblioteca en el primer uso (`firstUse`: aún sin dispositivos).
+// barra de guardar. Los paneles se conservan montados (el borrador sobrevive al cambiar de subpestaña) salvo Lanzadores y Notificaciones, que solo se montan
+// al abrirlas (sus peticiones no se hacen antes). Abre General; Biblioteca en el primer uso (`firstUse`: aún sin dispositivos).
 export default function Settings({
   loaded,
   stale,
@@ -262,6 +263,7 @@ export default function Settings({
             </ErrorBoundary>
           ),
           launchers: sub === 'launchers' ? <Launchers games={launcherGames} onShowLog={showLog} /> : null,
+          notifications: sub === 'notifications' ? <Notifications /> : null,
         }}
       />
 
