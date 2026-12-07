@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getWatches } from '#src/shared/api/sync.js';
+import { startPolling } from '#src/shared/lib/poll.js';
 
 export const WATCH_POLL_MS = 5000; // el backend no emite eventos de vigilancia: se consulta /api/watches (los SSE existentes son de config y de ejecuciones)
 export const NO_WATCHES = { now: null, watches: [], playing: [], results: [], conflicts: [], resolutions: [] };
@@ -30,19 +31,15 @@ export function useWatches(enabled = true) {
     }
     let alive = true;
     const load = () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
       getWatches()
         .then((r) => alive && setWatch(watchState(r)))
         .catch(() => {});
     };
     setRefresh(() => load);
-    load();
-    const timer = setInterval(load, WATCH_POLL_MS);
-    document.addEventListener('visibilitychange', load);
+    const stop = startPolling(load, WATCH_POLL_MS);
     return () => {
       alive = false;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', load);
+      stop();
     };
   }, [enabled]);
   return useMemo(() => ({ ...watch, refresh }), [watch, refresh]);

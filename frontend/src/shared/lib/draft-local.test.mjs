@@ -12,7 +12,7 @@ import {
   canOfferLocal,
   fromConfig,
   idOf,
-  isDirty,
+  hasChanges,
   localErrors,
   localOs,
   localPatch,
@@ -20,6 +20,8 @@ import {
   removeDevice,
   toConfig,
 } from '#src/shared/lib/draft.js';
+
+const isDirty = (draft, config, runtime) => hasChanges(JSON.stringify(toConfig(draft)), baseKeyOf(config), localErrors(draft, runtime));
 
 const t = createI18n({ catalogs: { es }, storage: null, languages: ['es'] }).t;
 

@@ -1,5 +1,7 @@
 // Comandos de lanzador, sin React (se prueba sin navegador). `url` = origen del hub, `key` = API key, `game` = id del juego,
 // `device` = id del dispositivo. El hub vigila el cierre solo tras `opened`: ningún lanzador necesita hook de cierre.
+import { readItem, writeItem } from '#src/shared/lib/storage.js';
+
 export const LAUNCHERS = ['steam', 'lutris', 'heroic', 'windows'];
 
 const STORE = 'checkpoint.hubUrl';
@@ -91,17 +93,5 @@ export function clientCommandsFor(launcher, { game, os }) {
 }
 
 // URL del hub recordada por el viewer (localStorage inyectable; nunca lanza).
-export function loadHubUrl(storage, fallback) {
-  try {
-    return storage?.getItem(STORE) || fallback;
-  } catch {
-    return fallback;
-  }
-}
-export function saveHubUrl(storage, url) {
-  try {
-    storage?.setItem(STORE, url);
-  } catch {
-    /* sin almacenamiento: no se recuerda */
-  }
-}
+export const loadHubUrl = (storage, fallback) => readItem(storage, STORE) || fallback;
+export const saveHubUrl = (storage, url) => writeItem(storage, STORE, url);

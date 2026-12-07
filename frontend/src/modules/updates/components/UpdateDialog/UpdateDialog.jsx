@@ -1,6 +1,6 @@
 import React from 'react';
 import Modal from '#src/shared/ui/Modal/Modal.jsx';
-import { safeUrl, isPrerelease, canInstall, INSTALL_BUSY, PHASE_TEXT } from '#src/shared/lib/updates.js';
+import { httpsUrl, isPrerelease, canInstall, INSTALL_BUSY, PHASE_TEXT } from '#src/shared/lib/updates.js';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import useUpdateInstall from '#src/modules/updates/hooks/useUpdateInstall.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
@@ -13,7 +13,7 @@ export default function UpdateDialog({ info, onClose }) {
   const install = canInstall(info);
   const { phase, error, ask, cancel, start } = useUpdateInstall(info.ultima, info);
   const busy = INSTALL_BUSY.includes(phase) || phase === 'done';
-  const url = safeUrl(info.url);
+  const url = httpsUrl(info.url);
   const pre = isPrerelease(info);
   return (
     <Modal title={t('updates.badgeLabel')} onClose={busy ? () => {} : onClose} wide>

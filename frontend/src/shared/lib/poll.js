@@ -5,7 +5,7 @@ const defaultTimers = {
   clearInterval: (id) => globalThis.clearInterval(id),
 };
 
-// Consulta periódica que solo trabaja con la pestaña visible (patrón de useWatches, sin React para poder probarlo).
+// Consulta periódica que solo trabaja con la pestaña visible (sin React para poder probarlo; lo usan useWatches y watchLatest).
 // `doc` es el document (o un doble en pruebas). Consulta al empezar, cada `ms` y al volver a ver la pestaña.
 // Devuelve la función que lo detiene (limpia el temporizador y el escuchador).
 export function startPolling(load, ms, doc = typeof document !== 'undefined' ? document : null, timers = defaultTimers) {

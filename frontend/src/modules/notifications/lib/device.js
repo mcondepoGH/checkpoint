@@ -1,4 +1,5 @@
 import { addSubscription as apiAdd, getNotifications as apiGet } from '#src/shared/api/notifications.js';
+import { readKey, writeKey } from '#src/shared/lib/storage.js';
 import { DEVICE_KEY, isThisDevice } from '#src/modules/notifications/lib/notifications.js';
 import { currentSubscription, deviceLabel, subscribe, supportStatus, unsubscribe } from '#src/modules/notifications/lib/push.js';
 
@@ -6,28 +7,6 @@ import { currentSubscription, deviceLabel, subscribe, supportStatus, unsubscribe
 // y el flujo de activación. Todo recibe sus dependencias (con las reales por defecto) para probarlo sin navegador.
 export const DISMISS_KEY = 'checkpoint.pushPromptDismissed';
 
-const store = (win) => {
-  try {
-    return win.localStorage;
-  } catch {
-    return null;
-  }
-};
-export const readKey = (win, key) => {
-  try {
-    return store(win)?.getItem(key) || '';
-  } catch {
-    return '';
-  }
-};
-export const writeKey = (win, key, value) => {
-  try {
-    if (value) store(win)?.setItem(key, value);
-    else store(win)?.removeItem(key);
-  } catch {
-    /* sin almacenamiento: este dispositivo no se reconocerá tras recargar */
-  }
-};
 export const storedDeviceId = (win) => readKey(win, DEVICE_KEY);
 export const storeDeviceId = (win, id) => writeKey(win, DEVICE_KEY, id);
 

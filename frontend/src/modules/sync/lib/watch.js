@@ -24,9 +24,6 @@ export function groupByGame(list) {
   return out;
 }
 
-// Resultados que un dispositivo http puede dar de su sincronización local (los valida el hub; texto en `hook.sync.<estado>`).
-export const SYNC_STATES = ['uploaded', 'downloaded', 'up_to_date', 'missing_dir', 'no_path', 'conflict', 'error'];
-
 // Insignia de un juego solo http: se deriva del último resultado del plugin, nunca del estado del hub (que para estos
 // juegos solo guarda ejecuciones manuales antiguas abortadas con `err.sync.push_only`).
 // {status: clase de Badge existente, key: clave de texto} o null (sin resultado o estado desconocido: sin insignia).

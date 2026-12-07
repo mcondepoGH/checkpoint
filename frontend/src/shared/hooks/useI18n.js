@@ -2,20 +2,13 @@
 import React, { useSyncExternalStore } from 'react';
 import { createI18n } from '#src/shared/lib/i18n.js';
 import { catalogs } from '#src/shared/locales/index.js';
+import { storeOf } from '#src/shared/lib/storage.js';
 import { errorText } from '#src/shared/lib/errors.js';
 import { getPublic } from '#src/shared/api/session.js';
 
-const safeStorage = () => {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-};
-
 export const i18n = createI18n({
   catalogs,
-  storage: safeStorage(),
+  storage: storeOf(globalThis.window),
   languages: navigator.languages?.length ? navigator.languages : [navigator.language],
 });
 export const t = (key, params) => i18n.t(key, params);

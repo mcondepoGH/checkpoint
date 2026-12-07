@@ -16,7 +16,7 @@ export function showBadge(info) {
 export const shouldReloadOnError = (e) => !!e && e.status >= 400 && e.status < 500;
 
 // Solo se enlazan URLs https (las notas vienen de fuera: nunca se confía en el esquema).
-export function safeUrl(u) {
+export function httpsUrl(u) {
   return typeof u === 'string' && /^https:\/\//i.test(u) ? u : null;
 }
 

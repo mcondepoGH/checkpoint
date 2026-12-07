@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readFlat } from '../../../test/helpers/source.mjs';
-import { baseKeyOf, blankGame, fromConfig, isDirty, localErrors, pruneAppids, toConfig } from '#src/shared/lib/draft.js';
+import { baseKeyOf, blankGame, fromConfig, hasChanges, localErrors, pruneAppids, toConfig } from '#src/shared/lib/draft.js';
+
+const isDirty = (draft, config, runtime) => hasChanges(JSON.stringify(toConfig(draft)), baseKeyOf(config), localErrors(draft, runtime));
 import { labelOf } from '#src/shared/lib/names.js';
 
 // Lo que devuelve /api/config para un config.yaml LEGADO (claves por nombre, sin `name`): el backend lo

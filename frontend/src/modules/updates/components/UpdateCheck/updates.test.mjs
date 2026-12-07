@@ -6,7 +6,7 @@ import { es, en } from '../../../../../test/helpers/locales.mjs';
 import {
   updatesApplicable,
   showBadge,
-  safeUrl,
+  httpsUrl,
   updateSummary,
   channelOf,
   isPrerelease,
@@ -57,9 +57,9 @@ test('aplicable false (Docker): sin insignia ni tarjeta; null = aún sin respues
   assert.equal(updatesApplicable({ ...NEW, aplicable: true }), true);
 });
 
-test('safeUrl: solo https', () => {
-  assert.equal(safeUrl('https://github.com/x'), 'https://github.com/x');
-  for (const bad of ['javascript:alert(1)', 'http://x', '', null, undefined, 'data:text/html,x']) assert.equal(safeUrl(bad), null);
+test('httpsUrl: solo https', () => {
+  assert.equal(httpsUrl('https://github.com/x'), 'https://github.com/x');
+  for (const bad of ['javascript:alert(1)', 'http://x', '', null, undefined, 'data:text/html,x']) assert.equal(httpsUrl(bad), null);
 });
 
 test('updateSummary: texto del ajuste', () => {

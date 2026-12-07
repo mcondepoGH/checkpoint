@@ -4,7 +4,8 @@ import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import { getNotifications } from '#src/shared/api/notifications.js';
-import { DISMISS_KEY, activateThisDevice, evaluatePrompt, writeKey } from '#src/modules/notifications/lib/device.js';
+import { DISMISS_KEY, activateThisDevice, evaluatePrompt } from '#src/modules/notifications/lib/device.js';
+import { writeKey } from '#src/shared/lib/storage.js';
 
 // Barra presentacional: texto, «Activar» y «Ahora no»; `error` es un error de la API (se traduce al pintar).
 export function PushPromptBar({ busy, error, onEnable, onLater }) {

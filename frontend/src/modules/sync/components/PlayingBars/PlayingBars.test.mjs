@@ -10,8 +10,8 @@ const { mod: m, skip } = await bundle(
   import WatchBar from '#src/modules/sync/components/WatchBar/WatchBar.jsx';
   import PlayingBars from '#src/modules/sync/components/PlayingBars/PlayingBars.jsx';
   import { watchState, NO_WATCHES } from '#src/modules/sync/hooks/useWatches.js';
-  import { SYNC_STATES, clock } from '#src/modules/sync/lib/watch.js';
-  export { React, renderToStaticMarkup, i18n, PlayingBars, watchState, NO_WATCHES, SYNC_STATES, WatchBar, clock };`,
+  import { clock } from '#src/modules/sync/lib/watch.js';
+  export { React, renderToStaticMarkup, i18n, PlayingBars, watchState, NO_WATCHES, WatchBar, clock };`,
   { navigator: true, tag: 'ckpt-playing' },
 );
 const has = (h, s) => h.includes(s);
@@ -30,10 +30,6 @@ test('watchState conserva playing y results y tolera respuestas raras (hub antig
   assert.deepEqual(m.watchState({ now: 'x', watches: [] }).playing, []);
   assert.deepEqual(m.watchState({ playing: 'no', results: 3 }).results, []);
   assert.deepEqual(m.NO_WATCHES.playing, []);
-});
-
-test('estados de resultado cerrados', { skip }, () => {
-  assert.deepEqual(m.SYNC_STATES, ['uploaded', 'downloaded', 'up_to_date', 'missing_dir', 'no_path', 'conflict', 'error']);
 });
 
 test('barra «Jugando en»: idéntica a la vigilancia clásica (con «desde HH:MM»), sin caducidad ni resultado (es/en)', { skip }, () => {

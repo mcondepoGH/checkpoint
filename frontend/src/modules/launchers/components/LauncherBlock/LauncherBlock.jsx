@@ -22,15 +22,10 @@ import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import './_launcher-block.scss';
 import './_launchers.scss';
 import DeviceSelect from '#src/modules/launchers/components/DeviceSelect/DeviceSelect.jsx';
+import { storeOf } from '#src/shared/lib/storage.js';
 import { DEVICE_BADGE_KEY, deviceKind } from '#src/shared/lib/devicekind.js';
 
-const storage = () => {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-};
+const storage = () => storeOf(globalThis.window);
 const defaultUrl = () => (typeof window !== 'undefined' ? window.location.origin : '');
 
 // Subpestaña «Lanzadores»: UN bloque con los selectores de juego y de dispositivo, las pestañas de plataforma (Steam/Lutris/Heroic/Windows)

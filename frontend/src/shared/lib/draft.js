@@ -287,8 +287,6 @@ export function toConfig(draft) {
 export const baseKeyOf = (config) => JSON.stringify(toConfig(fromConfig(config)));
 // ¿Hay cambios pendientes? Solo si el borrador difiere de la config cargada o hay errores locales.
 export const hasChanges = (payloadKey, baseKey, local) => payloadKey !== baseKey || Object.keys(local).length > 0;
-export const isDirty = (draft, config, runtime) =>
-  hasChanges(JSON.stringify(toConfig(draft)), baseKeyOf(config), localErrors(draft, runtime));
 
 // ¿El juego tiene un solo dispositivo? (config guardada: `devices.length === 1`)
 export const isSoloCheckpoint = (game) => (game?.devices?.length ?? 0) === 1;
