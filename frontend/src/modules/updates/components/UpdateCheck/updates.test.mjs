@@ -15,6 +15,7 @@ import {
   RESTART_TIMEOUT_MS,
   restartTimedOut,
   restartWaitMs,
+  shouldReloadOnError,
 } from '#src/shared/lib/updates.js';
 
 import { createI18n } from '#src/shared/lib/i18n.js';
@@ -317,4 +318,10 @@ test('updateSummary: un fallo de la última comprobación no dice «al día»', 
   assert.match(updateSummary({ ...NEW, habilitado: false, error: 'x' }, t), /desactivada/i);
   assert.equal(es.updates.summary.failed, 'No se pudo comprobar si hay actualizaciones.');
   assert.equal(en.updates.summary.failed, 'Could not check for updates.');
+});
+
+test('shouldReloadOnError: recarga con 4xx (sesión perdida) y no con 5xx ni sin respuesta', () => {
+  assert.equal(shouldReloadOnError({ status: 401 }), true);
+  for (const status of [500, 502, 503]) assert.equal(shouldReloadOnError({ status }), false, String(status));
+  for (const e of [new Error('red'), {}, null, undefined, { status: 0 }]) assert.equal(shouldReloadOnError(e), false);
 });

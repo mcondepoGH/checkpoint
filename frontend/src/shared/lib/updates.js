@@ -11,6 +11,10 @@ export function showBadge(info) {
   return !!(info && info.aplicable !== false && info.habilitado !== false && info.hay_actualizacion === true);
 }
 
+// Tras un fallo al consultar durante el reinicio: recargar solo si el hub respondió sin 5xx (un 401 = sesión perdida).
+// Detrás de un proxy, el hub parado da 502/503: hay que seguir esperando; sin status (red) también.
+export const shouldReloadOnError = (e) => !!e && e.status >= 400 && e.status < 500;
+
 // Solo se enlazan URLs https (las notas vienen de fuera: nunca se confía en el esquema).
 export function safeUrl(u) {
   return typeof u === 'string' && /^https:\/\//i.test(u) ? u : null;

@@ -131,8 +131,13 @@ export default function App() {
   }, [stale, dirty, loadConfig]);
 
   const logout = async () => {
-    await apiLogout();
-    setAuthed(false);
+    try {
+      await apiLogout();
+    } catch {
+      /* sin respuesta: se sale igualmente */
+    } finally {
+      setAuthed(false);
+    }
   };
 
   if (authed === null) return <div className="center muted">{t('common.loading')}</div>;

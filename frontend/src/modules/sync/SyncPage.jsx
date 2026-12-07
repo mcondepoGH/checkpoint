@@ -28,6 +28,7 @@ import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
 import Pill from '#src/shared/ui/Pill/Pill.jsx';
 import WatchBar from '#src/modules/sync/components/WatchBar/WatchBar.jsx';
 import { getStatus, runSync } from '#src/shared/api/sync.js';
+import { onRunError } from '#src/modules/sync/lib/run.js';
 
 // Estados con texto propio en el distintivo: clave `sync.state.<resultado>`; otro resultado se muestra tal cual.
 const RES_KEYS = ['conflict', 'partial', 'dry-run', 'skipped'];
@@ -180,7 +181,7 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
         loadStatus();
       };
     } catch (e) {
-      setError(e);
+      onRunError({ setError, setResolving })(e);
     }
   };
 

@@ -10,6 +10,7 @@ import { listOrphans } from '#src/shared/api/orphans.js';
 import DeleteVersionDialog from '#src/modules/versions/components/DeleteVersionDialog/DeleteVersionDialog.jsx';
 import VersionList from '#src/modules/versions/components/VersionList/VersionList.jsx';
 import { nextFocusIndex, runDelete } from '#src/modules/versions/lib/deleteVersion.js';
+import { ifCurrent } from '#src/modules/versions/lib/ifCurrent.js';
 import { watchLatest } from '#src/modules/versions/lib/versionsWatch.js';
 
 // Aviso de datos sin dispositivo ni juego, con enlace a Configuración > General (donde se revisan y se mueven a la papelera).
@@ -41,17 +42,25 @@ export default function Versions({ config, onGoSettings }) {
   const [deleteError, setDeleteError] = useState(null);
   const [orphans, setOrphans] = useState(0); // elementos sin dispositivo ni juego en el hub (aviso con enlace a Configuración)
 
+  // Juego elegido ahora: las respuestas de otro juego (elegido antes y más lento) no se pintan.
+  const gameRef = useRef(game);
+  useEffect(() => {
+    gameRef.current = game;
+    setList([]);
+    setLimit(null);
+  }, [game]);
+  const current = () => gameRef.current;
   const load = (g) =>
     g
       ? listVersions(g)
-          .then(setList)
-          .catch((e) => setMsg({ error: true, body: e }))
+          .then(ifCurrent(current, g, setList))
+          .catch(ifCurrent(current, g, (e) => setMsg({ error: true, body: e })))
       : setList([]);
   const loadLimit = (g) =>
     g
       ? getVersionsLimit(g)
-          .then(setLimit)
-          .catch(() => setLimit(null))
+          .then(ifCurrent(current, g, setLimit))
+          .catch(ifCurrent(current, g, () => setLimit(null)))
       : setLimit(null);
   useEffect(() => {
     load(game);

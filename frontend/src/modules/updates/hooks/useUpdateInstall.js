@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ui } from '#src/shared/lib/errors.js';
 import { getInstallStatus, getUpdates, installUpdate } from '#src/shared/api/updates.js';
-import { phaseFromStatus, reachedVersion, restartTimedOut, restartWaitMs } from '#src/shared/lib/updates.js';
+import { phaseFromStatus, reachedVersion, restartTimedOut, restartWaitMs, shouldReloadOnError } from '#src/shared/lib/updates.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reload = () => globalThis.location.reload();
@@ -26,7 +26,7 @@ export default function useUpdateInstall(target, updateInfo) {
     setPhase('error');
   };
 
-  // Espera a que el hub vuelva (cualquier respuesta HTTP = ya está arriba; un 401 es solo la sesión, perdida al reiniciar).
+  // Espera a que el hub vuelva (una respuesta HTTP sin 5xx = ya está arriba; un 401 es solo la sesión, perdida al reiniciar; un 5xx es el proxy sin hub).
   const waitRestart = useCallback(async () => {
     setPhase('restarting');
     const startedMs = Date.now();
@@ -42,7 +42,7 @@ export default function useUpdateInstall(target, updateInfo) {
           return reload();
         }
       } catch (e) {
-        if (e && e.status) return reload();
+        if (shouldReloadOnError(e)) return reload();
       }
     }
   }, [target, updateInfo]);
