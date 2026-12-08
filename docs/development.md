@@ -44,13 +44,17 @@ python -m pytest -n 0 --cov=app --cov-fail-under=90                       # cobe
 
 ### Hook del líder sin código
 
-`.claude/hooks/leader-no-code.js` (hook `PreToolUse` de Edit, Write, MultiEdit y NotebookEdit, sin dependencias) deniega (salida JSON `permissionDecision: deny`, exit 0) que la sesión principal edite ficheros que no sean `.md`, ni estén bajo `.claude/` (del proyecto o de `$HOME`, mismo directorio montado), ni fuera del proyecto. Con `agent_id` en el JSON (llamada de un subagente) no decide nada, y un JSON inválido o sin ruta tampoco bloquea. La skill `.claude/skills/orchestrator/` describe el reparto líder/agentes. Pruebas: `node --test .claude/hooks/leader-no-code.test.mjs`. Registro en `.claude/settings.json`:
+`.claude/hooks/leader-no-code.js` (hook `PreToolUse` de Edit, Write, MultiEdit y NotebookEdit, sin dependencias) deniega (salida JSON `permissionDecision: deny`, exit 0) que la sesión principal edite ficheros que no sean `.md`, ni estén bajo `.claude/` (del proyecto o de `$HOME`, mismo directorio montado), ni fuera del proyecto, salvo un `Edit` (o un `MultiEdit` con todas sus entradas) cuyo `old_string` y `new_string` tengan cada uno 3 líneas o menos (`s.split('\n').length`); `Write` y `NotebookEdit` siguen denegados. Con `agent_id` en el JSON (llamada de un subagente) no decide nada, y un JSON inválido o sin ruta tampoco bloquea. La skill `.claude/skills/orchestrator/` describe el reparto líder/agentes. Pruebas: `node --test .claude/hooks/leader-no-code.test.mjs`. Registro en `.claude/settings.json`:
 
 ```json
 { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [ { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/leader-no-code.js\"" } ] }
 ```
 
 (añádelo como entrada nueva de `hooks.PreToolUse`, junto a la de Bash).
+
+### Hook de TDD del implementer
+
+`.claude/hooks/tdd-gate.js` (hook `PreToolUse` de Edit, Write y MultiEdit, sin dependencias) obliga al agente implementer a escribir primero el test: deniega (salida JSON `permissionDecision: deny`, exit 0) editar un fichero de código (`.py .js .jsx .ts .tsx .mjs .cjs .mts .cts`) mientras ese `agent_id` no haya tocado antes un fichero de test (ruta con segmento `tests`, `test` o `__tests__`, o nombre `test_*.py`, `*_test.py`, `*.test.*`, `*.spec.*`); al tocarlo crea la marca `$TMPDIR/tdd-gate/<agent_id>`. Otros ficheros (md, json, yml, css, html, toml, sh, Dockerfile...), llamadas sin `agent_id` o sin ruta y cualquier error del hook no bloquean. Se registra en el frontmatter de `.claude/agents/implementer.md` (`hooks:`), no en `.claude/settings.json`, para que corra solo dentro de ese subagente. Pruebas: `node --test .claude/hooks/tdd-gate.test.mjs`.
 
 ### Barreras de git y CI (plugin repo-warden)
 

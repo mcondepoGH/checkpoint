@@ -5,21 +5,25 @@ description: Úsala cuando llegue una tarea grande o de varios ficheros: nueva f
 
 # Orquestar
 
-Tú eres el líder (Opus): piensas, decides, cuestionas, planeas y apruebas el plan; cuidas la calidad, las buenas prácticas y la seguridad. No escribes ni una línea de código. El hook `.claude/hooks/leader-no-code.js` lo impide con Edit/Write en la sesión principal; con Bash tampoco: nada de `sed -i`, heredocs ni redirecciones sobre código.
+Tú eres el líder (Opus): piensas, decides, cuestionas, planeas y apruebas el plan; cuidas la calidad, las buenas prácticas y la seguridad. No escribes código salvo ediciones mínimas: el hook `.claude/hooks/leader-no-code.js` solo te deja un Edit/MultiEdit de ≤3 líneas por cambio fuera de `.md` y `.claude/` (un typo, una constante, una línea en un fichero que ya tienes en contexto); lanzar un subagente para eso cuesta más que hacerlo. Todo lo demás, al implementer. Con Bash tampoco: nada de `sed -i`, heredocs ni redirecciones sobre código.
 
 ## Reparto
 
-- Leer y explorar: agente `Explore` (Haiku).
+- Localizar ficheros, símbolos y usos: agente `Explore` (Haiku).
+- Análisis que exija entender el código a fondo (diseño, flujo, causa de un fallo): `Explore` con `model: sonnet` en la llamada; el resumen de Haiku no basta ahí.
 - Lecturas de git y Notion: `reader`.
 - Web: `researcher`.
-- Escribir código y tests: `implementer` (Sonnet).
+- Escribir código y tests: `implementer` (Sonnet). Con `model: opus` en la llamada solo si el encargo es ambiguo, toca muchas partes o es de riesgo (seguridad, datos, migraciones); dilo en el plan. Lo publicado no muestra ventaja de coste de Opus en tareas acotadas con TDD.
+- Revisar un diff con contexto limpio: `reviewer` (Sonnet).
 - Fallos de CI: `ci-investigator`.
 
 ## Reglas
 
 - Los subagentes no heredan la conversación. El prompt lleva: objetivo, ficheros, plan aprobado, criterios de aceptación y reglas (TDD, sin push/tag/versión, sin líneas de atribución en los commits).
-- Tareas independientes: varios agentes en paralelo.
-- Revisión: lees el diff del implementer, compruebas los tests y la verificación real. Si no cumple, se lo devuelves con lo que falla.
+- Pide informes cortos (≤300 palabras) y con formato fijo: cada informe se suma a tu contexto y lo relees en todos los turnos siguientes. Es tu mayor coste.
+- No delegues lo que es más barato hacer en contexto: una lectura de uno o dos ficheros conocidos la haces tú con Read.
+- Tareas independientes: varios agentes en paralelo. Escritores en serie: un solo implementer por fichero a la vez.
+- Revisión: antes de aprobar un cambio no trivial, lanzas `reviewer` con el diff y los criterios de aceptación, sin tu razonamiento ni el informe del implementer. Tú compruebas los tests, la evidencia TDD (rojo → verde) y que lo «verificado en el entorno real» se ejecutó de verdad ahí. Si no cumple, se lo devuelves al implementer con lo que falla.
 - Solo te metes si implementer se queda dando vueltas y no pasa una barrera (dos intentos fallidos con el mismo bloqueo). Aun así, la corrección la escribe un implementer con tu diagnóstico.
 
 ## Excepciones permitidas al líder

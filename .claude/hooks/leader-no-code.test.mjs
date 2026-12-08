@@ -70,3 +70,65 @@ test('sin ruta: permite', () => {
   permitido(call({ tool_input: {} }));
   permitido(run('{}'));
 });
+
+const L = (n) => Array.from({ length: n }, (_, i) => `l${i}`).join('\n');
+const edit = (o, n, extra = {}) =>
+  call({ tool_input: { file_path: '/workspace/backend/app/x.py', old_string: L(o), new_string: L(n), ...extra } });
+test('Edit de 3/3 líneas en código: permite', () => {
+  permitido(edit(3, 3));
+});
+test('Edit con 4 líneas en old_string: deniega', () => {
+  denegado(edit(4, 1));
+});
+test('Edit con 4 líneas en new_string: deniega', () => {
+  denegado(edit(1, 4));
+});
+test('Edit sin campos o no string: deniega', () => {
+  denegado(call({ tool_input: { file_path: '/workspace/backend/app/x.py', old_string: 'a' } }));
+  denegado(call({ tool_input: { file_path: '/workspace/backend/app/x.py', old_string: 1, new_string: 2 } }));
+});
+test('MultiEdit con todas las entradas cortas: permite', () => {
+  permitido(
+    call({
+      tool_name: 'MultiEdit',
+      tool_input: {
+        file_path: '/workspace/backend/app/x.py',
+        edits: [{ old_string: L(3), new_string: L(1) }, { old_string: 'a', new_string: 'b' }],
+      },
+    }),
+  );
+});
+test('MultiEdit con una entrada larga: deniega', () => {
+  denegado(
+    call({
+      tool_name: 'MultiEdit',
+      tool_input: {
+        file_path: '/workspace/backend/app/x.py',
+        edits: [{ old_string: 'a', new_string: 'b' }, { old_string: L(4), new_string: 'b' }],
+      },
+    }),
+  );
+});
+test('MultiEdit sin edits: deniega', () => {
+  denegado(call({ tool_name: 'MultiEdit', tool_input: { file_path: '/workspace/backend/app/x.py' } }));
+});
+test('Write corto en código: deniega', () => {
+  denegado(call({ tool_name: 'Write', tool_input: { file_path: '/workspace/backend/app/x.py', content: 'a' } }));
+});
+test('subagente con Edit largo: permite', () => {
+  permitido(call({ agent_id: 'a1', tool_input: { file_path: '/workspace/backend/app/x.py', old_string: L(9), new_string: L(9) } }));
+});
+test('Edit con old_string vacío (Write encubierto): deniega', () => {
+  denegado(call({ tool_input: { file_path: '/workspace/backend/app/x.py', old_string: '', new_string: 'a' } }));
+});
+test('MultiEdit con una entrada de old_string vacío: deniega', () => {
+  denegado(
+    call({
+      tool_name: 'MultiEdit',
+      tool_input: {
+        file_path: '/workspace/backend/app/x.py',
+        edits: [{ old_string: 'a', new_string: 'b' }, { old_string: '', new_string: 'b' }],
+      },
+    }),
+  );
+});
