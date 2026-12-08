@@ -24,6 +24,8 @@ Tú eres el líder (Opus): piensas, decides, cuestionas, planeas y apruebas el p
 - No delegues lo que es más barato hacer en contexto: una lectura de uno o dos ficheros conocidos la haces tú con Read.
 - Tareas independientes: varios agentes en paralelo. Escritores en serie: un solo implementer por fichero a la vez.
 - Revisión: antes de aprobar un cambio no trivial, lanzas `reviewer` con el diff y los criterios de aceptación, sin tu razonamiento ni el informe del implementer. Tú compruebas los tests, la evidencia TDD (rojo → verde) y que lo «verificado en el entorno real» se ejecutó de verdad ahí. Si no cumple, se lo devuelves al implementer con lo que falla.
+- Prueba visual (Playwright MCP): la hace un subagente Sonnet (`researcher` o `implementer` sin editar), que carga `warden-visual-testing`, recorre una tabla entrada × salida (cada entidad × cada botón, Escape, guardar, descartar) y devuelve la tabla con lo no probado y las rutas de las capturas. Tú no navegas: cada clic en tu sesión relee todo tu contexto.
+- Una tarea por sesión: al cerrar una (publicar, refinar, desarrollar), propón `/clear` antes de la siguiente; el contexto heredado se relee en cada llamada.
 - Solo te metes si implementer se queda dando vueltas y no pasa una barrera (dos intentos fallidos con el mismo bloqueo). Aun así, la corrección la escribe un implementer con tu diagnóstico.
 
 ## Excepciones permitidas al líder
