@@ -214,6 +214,21 @@
     },
     "orphansGo": "Review in Settings"
   },
+  "removeDialog": {
+    "titleGame": "Delete {game}?",
+    "titleDevice": "Delete the device {device}?",
+    "usedBy": "Used by: {games}. Those games will lose this device and you will have to pick another.",
+    "body": {
+      "one": "It has {count} saved checkpoint.",
+      "other": "It has {count} saved checkpoints."
+    },
+    "bodyUnknown": "It has saved checkpoints.",
+    "keep": "Keep them",
+    "trash": "Move to trash",
+    "cancel": "Cancel",
+    "remove": "Delete",
+    "trashFailed": "The configuration was saved, but the data of what you removed could not be moved to the trash. You can do it from Orphans."
+  },
   "orphans": {
     "title": "Data without an assigned device",
     "intro": "This data is still in the hub, but it no longer belongs to any device or game in the configuration (for example, from a device or game that was deleted). Nothing is deleted automatically: you can move it to the trash, where it is kept for {days} days before it is deleted for good and from where you can restore it.",
@@ -304,7 +319,6 @@
     "games": "Games",
     "addGame": "Add game",
     "needOne": "Define (and name) at least one device to add games.",
-    "delDevice": "The device {device} is used by: {games}.\nThose games will lose this device and you will need to choose another. Delete it?",
     "bar": {
       "aria": "Settings actions",
       "errorsAria": {

@@ -3,7 +3,7 @@ import { validateConfig } from '#src/shared/api/config.js';
 import { baseKeyOf, fromConfig, hasChanges, localErrors, toConfig, withSavedVersions } from '#src/shared/lib/draft.js';
 
 // Borrador de Configuración: estado editable, validación en vivo contra el backend y aviso de cambios sin guardar.
-// `onVersionChange` se llama (durante el render) cada vez que llega una versión nueva de la config.
+// `onVersionChange` se llama (durante el render) cada vez que llega una versión nueva de la config; recibe `true` si el borrador se conservó (`keepDraft`).
 // `keepDraft` (ref): si vale true, la próxima versión nueva no descarta el borrador, solo toma el límite de versiones guardado
 // (lo guarda «Versiones guardadas» en General por su cuenta y no debe borrar lo que se edita en Biblioteca).
 export default function useConfigDraft({ loaded, runtime, onDirty, onVersionChange = () => {}, keepDraft = null }) {
@@ -17,11 +17,12 @@ export default function useConfigDraft({ loaded, runtime, onDirty, onVersionChan
   const [draftVersion, setDraftVersion] = useState(loaded.version);
   if (draftVersion !== loaded.version) {
     setDraftVersion(loaded.version);
+    const kept = !!keepDraft?.current;
     if (keepDraft?.current) {
       keepDraft.current = false;
       setDraft((d) => withSavedVersions(d, loaded.config));
     } else setDraft(fromConfig(loaded.config));
-    onVersionChange();
+    onVersionChange(kept);
   }
 
   const local = useMemo(() => localErrors(draft, runtime), [draft, runtime]);

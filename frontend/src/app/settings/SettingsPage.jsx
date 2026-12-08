@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { diffConfig, testDevice as testDeviceApi } from '#src/shared/api/config.js';
-import { deviceId, errorsFor, fromConfig, gamesUsing, idOf, nameOf, pathsOf, removeDevice } from '#src/shared/lib/draft.js';
+import { deviceCheckpoints, markTrash as markTrashIn } from '#src/modules/library/index.js';
+import { listVersions } from '#src/modules/versions/index.js';
+import { deviceId, errorsFor, fromConfig, idOf, nameOf, pathsOf, removeDevice } from '#src/shared/lib/draft.js';
 import useConfigDraft from '#src/shared/hooks/useConfigDraft.js';
 import SaveDialog from '#src/app/settings/SaveDialog.jsx';
 import YamlDialog from '#src/app/settings/YamlDialog.jsx';
@@ -11,6 +13,7 @@ import { errorText, fieldErrorText, ui } from '#src/shared/lib/errors.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
+import RemoveDialog from '#src/shared/ui/RemoveDialog/RemoveDialog.jsx';
 import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import { installedVersion } from '#src/shared/lib/updates.js';
 import General from './GeneralTab.jsx';
@@ -46,12 +49,16 @@ export default function Settings({
   const [msg, setMsg] = useState(null); // {ok?, body}: `body` es un error de la API o un mensaje {code} (se traduce al pintar)
   const [busy, setBusy] = useState(false);
   const [staleDiff, setStaleDiff] = useState(null);
+  const [trash, setTrash] = useState({ games: [], devices: [] }); // antes del borrador: su recarga lo vacía
   const keepDraft = useRef(false); // el próximo guardado es el de «Versiones guardadas»: el borrador de Biblioteca se conserva
   const { draft, setDraft, errors, validating, local, hasLocal, payload, dirty, patch } = useConfigDraft({
     loaded,
     runtime,
     onDirty,
-    onVersionChange: () => setStaleDiff(null),
+    onVersionChange: (kept) => {
+      setStaleDiff(null);
+      if (!kept) setTrash({ games: [], devices: [] }); // el borrador se reinició: lo apuntado ya no aplica
+    },
     keepDraft,
   });
   const [sub, setSub] = useState(firstUse ? 'library' : 'general');
@@ -97,16 +104,33 @@ export default function Settings({
       })),
     [draft],
   );
-  const delDevice = (dev) => {
-    const used = gamesUsing(draft, dev.key);
-    if (
-      used.length &&
-      !window.confirm(
-        t('settings.delDevice', { device: dev.name || t('common.unnamed'), games: used.map((n) => n || t('common.unnamed')).join(', ') }),
-      )
-    )
-      return;
-    setDraft((d) => removeDevice(d, dev.key));
+  // Dispositivo en trámite de quitar ({dev, used, count}) y lo que se moverá a la papelera al guardar ({games, devices}: ids).
+  const [removing, setRemoving] = useState(null);
+  const markTrash = (kind, id) => setTrash((tr) => markTrashIn(tr, kind, id));
+  const checking = useRef(false);
+  // Con checkpoints o con juegos que lo usan sale el popup (sustituye al confirm); si no, se quita sin preguntar.
+  const delDevice = async (dev) => {
+    if (checking.current || removing) return; // ya hay una consulta o un popup en curso
+    checking.current = true;
+    const using = draft.games.filter((g) => g.a === dev.key || g.b === dev.key);
+    const used = using.map((g) => g.name || t('common.unnamed'));
+    let count = 0;
+    if (dev.id) {
+      try {
+        const lists = await Promise.all(using.filter((g) => g.id).map((g) => listVersions(g.id)));
+        count = deviceCheckpoints(lists, dev.id);
+      } catch {
+        count = null; // sin número: el popup sale igual para no perder la opción
+      }
+    }
+    checking.current = false;
+    if (count === 0 && !used.length) setDraft((d) => removeDevice(d, dev.key));
+    else setRemoving({ dev, used, count });
+  };
+  const dropDevice = (trashIt) => {
+    if (trashIt && removing.dev.id) markTrash('devices', removing.dev.id);
+    setDraft((d) => removeDevice(d, removing.dev.key));
+    setRemoving(null);
   };
 
   const testDevice = async (dev) => {
@@ -141,9 +165,10 @@ export default function Settings({
     }
   };
 
-  const applied = (r, text) => {
+  const applied = (r, text, warn) => {
     setDialog(null);
-    setMsg({ ok: true, body: text });
+    setTrash({ games: [], devices: [] });
+    setMsg(warn ? { body: warn } : { ok: true, body: text });
     onApplied({ version: r.version, config: r.config });
   };
 
@@ -242,6 +267,8 @@ export default function Settings({
                 tests={tests}
                 onTest={testDevice}
                 onDelDevice={delDevice}
+                onTrashMark={markTrash}
+                listVersions={listVersions}
                 active={sub === 'library'}
                 onReload={onReload}
                 bar={{
@@ -255,6 +282,7 @@ export default function Settings({
                   onYaml: () => setDialog({ kind: 'yaml', config: payload }),
                   onDiscard: () => {
                     setDraft(fromConfig(loaded.config));
+                    setTrash({ games: [], devices: [] });
                     setMsg(null);
                   },
                   onSave: openSave,
@@ -272,12 +300,23 @@ export default function Settings({
           config={dialog.config}
           diff={dialog.diff}
           baseVersion={loaded.version}
-          onSaved={(r) => applied(r, ui('settings.saved'))}
+          trash={trash}
+          onSaved={(r, warn) => applied(r, ui('settings.saved'), warn)}
           onReload={() => {
             setDialog(null);
             onReload();
           }}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {removing && (
+        <RemoveDialog
+          title={t('removeDialog.titleDevice', { device: removing.dev.name || t('common.unnamed') })}
+          usedBy={removing.used.length ? t('removeDialog.usedBy', { games: removing.used.join(', ') }) : null}
+          count={removing.count}
+          onCancel={() => setRemoving(null)}
+          onKeep={() => dropDevice(false)}
+          onTrash={() => dropDevice(true)}
         />
       )}
       {dialog?.kind === 'yaml' && <YamlDialog config={dialog.config} onClose={() => setDialog(null)} />}

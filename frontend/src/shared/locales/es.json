@@ -214,6 +214,21 @@
     },
     "orphansGo": "Revisar en Configuración"
   },
+  "removeDialog": {
+    "titleGame": "¿Eliminar {game}?",
+    "titleDevice": "¿Eliminar el dispositivo {device}?",
+    "usedBy": "Lo usan: {games}. Esos juegos perderán este dispositivo y deberás elegir otro.",
+    "body": {
+      "one": "Tiene {count} checkpoint guardado.",
+      "other": "Tiene {count} checkpoints guardados."
+    },
+    "bodyUnknown": "Tiene checkpoints guardados.",
+    "keep": "Mantenerlos",
+    "trash": "Mover a la papelera",
+    "cancel": "Cancelar",
+    "remove": "Eliminar",
+    "trashFailed": "Se guardó la configuración, pero no se pudieron mover a la papelera los datos de lo eliminado. Puedes hacerlo desde Huérfanos."
+  },
   "orphans": {
     "title": "Datos sin dispositivo asignado",
     "intro": "Estos datos siguen en el hub, pero ya no pertenecen a ningún dispositivo ni juego de la configuración (por ejemplo, de un dispositivo o un juego que se borró). Nada se borra solo: puedes moverlos a la papelera, donde se conservan {days} días antes de borrarse del todo y desde donde puedes restaurarlos.",
@@ -304,7 +319,6 @@
     "games": "Juegos",
     "addGame": "Añadir juego",
     "needOne": "Define (y nombra) al menos un dispositivo para añadir juegos.",
-    "delDevice": "El dispositivo {device} lo usan: {games}.\nEsos juegos perderán este dispositivo y deberás elegir otro. ¿Eliminarlo?",
     "bar": {
       "aria": "Acciones de configuración",
       "errorsAria": {

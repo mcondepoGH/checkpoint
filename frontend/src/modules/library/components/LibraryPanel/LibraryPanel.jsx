@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
 import DeviceCard from '#src/modules/library/components/DeviceCard/DeviceCard.jsx';
 import GameCard from '#src/modules/library/components/GameCard/GameCard.jsx';
 import PairingRequests from '#src/modules/library/components/PairingRequests/PairingRequests.jsx';
 import SteamSuggestions from '#src/modules/library/components/SteamSuggestions/SteamSuggestions.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
+import RemoveDialog from '#src/shared/ui/RemoveDialog/RemoveDialog.jsx';
 import { blankDevice, blankGame, canOfferLocal, deviceId, idOf, nameOf, renamed } from '#src/shared/lib/draft.js';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 import './_library-panel.scss';
@@ -23,11 +24,32 @@ export default function LibraryPanel({
   tests,
   onTest,
   onDelDevice,
+  onTrashMark = () => {},
+  listVersions = async () => [], // lo inyecta la pantalla (un módulo no importa a otro)
   dirty,
   active = true,
   onReload = () => {},
 }) {
   const { t } = useI18n();
+  const [removing, setRemoving] = useState(null); // {game, count}: count null si no se pudo listar
+  const checking = useRef(false);
+  const removeGame = (g) => setDraft((d) => ({ ...d, games: d.games.filter((x) => x.key !== g.key) }));
+  // Un juego con checkpoints pregunta qué hacer con ellos (la decisión se aplica al guardar); sin ellos (o sin guardar aún) se quita sin preguntar.
+  const askRemove = async (g) => {
+    if (!g.id) return removeGame(g);
+    if (checking.current || removing) return; // ya hay una consulta o un popup en curso
+    checking.current = true;
+    let count = null;
+    try {
+      count = (await listVersions(g.id)).length;
+    } catch {
+      /* sin número: el popup sale igual para no perder la opción */
+    } finally {
+      checking.current = false;
+    }
+    if (count === 0) removeGame(g);
+    else setRemoving({ game: g, count });
+  };
   const noNamed = draft.devices.filter((d) => d.name).length < 1;
   return (
     <>
@@ -100,11 +122,27 @@ export default function LibraryPanel({
               idText={idOf(g, 'juego')}
               renamed={renamed(g)}
               onChange={(p) => patch('games', g.key, p)}
-              onRemove={() => setDraft((d) => ({ ...d, games: d.games.filter((x) => x.key !== g.key) }))}
+              onRemove={() => askRemove(g)}
             />
           ))}
         </div>
       </div>
+      {removing && (
+        <RemoveDialog
+          title={t('removeDialog.titleGame', { game: removing.game.name || t('common.unnamed') })}
+          count={removing.count}
+          onCancel={() => setRemoving(null)}
+          onKeep={() => {
+            removeGame(removing.game);
+            setRemoving(null);
+          }}
+          onTrash={() => {
+            onTrashMark('games', removing.game.id);
+            removeGame(removing.game);
+            setRemoving(null);
+          }}
+        />
+      )}
     </>
   );
 }

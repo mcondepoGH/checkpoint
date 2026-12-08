@@ -7,10 +7,11 @@ import { ui } from '#src/shared/lib/errors.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import { diffConfig, saveConfig } from '#src/shared/api/config.js';
+import { moveNotice, pendingTrash, trashRemoved } from '#src/modules/library/index.js';
 
 // Vista previa + confirmación de guardado. Ante 409 (config.yaml cambió por fuera) vuelve a calcular
 // el diff contra la versión nueva del fichero y deja confirmar o recargar.
-export default function SaveDialog({ config, diff: initial, baseVersion, onSaved, onReload, onClose }) {
+export default function SaveDialog({ config, diff: initial, baseVersion, trash, onSaved, onReload, onClose }) {
   const { t } = useI18n();
   const [diff, setDiff] = useState(initial);
   const [base, setBase] = useState(baseVersion);
@@ -23,7 +24,10 @@ export default function SaveDialog({ config, diff: initial, baseVersion, onSaved
     setError(null);
     try {
       const r = await saveConfig(config, base);
-      onSaved(r);
+      // Lo quitado con «Mover a la papelera» ya es huérfano: se mueve y, si algo falla, se avisa (la config ya está guardada).
+      const moved = await trashRemoved(pendingTrash(trash, config));
+      const warn = moved.error ? ui('removeDialog.trashFailed') : moved.skipped.length ? moveNotice(moved).body : null;
+      onSaved(r, warn);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         try {

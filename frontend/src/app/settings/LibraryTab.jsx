@@ -18,6 +18,8 @@ export default function Library({
   tests,
   onTest,
   onDelDevice,
+  onTrashMark,
+  listVersions,
   bar,
   active = true,
   onReload = () => {},
@@ -37,6 +39,8 @@ export default function Library({
         tests={tests}
         onTest={onTest}
         onDelDevice={onDelDevice}
+        onTrashMark={onTrashMark}
+        listVersions={listVersions}
         dirty={bar.dirty}
         active={active}
         onReload={onReload}

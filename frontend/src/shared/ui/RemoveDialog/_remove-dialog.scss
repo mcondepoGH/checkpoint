@@ -1,0 +1,4 @@
+// Pie de RemoveDialog: sin el fondo liso del pie fijo de los diálogos, para que se vea el degradado del modal.
+.dialog > .row.end.remove-actions {
+  background: transparent;
+}
