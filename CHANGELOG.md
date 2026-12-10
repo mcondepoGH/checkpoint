@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.12.2 (2026-12-10)
+
+Consolida la versión preliminar 2.12.2-rc.1. Incluye el cliente Linux 0.2.2.
+
+### Correcciones
+
+- Sincronizar: un cuerpo que no es JSON válido en `POST /api/sync/{juego}` da ahora un error 400 («el cuerpo no es un JSON válido») en vez de tomarse por vacío; antes, una simulación (`dry_run`) con el cuerpo roto sincronizaba de verdad.
+- Versiones: la copia de una versión del hub (al subir un ganador y al restaurar) se hace en una carpeta temporal y solo aparece al terminar. Si la copia falla (disco lleno, permisos), ya no queda una versión a medias en la lista ni se toca el hub.
+- Cliente Linux 0.2.2: `checkpoint run` espera a que el juego se cierre antes de la sincronización final cuando el lanzador sale antes que el juego, y `checkpoint watch` arranca aunque el hub esté caído y carga los juegos en cuanto vuelve.
+
 ## 2.12.2-rc.1 (2026-12-10)
 
 Incluye el cliente Linux 0.2.2.
