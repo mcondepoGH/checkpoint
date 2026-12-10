@@ -3,11 +3,13 @@
 - PÚBLICA, sin key ni sesión (`POST /requests`, `GET /requests/{id}`): es el ÚNICO endpoint de Checkpoint sin
   credencial previa. Mitigaciones en `service.py` (límites por IP y globales, caducidad, secretos largos) y
   aquí (fallos de secreto cuentan para el bloqueo por IP).
+- PÚBLICA con token de un solo uso (`POST /redeem`, cabecera `X-Pairing-Token`): canjea el token que creó la web
+  por la key `ckd_`. Mismo bloqueo por IP que la consulta.
 - CON SESIÓN (cookie + Origin en las escrituras, como `/api/devices/{id}/apikey`): listar, aceptar y rechazar.
 
 El secreto de la solicitud viaja en la cabecera `X-Pairing-Secret` y NUNCA en la URL: las URL acaban en logs de
 accesos, de proxies inversos, en el historial y en `Referer`; una cabecera no. Todas las respuestas llevan
-`Cache-Control: no-store`. Documentación en `docs.py`."""
+`Cache-Control: no-store`. El token de vinculación, igual: solo en `X-Pairing-Token`. Documentación en `docs.py`."""
 
 import logging
 from typing import Optional
@@ -85,6 +87,43 @@ def request_status(
         raise ApiError(404, "err.pairing.request_unknown")
     ctx.auth.pair_ok(ip)
     return res
+
+
+@public.post("/redeem", **docs.PAIRING_REDEEM)
+async def redeem_token(
+    request: Request,
+    token: Optional[str] = Header(None, alias="X-Pairing-Token", max_length=256, include_in_schema=False),
+    ctx: AppContext = Depends(get_ctx),
+):
+    ip = client_ip(request)
+    _blocked(ctx, ip)
+    body = await _small_json(request)
+    try:
+        res = await run_in_threadpool(ctx.pairing.redeem, token, body.get("os"), body.get("agent"))
+    except InvalidConfig as e:  # mismo cuerpo que `PUT /api/config`
+        return error_response(422, "err.main.config_invalid", extra={"errors": e.errors})
+    if res is None:  # inexistente, usado, caducado o revocado: MISMA respuesta, y cuenta como fallo
+        ctx.auth.pair_fail(ip)
+        api_log.debug("pairing: canje fallido ip=%s", ip)
+        raise ApiError(404, "err.pairing.request_unknown")
+    ctx.auth.pair_ok(ip)
+    return res
+
+
+@session.post("/tokens", status_code=201, **docs.PAIRING_TOKEN_CREATE)
+async def create_token(request: Request, ctx: AppContext = Depends(get_ctx)):
+    body = await _small_json(request)
+    return ctx.pairing.create_token(body.get("name"))
+
+
+@session.get("/tokens/{token_id}", **docs.PAIRING_TOKEN_STATUS)
+def token_status(token_id: str = Path(max_length=64), ctx: AppContext = Depends(get_ctx)):
+    return ctx.pairing.token_status(token_id)
+
+
+@session.delete("/tokens/{token_id}", status_code=204, **docs.PAIRING_TOKEN_REVOKE)
+def revoke_token(token_id: str = Path(max_length=64), ctx: AppContext = Depends(get_ctx)):
+    ctx.pairing.revoke_token(token_id)
 
 
 @session.get("", **docs.PAIRING_LIST)

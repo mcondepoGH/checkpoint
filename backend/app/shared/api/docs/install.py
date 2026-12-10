@@ -14,7 +14,12 @@ from fastapi.routing import APIRoute
 
 from app.core import settings
 from app.core.errors import ApiError
-from app.shared.api.docs.common import COOKIE_NAME, SECURITY_PAIRING, SECURITY_SESSION
+from app.shared.api.docs.common import (
+    COOKIE_NAME,
+    SECURITY_PAIRING,
+    SECURITY_PAIRING_REDEEM,
+    SECURITY_SESSION,
+)
 
 SECURITY = "bearerAuth"  # un solo Bearer: la key de USUARIO (`ck_...`) o la de DISPOSITIVO http (`ckd_...`)
 # Qué key acepta cada ruta publicada (debe coincidir con la dependencia de `modules/hook/router.py` y `modules/games/router.py`):
@@ -31,12 +36,15 @@ KEY_KINDS = {
     "/api/hook/{game}/resolution": "device",
     "/api/games": "any",
     # Vinculación de dispositivos (`modules/pairing/router.py`): "public" = sin credencial (único caso), "pairing_secret" =
-    # secreto de la solicitud en `X-Pairing-Secret`, "session" = cookie de sesión web.
+    # secreto de la solicitud en `X-Pairing-Secret`, "pairing_token" = token de un solo uso en `X-Pairing-Token`, "session" = cookie de sesión web.
     "/api/pairing/requests": "public",
     "/api/pairing/requests/{request_id}": "pairing_secret",
     "/api/pairing/pending": "session",
     "/api/pairing/pending/{request_id}/accept": "session",
     "/api/pairing/pending/{request_id}/reject": "session",
+    "/api/pairing/pending/tokens": "session",
+    "/api/pairing/pending/tokens/{token_id}": "session",
+    "/api/pairing/redeem": "pairing_token",
     # Asociación de juegos de Steam (`modules/steam/router.py`): la Deck con su key `ckd_`; la web con sesión.
     "/api/steam/library": "device",
     "/api/steam/games": "device",
@@ -58,6 +66,8 @@ KEY_NOTES = {
     "de solicitudes pendientes y caducidad de 10 min (ver «Vinculación de dispositivos» arriba).",
     "pairing_secret": "**Credencial:** el secreto de la solicitud, en la cabecera `X-Pairing-Secret` (nunca en la URL). "
     "No vale una key ni la sesión, y el código de 6 dígitos tampoco.",
+    "pairing_token": "**Credencial:** el token de vinculación de un solo uso, en la cabecera `X-Pairing-Token` "
+    "(nunca en la URL). No vale una key ni la sesión.",
     "session": "**Credencial:** la sesión web (cookie `checkpoint_session`; las escrituras comprueban `Origin`). Una API "
     "key no vale aquí.",
 }
@@ -141,6 +151,13 @@ def patch_schema(schema: dict) -> None:
         "description": "Secreto de la solicitud de vinculación (`secret` de `POST /api/pairing/requests`). Solo vale en "
         "la consulta de esa solicitud; va en cabecera y nunca en la URL.",
     }
+    schemes[SECURITY_PAIRING_REDEEM] = {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Pairing-Token",
+        "description": "Token de vinculación de un solo uso (`token` de `POST /api/pairing/pending/tokens`). Solo vale "
+        "en `POST /api/pairing/redeem`; va en cabecera y nunca en la URL.",
+    }
     schemes[SECURITY_SESSION] = {
         "type": "apiKey",
         "in": "cookie",
@@ -150,6 +167,7 @@ def patch_schema(schema: dict) -> None:
     security = {
         "public": [],
         "pairing_secret": [{SECURITY_PAIRING: []}],
+        "pairing_token": [{SECURITY_PAIRING_REDEEM: []}],
         "session": [{SECURITY_SESSION: []}],
         "user": [{SECURITY: []}],  # solo `ck_`
         "device": [{SECURITY: []}],  # solo `ckd_`

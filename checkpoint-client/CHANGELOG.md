@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+### Novedades
+
+- **`link --token <token>`:** vincula canjeando un token de un solo uso del hub (sin código de 6 dígitos) y deja instalado el arranque automático (systemd --user o Tarea Programada), sin `install` aparte. No admite `--name` (el nombre lo fija el hub). El token nunca se imprime ni se guarda.
+- **`link --no-install`:** vincula sin instalar el arranque automático.
+- **`link` sin token** pregunta al final `¿Instalar el arranque automático? [S/n]` en una terminal interactiva; sin ella no pregunta ni instala y indica `checkpoint-client install`.
+
 ## 0.2.3 - 2026-12-10 (con el hub 2.12.3-rc.1)
 
 ### Correcciones

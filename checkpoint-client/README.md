@@ -56,6 +56,18 @@ checkpoint-client link http://192.168.1.10:8088
 
 Muestra un código de 6 dígitos. Acéptalo en el hub (Configuración > Biblioteca > Solicitudes de vinculación). La clave `ckd_` se guarda una sola vez (ver «Dónde se guarda la clave»); nunca se imprime. `checkpoint-client unlink` la borra de este equipo (la revocación real se hace en el hub, en Dispositivos).
 
+Al terminar, en una terminal interactiva pregunta `¿Instalar el arranque automático? [S/n]` (Intro, `s` o `y` instalan). Sin terminal interactiva no pregunta ni instala: ejecuta `checkpoint-client install` después. `--no-install` vincula sin preguntar ni instalar.
+
+### Comando de una línea desde el hub
+
+El hub genera el comando completo con un token de un solo uso (caduca y deja de valer al usarlo):
+
+```bash
+checkpoint-client link http://192.168.1.10:8088 --token <token>
+```
+
+Canjea el token (sin código de 6 dígitos), vincula este equipo con el nombre que fija el hub y deja instalado el arranque automático (systemd --user en Linux, Tarea Programada en Windows), sin ejecutar `install` aparte. `--token` no admite `--name`. Con `--no-install` solo vincula. Si la instalación falla, la vinculación queda hecha y el comando termina con error: repite `checkpoint-client install`. Si el token no vale, genera otro en el hub.
+
 ## Windows
 
 Esta guía te lleva paso a paso desde descargar el programa hasta sincronizar tus juegos. Está probada en un Windows real con la versión 2.6.0-rc.5.

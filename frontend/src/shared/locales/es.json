@@ -433,6 +433,27 @@
       "help": "Este dispositivo se conecta él solo al hub; no hace falta SSH."
     }
   },
+  "addDevice": {
+    "title": "Añadir dispositivo",
+    "optClient": "Equipo con el cliente",
+    "optClientHint": "Linux o Windows, se vincula con un comando",
+    "optManual": "SSH o carpeta local",
+    "optManualHint": "Tarjeta para rellenar a mano",
+    "choose": "Tipo de dispositivo",
+    "next": "Continuar",
+    "name": "Nombre del equipo",
+    "generate": "Generar comando",
+    "generating": "Generando…",
+    "run": "Ejecuta esto en el equipo (con el cliente instalado):",
+    "commandLabel": "Comando de vinculación",
+    "copyWhat": "comando",
+    "footer": "Un solo uso · caduca en {time} · deja el arranque automático instalado.",
+    "install": "¿Sin el cliente? Cómo instalarlo",
+    "waiting": "Esperando al equipo…",
+    "linked": "{name} vinculado.",
+    "linkedDirty": "{name} vinculado, pero tienes cambios sin guardar y la lista no se ha recargado. Guarda o descarta tus cambios para ver el dispositivo.",
+    "expired": "El comando ha caducado. Genera otro."
+  },
   "pairing": {
     "title": "Solicitudes de vinculación",
     "intro": "Estos dispositivos piden conectarse al hub. Acepta solo los que reconozcas.",

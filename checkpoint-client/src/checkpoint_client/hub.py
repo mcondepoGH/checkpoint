@@ -2,7 +2,7 @@
 
 Las reglas puras (URL del hub, nombre del dispositivo, redacción, compatibilidad por protocolo) viven en `checkpoint_core`.
 Solo biblioteca estándar y `checkpoint_core`. Reglas de todo el módulo:
-- El secreto de la solicitud viaja SOLO en la cabecera `X-Pairing-Secret`; la clave `ckd_` SOLO en `Authorization`.
+- El secreto de la solicitud viaja SOLO en la cabecera `X-Pairing-Secret`, el token de un solo uso en `X-Pairing-Token`; la clave `ckd_` SOLO en `Authorization`.
 - Ni el secreto ni la clave se escriben en logs, mensajes ni excepciones (ver `checkpoint_core.redaction.redact`).
 - No se siguen redirecciones ni se usan proxies del entorno (una redirección reenviaría las cabeceras secretas).
 """
@@ -108,12 +108,21 @@ def poll_pairing(hub: str, request_id: str, secret: str) -> HubResponse:
     return request_json("GET", f"{hub}/api/pairing/requests/{request_id}", headers={"X-Pairing-Secret": secret})
 
 
+def redeem_pairing(hub: str, token: str) -> HubResponse:
+    return request_json(
+        "POST",
+        f"{hub}/api/pairing/redeem",
+        headers={"X-Pairing-Token": token},
+        body={"os": pairing_os(), "agent": "client"},
+    )
+
+
 def ping(hub: str, key: str) -> HubResponse:
     return request_json("GET", f"{hub}/api/hook/ping", headers={"Authorization": f"Bearer {key}"})
 
 
 class PairingError(Exception):
-    """`code`: rejected | expired | connection | rate_limited | busy | name_invalid | hub_error | bad_response."""
+    """`code`: rejected | expired | token_invalid | connection | rate_limited | busy | name_invalid | hub_error | bad_response."""
 
     def __init__(self, code: str, wait_s: int = 0):
         super().__init__(code)
@@ -189,6 +198,27 @@ def pair(
                 raise PairingError("bad_response")
             return device, key
         raise PairingError("bad_response")
+
+
+def redeem_token(hub: str, token: str) -> Tuple[str, str]:
+    """Canjea un token de un solo uso creado en el hub. Devuelve (dispositivo, nombre, clave `ckd_`) o lanza PairingError.
+    El nombre lo fija el hub; un hub antiguo no lo envía y se usa el id."""
+    try:
+        r = redeem_pairing(hub, token)
+    except HubNetworkError:
+        raise PairingError("connection") from None
+    if r.status == 429:
+        raise PairingError("rate_limited", r.retry_after or 0)
+    if r.status == 404:  # inválido, usado, caducado o revocado: el hub no los distingue
+        raise PairingError("token_invalid")
+    if r.status != 200:
+        raise PairingError("hub_error")
+    b = r.body if isinstance(r.body, dict) else {}
+    key, device = b.get("key"), b.get("device")
+    if not (is_device_key(key) and isinstance(device, str) and device):
+        raise PairingError("bad_response")
+    name = b.get("name")
+    return device, name if isinstance(name, str) and name else device, key
 
 
 # ---------------------------------------------------------------- comprobar conexión

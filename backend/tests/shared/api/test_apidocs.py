@@ -33,6 +33,9 @@ PAIRING_PATHS = {
     "/api/pairing/pending",
     "/api/pairing/pending/{request_id}/accept",
     "/api/pairing/pending/{request_id}/reject",
+    "/api/pairing/pending/tokens",
+    "/api/pairing/pending/tokens/{token_id}",
+    "/api/pairing/redeem",
 }
 STEAM_SESSION_PATHS = {
     "/api/steam/suggestions",
@@ -117,6 +120,10 @@ def test_openapi_only_has_the_api_key_paths(client):
         ("/api/pairing/pending", "get"),
         ("/api/pairing/pending/{request_id}/accept", "post"),
         ("/api/pairing/pending/{request_id}/reject", "post"),
+        ("/api/pairing/pending/tokens", "post"),
+        ("/api/pairing/pending/tokens/{token_id}", "get"),
+        ("/api/pairing/pending/tokens/{token_id}", "delete"),
+        ("/api/pairing/redeem", "post"),
         ("/api/steam/library", "post"),
         ("/api/steam/games", "post"),
         ("/api/steam/games/{game}/enabled", "put"),
@@ -144,6 +151,8 @@ def test_openapi_only_has_the_api_key_paths(client):
         "/api/pairing/requests": [[pairing_docs.PAIRING_TAG]],
         "/api/pairing/requests/{request_id}": [[pairing_docs.PAIRING_TAG]],
         **{p: [[pairing_docs.PAIRING_SESSION_TAG]] for p in PAIRING_PATHS if p.startswith("/api/pairing/pending")},
+        "/api/pairing/pending/tokens/{token_id}": [[pairing_docs.PAIRING_SESSION_TAG]] * 2,  # GET y DELETE
+        "/api/pairing/redeem": [[pairing_docs.PAIRING_TAG]],
         "/api/steam/library": [[steam_docs.STEAM_TAG]],
         "/api/steam/games": [[steam_docs.STEAM_TAG]],
         "/api/steam/games/{game}/enabled": [[steam_docs.STEAM_TAG]],
@@ -158,6 +167,7 @@ SECURITY_BY_KIND = {
     "any": [{"bearerAuth": []}],
     "public": [],
     "pairing_secret": [{"pairingSecretAuth": []}],
+    "pairing_token": [{"pairingTokenAuth": []}],
     "session": [{"sessionAuth": []}],
 }
 KEY_NOTE_START = {
@@ -184,6 +194,9 @@ def test_key_matrix_documented_exactly():
         "/api/pairing/pending": "session",
         "/api/pairing/pending/{request_id}/accept": "session",
         "/api/pairing/pending/{request_id}/reject": "session",
+        "/api/pairing/pending/tokens": "session",
+        "/api/pairing/pending/tokens/{token_id}": "session",
+        "/api/pairing/redeem": "pairing_token",
         "/api/steam/library": "device",
         "/api/steam/games": "device",
         "/api/steam/games/{game}/enabled": "device",
@@ -197,7 +210,7 @@ def test_openapi_security_scheme_and_errors(client):
     j = client.get("/api/openapi.json").json()
     schemes = j["components"]["securitySchemes"]
     # un único Bearer (key de usuario ck_ o de dispositivo ckd_) y los de la vinculación (secreto de solicitud y sesión)
-    assert list(schemes) == ["bearerAuth", "pairingSecretAuth", "sessionAuth"]
+    assert list(schemes) == ["bearerAuth", "pairingSecretAuth", "pairingTokenAuth", "sessionAuth"]
     assert "deviceKeyAuth" not in str(j)
     assert schemes["bearerAuth"]["type"] == "http" and schemes["bearerAuth"]["scheme"] == "bearer"
     assert schemes["pairingSecretAuth"] == {
@@ -205,6 +218,12 @@ def test_openapi_security_scheme_and_errors(client):
         "type": "apiKey",
         "in": "header",
         "name": "X-Pairing-Secret",
+    }
+    assert schemes["pairingTokenAuth"] == {
+        **schemes["pairingTokenAuth"],
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Pairing-Token",
     }
     assert schemes["sessionAuth"]["in"] == "cookie" and schemes["sessionAuth"]["name"] == "checkpoint_session"
     desc = schemes["bearerAuth"]["description"]
@@ -269,7 +288,17 @@ def test_openapi_pairing_operations(client):
     assert {"pending", "accepted", "rejected"} == set(
         status["responses"]["200"]["content"]["application/json"]["examples"]
     )
-    for path in PAIRING_PATHS - {"/api/pairing/requests", "/api/pairing/requests/{request_id}"}:
+    redeem = j["paths"]["/api/pairing/redeem"]["post"]
+    assert {"200", "400", "404", "409", "429"} <= set(redeem["responses"]) and redeem["requestBody"]
+    assert [p["name"] for p in redeem.get("parameters", [])] == []  # el token va por el esquema, no como parámetro
+    assert "204" in j["paths"]["/api/pairing/pending/tokens/{token_id}"]["delete"]["responses"]
+    assert {"pending", "linked", "expired"} == set(
+        j["paths"]["/api/pairing/pending/tokens/{token_id}"]["get"]["responses"]["200"]["content"]["application/json"][
+            "examples"
+        ]
+    )
+    public = {"/api/pairing/requests", "/api/pairing/requests/{request_id}", "/api/pairing/redeem"}
+    for path in PAIRING_PATHS - public:
         for op in j["paths"][path].values():
             assert {"401", "403"} <= set(op["responses"]) and "429" not in op["responses"], path
     acc = j["paths"]["/api/pairing/pending/{request_id}/accept"]["post"]

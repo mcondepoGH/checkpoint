@@ -1,6 +1,7 @@
 """CLI de punta a punta contra el FakeHub: salidas, códigos de salida (0 ok, 1 error, 2 uso, 3 conflicto) y seguridad."""
 
 import ast
+import json
 import os
 import stat
 import subprocess
@@ -149,6 +150,137 @@ def test_link_ctrl_c_saves_nothing(fakehub, home, run, monkeypatch):
     monkeypatch.setattr(hub, "pair", boom)
     assert run("link", fakehub.url)[0] == 1
     assert settings.load_settings(settings.config_dir()) == {}
+
+
+# ---------------------------------------------------------------- link con token y arranque automático
+class Installs:
+    """Sustituye la instalación real (systemd o Tarea Programada) y registra las llamadas."""
+
+    def __init__(self):
+        self.calls, self.error = 0, None
+
+    def __call__(self, *a, **k):
+        self.calls += 1
+        if self.error:
+            raise self.error
+
+
+@pytest.fixture
+def installs(monkeypatch):
+    rec = Installs()
+    monkeypatch.setattr(cli.systemd, "install", rec)
+    monkeypatch.setattr(cli.windows_task, "install", rec)
+    return rec
+
+
+def tty(monkeypatch, is_tty, answer=""):
+    monkeypatch.setattr(sys, "stdin", types.SimpleNamespace(isatty=lambda: is_tty))
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": asked.append(prompt) or answer)
+    return asked
+
+
+def test_link_token_redeems_links_and_installs(fakehub, home, run, installs):
+    code, out, err = run("link", fakehub.url, "--token", "tok-123")
+    assert code == 0 and err == ""
+    method, path, headers, body = fakehub.requests[0]
+    assert (method, path, headers["X-Pairing-Token"]) == ("POST", "/api/pairing/redeem", "tok-123")
+    assert [r[1] for r in fakehub.requests] == ["/api/pairing/redeem"]  # sin código ni sondeo
+    assert texts.LINK_DONE.format(device="pc-tok", where="fichero") in out
+    assert texts.INSTALL_DONE in out or texts.INSTALL_DONE_WINDOWS in out
+    s = settings.load_settings(settings.config_dir())
+    assert s["key"] == KEY and s["device"] == "pc-tok" and s["device_name"] == "PC tok"
+    assert installs.calls == 1
+    assert "tok-123" not in out + err + json.dumps(s)
+
+
+def test_link_token_old_hub_without_name_stores_the_id_as_name(fakehub, home, run, installs):
+    fakehub.redeem = (200, {"device": "pc-tok", "key": KEY}, {})
+    assert run("link", fakehub.url, "--token", "tok-123")[0] == 0
+    assert settings.load_settings(settings.config_dir())["device_name"] == "pc-tok"
+
+
+def test_link_token_invalid_saves_nothing_and_installs_nothing(fakehub, home, run, installs):
+    fakehub.redeem = (404, {"detail": {"code": "err.pairing.request_unknown", "params": {}}}, {})
+    code, out, err = run("link", fakehub.url, "--token", "tok-123")
+    assert code == 1 and out == "" and texts.LINK_TOKEN_INVALID in err
+    assert settings.load_settings(settings.config_dir()) == {}
+    assert installs.calls == 0 and "tok-123" not in err
+
+
+def test_link_token_rate_limited(fakehub, home, run, installs):
+    fakehub.redeem = (429, {"detail": {"code": "x"}}, {"Retry-After": "12"})
+    code, _, err = run("link", fakehub.url, "--token", "t")
+    assert code == 1 and texts.ERR_RATE_LIMITED.format(s=12) in err
+    assert settings.load_settings(settings.config_dir()) == {} and installs.calls == 0
+
+
+def test_link_token_with_name_is_a_usage_error(fakehub, home, run, installs):
+    code, _, err = run("link", fakehub.url, "--token", "t", "--name", "Mi PC")
+    assert code == 2 and texts.ERR_TOKEN_WITH_NAME in err
+    assert fakehub.requests == [] and installs.calls == 0
+
+
+def test_link_token_no_install_links_only(fakehub, home, run, installs):
+    code, out, _ = run("link", fakehub.url, "--token", "t", "--no-install")
+    assert code == 0 and texts.LINK_DONE.format(device="pc-tok", where="fichero") in out
+    assert installs.calls == 0
+    assert settings.load_settings(settings.config_dir())["key"] == KEY
+
+
+def test_link_token_install_failure_keeps_the_link(fakehub, home, run, installs):
+    if sys.platform == "win32":
+        installs.error = cli.windows_task.InstallError("boom")
+        msg = texts.INSTALL_FAILED_WINDOWS.format(reason="boom")
+    else:
+        installs.error = cli.systemd.InstallError("boom")
+        msg = texts.INSTALL_FAILED.format(reason="boom")
+    code, out, err = run("link", fakehub.url, "--token", "t")
+    assert code == 1 and msg in err and texts.LINK_DONE.format(device="pc-tok", where="fichero") in out
+    assert settings.load_settings(settings.config_dir())["key"] == KEY
+
+
+def test_link_token_already_linked_needs_force(linked, run, installs):
+    code, _, err = run("link", linked.url, "--token", "t")
+    assert code == 1 and texts.LINK_ALREADY.format(device="pc-ab12") in err
+    assert linked.requests == [] and installs.calls == 0
+
+
+@pytest.mark.parametrize("answer", ["", "s", "S", "y", "Y"])
+def test_link_code_on_tty_asks_and_installs(fakehub, home, run, installs, monkeypatch, answer):
+    asked = tty(monkeypatch, True, answer)
+    fakehub.script = [ACCEPTED]
+    code, out, _ = run("link", fakehub.url)
+    assert code == 0 and asked == [texts.LINK_ASK_INSTALL] and installs.calls == 1
+
+
+def test_link_code_on_tty_answer_n_does_not_install(fakehub, home, run, installs, monkeypatch):
+    asked = tty(monkeypatch, True, "n")
+    fakehub.script = [ACCEPTED]
+    code, out, _ = run("link", fakehub.url)
+    assert code == 0 and len(asked) == 1 and installs.calls == 0
+    assert texts.LINK_INSTALL_LATER in out
+
+
+def test_link_code_without_tty_does_not_ask_nor_install(fakehub, home, run, installs, monkeypatch):
+    asked = tty(monkeypatch, False, "s")
+    fakehub.script = [ACCEPTED]
+    code, out, _ = run("link", fakehub.url)
+    assert code == 0 and asked == [] and installs.calls == 0
+    assert texts.LINK_INSTALL_LATER in out
+
+
+def test_link_code_no_install_does_not_ask(fakehub, home, run, installs, monkeypatch):
+    asked = tty(monkeypatch, True, "s")
+    fakehub.script = [ACCEPTED]
+    assert run("link", fakehub.url, "--no-install")[0] == 0
+    assert asked == [] and installs.calls == 0
+
+
+def test_link_help_mentions_token_and_no_install(capsys):
+    assert cli.main(["link", "--help"]) == 0
+    out = " ".join(capsys.readouterr().out.split())
+    assert "--token" in out and "--no-install" in out
 
 
 def test_unlink_removes_key_only(linked, run):

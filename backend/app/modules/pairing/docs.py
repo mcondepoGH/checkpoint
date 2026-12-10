@@ -301,3 +301,110 @@ PAIRING_REJECT = dict(
         ),
     },
 )
+
+
+# ---- tokens de vinculación de un solo uso ----
+class PairingTokenBody(BaseModel):
+    name: str = Field(description="Nombre visible del dispositivo (mismas reglas que en la solicitud).")
+
+
+class PairingTokenCreated(BaseModel):
+    id: str = Field(description="Id público del token (para consultarlo o revocarlo).")
+    token: str = Field(
+        description="Token de un solo uso (32 bytes, base64 urlsafe). No se vuelve a mostrar; el hub solo guarda su "
+        "sha256. Se pasa al equipo: `checkpoint-client link <URL> --token <token>`."
+    )
+    expires_in: int = Field(description="Segundos de vida (600).")
+
+
+class PairingTokenStatus(BaseModel):
+    status: str = Field(description="`pending` (sin canjear), `linked` (canjeado) o `expired` (caducó sin canjear).")
+    name: str = Field(description="Nombre fijado al crear el token.")
+    expires_in: int = Field(description="Segundos que quedan (0 si caducó).")
+
+
+class PairingRedeemBody(BaseModel):
+    os: str = Field(description="Sistema operativo: `linux` o `windows`.", examples=["windows"])
+    agent: Optional[str] = Field(None, description="Programa del dispositivo: `client` o `deck` (opcional).")
+
+
+class PairingRedeemed(BaseModel):
+    device: str = Field(description="Id interno del dispositivo `http` (creado o reutilizado).")
+    name: str = Field(description="Nombre del dispositivo fijado en la web al crear el token.")
+    key: str = Field(description="Key de dispositivo `ckd_...`. Se entrega una sola vez.")
+
+
+R404_TOKEN = error_response(
+    "El token no existe o se revocó.", ("unknown", "Desconocido o revocado", "err.pairing.request_unknown", {})
+)
+
+PAIRING_REDEEM = dict(
+    summary="Canjear un token de vinculación por la key",
+    description=(
+        "El equipo canjea el token de un solo uso que creó el usuario en la web (cabecera `X-Pairing-Token`, nunca en "
+        "la URL). Crea el dispositivo `http` con el nombre fijado en la web, o reutiliza el `http` que ya tenga ese "
+        "nombre, y devuelve su key `ckd_...` (la anterior, si había, deja de valer). Token inexistente, usado, caducado "
+        "o revocado: el mismo `404`, y cada fallo cuenta para el bloqueo por IP." + _NOSTORE
+    ),
+    responses={
+        200: ok(
+            PairingRedeemed,
+            "Token canjeado.",
+            (
+                "linked",
+                "Vinculado",
+                {"device": "portatil-1a2b3c4d", "name": "Portátil", "key": "<key de dispositivo ckd_...>"},
+            ),
+        ),
+        400: R400_CREATE,
+        404: R404_STATUS,
+        409: R409_ACCEPT,
+        413: R413,
+        422: R422_ACCEPT,
+        500: R500_ACCEPT,
+    },
+    **{"openapi_extra": body(PairingRedeemBody, "Sistema operativo y programa del equipo.", {"os": "windows"})},
+)
+
+PAIRING_TOKEN_CREATE = dict(
+    summary="Crear un token de vinculación",
+    description="Crea un token de **un solo uso** (10 minutos, solo en memoria) para vincular un equipo sin código: "
+    "`checkpoint-client link <URL> --token <token>`. El token se muestra solo aquí. Máx. 10 vivos (`503`)." + _NOSTORE,
+    responses={
+        201: ok(
+            PairingTokenCreated,
+            "Token creado.",
+            (
+                "created",
+                "Token creado",
+                {"id": "k3x9Qd2LmP0aRtUv", "token": "<token, ~43 caracteres>", "expires_in": 600},
+            ),
+        ),
+        400: R400_CREATE,
+        413: R413,
+        503: R503,
+    },
+    **{"openapi_extra": body(PairingTokenBody, "Nombre del dispositivo.", {"name": "Portátil"})},
+)
+
+PAIRING_TOKEN_STATUS = dict(
+    summary="Consultar un token de vinculación",
+    description="Estado del token: `pending`, `linked` (canjeado; sigue consultable hasta su caducidad) o `expired`. "
+    "Nunca incluye el token." + _NOSTORE,
+    responses={
+        200: ok(
+            PairingTokenStatus,
+            "Estado del token.",
+            ("pending", "Sin canjear", {"status": "pending", "name": "Portátil", "expires_in": 540}),
+            ("linked", "Canjeado", {"status": "linked", "name": "Portátil", "expires_in": 420}),
+            ("expired", "Caducado", {"status": "expired", "name": "Portátil", "expires_in": 0}),
+        ),
+        404: R404_TOKEN,
+    },
+)
+
+PAIRING_TOKEN_REVOKE = dict(
+    summary="Revocar un token de vinculación",
+    description="Borra el token: deja de poder canjearse y su consulta da `404`. Idempotente." + _NOSTORE,
+    responses={204: {"description": "Revocado (o ya no existía)."}},
+)

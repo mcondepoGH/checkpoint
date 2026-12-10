@@ -643,3 +643,224 @@ def test_no_secrets_in_logs_or_error_bodies(hub, caplog):
 def test_no_secrets_in_validation_errors(hub):
     r = hub.anon.post("/api/pairing/requests", json={"name": "", "os": "linux", "secret": "abc123"})
     assert "abc123" not in r.text
+
+
+# ---- tokens de vinculación de un solo uso (web -> `checkpoint-client link <URL> --token <t>`) ----
+TOKEN_HDR = "X-Pairing-Token"
+
+
+def mint(hub, name="Portátil", client=None, **kw):
+    return (client or hub.session).post("/api/pairing/pending/tokens", json={"name": name}, **kw)
+
+
+def new_token(hub, **kw):
+    r = mint(hub, **kw)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def redeem(hub, token, os_="linux", agent=None, client=None):
+    body = {"os": os_}
+    if agent is not None:
+        body["agent"] = agent
+    headers = {} if token is None else {TOKEN_HDR: token}
+    return (client or hub.anon).post("/api/pairing/redeem", json=body, headers=headers)
+
+
+def token_status(hub, tok, client=None):
+    return (client or hub.session).get(f"/api/pairing/pending/tokens/{tok['id']}")
+
+
+def test_token_create_shape_and_no_store(hub):
+    r = mint(hub)
+    assert r.status_code == 201 and r.headers["cache-control"] == "no-store"
+    j = r.json()
+    assert set(j) == {"id", "token", "expires_in"} and j["expires_in"] == 600
+    assert len(j["token"]) >= 43 and j["token"] != j["id"]
+    assert token_status(hub, j).json() == {"status": "pending", "name": "Portátil", "expires_in": 600}
+
+
+@pytest.mark.parametrize("body", [{"name": ""}, {"name": "a/b"}, {"name": 5}, {}])
+def test_token_invalid_name_is_400(hub, body):
+    r = hub.session.post("/api/pairing/pending/tokens", json=body)
+    assert r.status_code == 400 and code(r) == "err.pairing.name_invalid"
+
+
+def test_token_redeem_creates_device_with_web_name_and_key_works(hub):
+    tok = new_token(hub, name="Portátil salón")
+    r = redeem(hub, tok["token"], os_="windows", agent="client")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    j = r.json()
+    assert set(j) == {"device", "name", "key"} and re.fullmatch(r"portatil-salon-[0-9a-f]{8}", j["device"])
+    assert j["name"] == "Portátil salón"
+    assert j["key"].startswith("ckd_") and apikey.is_well_formed_device(j["key"])
+    cfg = yaml.safe_load((hub.tmp / "config" / "config.yaml").read_text(encoding="utf-8"))
+    assert cfg["devices"][j["device"]] == {"name": "Portátil salón", "http": True, "os": "windows", "agent": "client"}
+    ping = hub.anon.get("/api/hook/ping", headers={"Authorization": f"Bearer {j['key']}"})
+    assert ping.json()["device"] == j["device"]
+    assert hub.auth.pair_fails == {}
+    s = token_status(hub, tok).json()
+    assert s["status"] == "linked" and s["name"] == "Portátil salón" and s["expires_in"] == 600
+
+
+def test_token_redeem_reuses_existing_http_device(hub):
+    tok = new_token(hub, name="steam deck")
+    j = redeem(hub, tok["token"]).json()
+    assert j["device"] == "deck" and j["name"] == "steam deck" and apikey.is_well_formed_device(j["key"])
+    old = j["key"]
+    new_key = redeem(hub, new_token(hub, name="steam deck")["token"]).json()["key"]
+    ping = lambda k: hub.anon.get("/api/hook/ping", headers={"Authorization": f"Bearer {k}"})  # noqa: E731
+    assert ping(old).status_code in (401, 403)
+    assert ping(new_key).status_code == 200
+
+
+def test_token_is_not_linked_until_the_key_exists(hub, monkeypatch):
+    tok = new_token(hub)
+    seen = []
+    real = apikey.device_create
+
+    def spy(user, device):
+        seen.append(token_status(hub, tok).json()["status"])
+        return real(user, device)
+
+    monkeypatch.setattr(apikey, "device_create", spy)
+    assert redeem(hub, tok["token"]).status_code == 200
+    assert seen == ["pending"]  # mientras se crea la key la web aún no lo ve vinculado
+    assert token_status(hub, tok).json()["status"] == "linked"
+
+
+def test_token_redeem_failure_in_key_creation_leaves_token_redeemable(hub, monkeypatch):
+    tok = new_token(hub)
+    real = apikey.device_create
+
+    def boom(user, device):
+        raise OSError("disco")
+
+    monkeypatch.setattr(apikey, "device_create", boom)
+    with pytest.raises(OSError):
+        redeem(hub, tok["token"])
+    assert token_status(hub, tok).json()["status"] == "pending"
+    monkeypatch.setattr(apikey, "device_create", real)
+    assert redeem(hub, tok["token"]).status_code == 200
+
+
+def test_token_cannot_be_redeemed_twice_while_the_key_is_being_created(hub, monkeypatch):
+    tok = new_token(hub)
+    real = apikey.device_create
+    inner = []
+
+    def spy(user, device):
+        inner.append(redeem(hub, tok["token"]).status_code)
+        return real(user, device)
+
+    monkeypatch.setattr(apikey, "device_create", spy)
+    assert redeem(hub, tok["token"]).status_code == 200
+    assert inner == [404]
+
+
+def test_token_redeem_existing_non_http_name_is_409_and_token_survives(hub):
+    tok = new_token(hub, name="PC")
+    r = redeem(hub, tok["token"])
+    assert r.status_code == 409 and code(r) == "err.pairing.device_not_http"
+    assert token_status(hub, tok).json()["status"] == "pending"
+
+
+def test_token_is_single_use(hub):
+    tok = new_token(hub)
+    assert redeem(hub, tok["token"]).status_code == 200
+    r = redeem(hub, tok["token"])
+    assert r.status_code == 404 and code(r) == "err.pairing.request_unknown"
+    assert hub.auth.pair_fails["testclient"][0] == 1
+
+
+def test_token_expired_fails_and_status_says_expired(hub):
+    tok = new_token(hub)
+    hub.clock[0] += 599
+    assert token_status(hub, tok).json()["expires_in"] == 1
+    hub.clock[0] += 2
+    r = redeem(hub, tok["token"])
+    assert r.status_code == 404 and code(r) == "err.pairing.request_unknown"
+    assert token_status(hub, tok).json() == {"status": "expired", "name": "Portátil", "expires_in": 0}
+
+
+def test_token_revoked_fails_and_status_is_404(hub):
+    tok = new_token(hub)
+    r = hub.session.delete(f"/api/pairing/pending/tokens/{tok['id']}")
+    assert r.status_code == 204
+    assert hub.session.delete(f"/api/pairing/pending/tokens/{tok['id']}").status_code == 204  # idempotente
+    assert redeem(hub, tok["token"]).status_code == 404
+    r = token_status(hub, tok)
+    assert r.status_code == 404 and code(r) == "err.pairing.request_unknown"
+
+
+def test_token_errors_are_uniform_count_failures_and_block_ip(hub):
+    tok = new_token(hub)
+    used = new_token(hub, name="Otro")
+    redeem(hub, used["token"])
+    r_used = redeem(hub, used["token"])
+    r_bad = redeem(hub, "z" * 43)
+    r_missing = redeem(hub, None)
+    for r in (r_used, r_bad, r_missing):
+        assert r.status_code == 404 and code(r) == "err.pairing.request_unknown"
+    assert r_used.json() == r_bad.json() == r_missing.json()
+    assert hub.auth.pair_fails["testclient"][0] == 3
+    r = redeem(hub, tok["token"])  # ni el token bueno pasa mientras dura el bloqueo
+    assert r.status_code == 429 and code(r) == "err.main.too_many_attempts" and int(r.headers["retry-after"]) > 0
+    assert token_status(hub, tok).json()["status"] == "pending"
+
+
+@pytest.mark.parametrize("body", [{"os": "macos"}, {"os": "linux", "agent": "nope"}, {}])
+def test_token_redeem_validates_os_and_agent(hub, body):
+    tok = new_token(hub)
+    r = hub.anon.post("/api/pairing/redeem", json=body, headers={TOKEN_HDR: tok["token"]})
+    assert r.status_code == 400 and code(r) in ("err.pairing.os_invalid", "err.pairing.agent_invalid")
+    assert token_status(hub, tok).json()["status"] == "pending"
+
+
+def test_token_live_cap(hub):
+    for i in range(pairing.MAX_PENDING):
+        new_token(hub, name=f"D{i}")
+    r = mint(hub, name="Uno más")
+    assert r.status_code == 503 and code(r) == "err.pairing.busy" and int(r.headers["retry-after"]) > 0
+    hub.clock[0] += 601  # caducados: dejan sitio
+    assert mint(hub, name="Uno más").status_code == 201
+
+
+def test_expired_tokens_are_purged_later(hub):
+    tok = new_token(hub)
+    hub.clock[0] += 2 * pairing.TTL_S + 1
+    hub.app.state.ctx.pairing.purge()
+    assert token_status(hub, tok).status_code == 404
+
+
+def test_token_session_endpoints_need_session_and_origin(hub):
+    tok = new_token(hub)
+    for method, path, kw in [
+        ("post", "/api/pairing/pending/tokens", {"json": {"name": "x"}}),
+        ("get", f"/api/pairing/pending/tokens/{tok['id']}", {}),
+        ("delete", f"/api/pairing/pending/tokens/{tok['id']}", {}),
+    ]:
+        r = getattr(hub.anon, method)(path, **kw)
+        assert r.status_code == 401 and code(r) == "err.main.session_required", path
+    bad = {"Origin": "http://evil.example"}
+    assert mint(hub, headers=bad).status_code == 403
+    assert hub.session.delete(f"/api/pairing/pending/tokens/{tok['id']}", headers=bad).status_code == 403
+    assert token_status(hub, tok).json()["status"] == "pending"
+
+
+def test_token_never_stored_nor_logged(hub, caplog):
+    caplog.set_level(logging.DEBUG)
+    tok = new_token(hub)
+    bad = redeem(hub, "s" * 43)
+    key = redeem(hub, tok["token"]).json()["key"]
+    st = token_status(hub, tok)
+    logs = "\n".join(r.getMessage() for r in caplog.records)
+    for secret in (tok["token"], key, "s" * 43):
+        assert secret not in logs
+    svc = hub.app.state.ctx.pairing
+    assert tok["token"] not in repr(vars(svc)) and key not in repr(vars(svc))
+    assert svc._toks
+    for t in svc._toks.values():  # _Tok usa __slots__: vars() no los ve
+        assert t.token_hash == pairing._hash(tok["token"]) and t.token_hash != tok["token"]
+        assert all(getattr(t, a) not in (tok["token"], key) for a in t.__slots__)
+    assert tok["token"] not in bad.text and tok["token"] not in st.text

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import EmptyState from '#src/shared/ui/EmptyState/EmptyState.jsx';
 import DeviceCard from '#src/modules/library/components/DeviceCard/DeviceCard.jsx';
 import GameCard from '#src/modules/library/components/GameCard/GameCard.jsx';
+import AddDeviceDialog from '#src/modules/library/components/AddDeviceDialog/AddDeviceDialog.jsx';
 import PairingRequests from '#src/modules/library/components/PairingRequests/PairingRequests.jsx';
 import SteamSuggestions from '#src/modules/library/components/SteamSuggestions/SteamSuggestions.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
@@ -32,6 +33,7 @@ export default function LibraryPanel({
 }) {
   const { t } = useI18n();
   const [removing, setRemoving] = useState(null); // {game, count}: count null si no se pudo listar
+  const [adding, setAdding] = useState(false);
   const checking = useRef(false);
   const removeGame = (g) => setDraft((d) => ({ ...d, games: d.games.filter((x) => x.key !== g.key) }));
   // Un juego con checkpoints pregunta qué hacer con ellos (la decisión se aplica al guardar); sin ellos (o sin guardar aún) se quita sin preguntar.
@@ -56,7 +58,7 @@ export default function LibraryPanel({
       <div className="cfg-section">
         <div className="row between section-head">
           <h3>{t('settings.devices')}</h3>
-          <Button onClick={() => setDraft((d) => ({ ...d, devices: [...d.devices, blankDevice()] }))}>{t('settings.addDevice')}</Button>
+          <Button onClick={() => setAdding(true)}>{t('settings.addDevice')}</Button>
         </div>
         <PairingRequests active={active} dirty={dirty} onReload={onReload} />
         <SteamSuggestions active={active} dirty={dirty} onReload={onReload} />
@@ -86,7 +88,7 @@ export default function LibraryPanel({
             title={t('settings.noDevices.title')}
             text={t('settings.noDevices.text')}
             action={
-              <Button variant="primary" onClick={() => setDraft((d) => ({ ...d, devices: [...d.devices, blankDevice()] }))}>
+              <Button variant="primary" onClick={() => setAdding(true)}>
                 {t('settings.addDevice')}
               </Button>
             }
@@ -127,6 +129,14 @@ export default function LibraryPanel({
           ))}
         </div>
       </div>
+      {adding && (
+        <AddDeviceDialog
+          dirty={dirty}
+          onReload={onReload}
+          onClose={() => setAdding(false)}
+          onManual={() => setDraft((d) => ({ ...d, devices: [...d.devices, blankDevice()] }))}
+        />
+      )}
       {removing && (
         <RemoveDialog
           title={t('removeDialog.titleGame', { game: removing.game.name || t('common.unnamed') })}

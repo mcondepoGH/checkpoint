@@ -81,6 +81,8 @@ def build_parser() -> argparse.ArgumentParser:
     link.add_argument("hub", nargs="?", default=None, help=texts.HELP_LINK_HUB)
     link.add_argument("--name", default=None, help=texts.HELP_LINK_NAME)
     link.add_argument("--force", action="store_true")
+    link.add_argument("--token", default=None, help=texts.HELP_LINK_TOKEN)
+    link.add_argument("--no-install", action="store_true", help=texts.HELP_LINK_NO_INSTALL)
     sub.add_parser("unlink", help=texts.HELP_UNLINK, description=texts.HELP_UNLINK)
     games = sub.add_parser("games", help=texts.HELP_GAMES, description=texts.HELP_GAMES)
     games.add_argument("--check", action="store_true", help=texts.HELP_GAMES_CHECK)
@@ -279,6 +281,8 @@ def cmd_link(a: argparse.Namespace) -> int:
         url = normalize_hub_url(a.hub if a.hub is not None else s.get("hub_url"))
     except HubUrlError:
         raise _fail(texts.LINK_BAD_URL, USAGE) from None
+    if a.token is not None and a.name is not None:
+        raise _fail(texts.ERR_TOKEN_WITH_NAME, USAGE)
     try:
         name = normalize_device_name(a.name) if a.name is not None else hub.default_device_name()
     except DeviceNameError:
@@ -294,9 +298,26 @@ def cmd_link(a: argparse.Namespace) -> int:
         _out(texts.LINK_WAITING)
 
     try:
-        device, key = hub.pair(url, name, on_code=show_code, poll_s=hub.POLL_S)
+        if a.token is not None:
+            device, name, key = hub.redeem_token(url, a.token)  # con token el nombre lo fija el hub
+        else:
+            device, key = hub.pair(url, name, on_code=show_code, poll_s=hub.POLL_S)
     except hub.PairingError as e:
         raise _fail(_pairing_text(e, url)) from None
+    _save_link(cfg, url, device, name, key)
+    if a.no_install:
+        return OK
+    if a.token is None:
+        if not sys.stdin.isatty():
+            _out(texts.LINK_INSTALL_LATER)
+            return OK
+        if input(texts.LINK_ASK_INSTALL).strip().lower() not in ("", "s", "y"):
+            _out(texts.LINK_INSTALL_LATER)
+            return OK
+    return _install_autostart()
+
+
+def _save_link(cfg: str, url: str, device: str, name: str, key: str) -> None:
     s = settings.load_settings(cfg)  # puede haberse migrado a otro sitio mientras se esperaba
     keystore.delete_key(cfg, s)  # una vinculación nueva no deja la clave de la anterior en el llavero
     s = {k: v for k, v in s.items() if k not in ("key", keystore.STORE_FIELD)}
@@ -308,12 +329,13 @@ def cmd_link(a: argparse.Namespace) -> int:
     if where == keystore.FILE:
         _out(texts.KEYRING_UNAVAILABLE.format(path=keystore.settings_path(cfg)))
     _out(texts.LINK_DONE.format(device=device, where=keystore.location_label(where)))
-    return OK
 
 
 def _pairing_text(e: "hub.PairingError", url: str) -> str:
     if e.code == "rejected":
         return texts.LINK_REJECTED
+    if e.code == "token_invalid":
+        return texts.LINK_TOKEN_INVALID
     if e.code == "expired":
         return texts.LINK_EXPIRED
     if e.code == "connection":
@@ -513,11 +535,18 @@ def cmd_watch(a: argparse.Namespace) -> int:
 
 
 def cmd_install(a: argparse.Namespace) -> int:
+    if sys.platform == "win32" or sys.platform.startswith("linux"):
+        _linked()  # sin vinculación el vigilante no tendría a qué conectarse: no se escribe ni se activa nada
+    return _install_autostart()
+
+
+def _install_autostart() -> int:
+    """Instala el arranque automático (systemd --user en Linux, Tarea Programada en Windows). La vinculación ya
+    está comprobada o recién hecha."""
     if sys.platform == "win32":
         return _install_windows()
     if not sys.platform.startswith("linux"):
         raise _fail(texts.INSTALL_UNSUPPORTED_OS)
-    _linked()  # sin vinculación el vigilante no tendría a qué conectarse: no se escribe ni se activa nada
     try:
         systemd.install()
     except systemd.Unavailable:
@@ -529,7 +558,6 @@ def cmd_install(a: argparse.Namespace) -> int:
 
 
 def _install_windows() -> int:
-    _linked()
     try:
         windows_task.install()
     except windows_task.Unavailable:

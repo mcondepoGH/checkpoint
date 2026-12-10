@@ -5,6 +5,10 @@ secreto de solicitud (solo lo conoce él). El usuario, con sesión, compara el c
 dispositivo `http` en config.yaml si no existe) o rechaza (`reject`). El dispositivo consulta (`status`) con su secreto
 y, aceptada, recibe UNA vez su key `ckd_` (se genera en ese momento, no antes) y la solicitud se borra.
 
+Alternativa sin código: el usuario, con sesión, crea un token de un solo uso con el nombre del dispositivo
+(`create_token`) y el equipo lo canjea (`redeem`) por su key `ckd_` (`checkpoint-client link <URL> --token <t>`).
+Del token solo se guarda su sha256.
+
 Todo vive en memoria (se pierde al reiniciar; el dispositivo vuelve a pedir). Reloj inyectable para los tests.
 Nada de aquí escribe secretos, keys ni códigos en logs."""
 
@@ -53,6 +57,14 @@ class _Req:
         self.tries = 0
 
 
+class _Tok:
+    __slots__ = ("id", "name", "token_hash", "expires", "state")
+
+    def __init__(self, id, name, token_hash, expires):
+        self.id, self.name, self.token_hash, self.expires = id, name, token_hash, expires
+        self.state = "pending"  # pending | redeeming | linked
+
+
 def id_prefix(name: str) -> str:
     """Prefijo legible del id (igual que `idPrefix` de `frontend/.../draft.js`): parte ASCII del nombre, minúsculas,
     `[a-z0-9_-]`, máx. 40, o `device`."""
@@ -78,6 +90,7 @@ class PairingService:
         self._lock = threading.Lock()
         self._reqs: Dict[str, _Req] = {}
         self._hits: Dict[str, List[float]] = {}  # ip -> instantes de sus solicitudes recientes
+        self._toks: Dict[str, _Tok] = {}
 
     # ---- mantenimiento ----
     def purge(self):
@@ -89,6 +102,9 @@ class PairingService:
         now = self._clock()
         for k in [k for k, r in self._reqs.items() if r.expires <= now]:
             del self._reqs[k]
+        # un token caducado sigue consultable (`expired`) otro TTL para que la web lo vea; luego se olvida
+        for k in [k for k, t in self._toks.items() if t.expires + TTL_S <= now]:
+            del self._toks[k]
         for ip in list(self._hits):
             self._hits[ip] = [t for t in self._hits[ip] if t + WINDOW_S > now]
             if not self._hits[ip]:
@@ -104,11 +120,7 @@ class PairingService:
         err = name_error(name)
         if err:
             raise ApiError(400, "err.pairing.name_invalid", cause=err)
-        if os_ not in OSES or not isinstance(os_, str):
-            raise ApiError(400, "err.pairing.os_invalid", options=", ".join(OSES))
-        # `agent` es opcional (los clientes antiguos no lo envían); si viene, ha de ser uno conocido
-        if agent is not None and (not isinstance(agent, str) or agent not in AGENTS):
-            raise ApiError(400, "err.pairing.agent_invalid", options=", ".join(AGENTS))
+        self._check_os_agent(os_, agent)
         with self._lock:
             self._purge()
             now = self._clock()
@@ -134,6 +146,39 @@ class PairingService:
             self._hits[ip] = hits + [now]
         api_log.debug("pairing: solicitud %s creada ip=%s", rid, ip)
         return {"id": rid, "code": code, "secret": secret, "expires_in": TTL_S}
+
+    @staticmethod
+    def _check_os_agent(os_, agent):
+        if os_ not in OSES or not isinstance(os_, str):
+            raise ApiError(400, "err.pairing.os_invalid", options=", ".join(OSES))
+        # `agent` es opcional (los clientes antiguos no lo envían); si viene, ha de ser uno conocido
+        if agent is not None and (not isinstance(agent, str) or agent not in AGENTS):
+            raise ApiError(400, "err.pairing.agent_invalid", options=", ".join(AGENTS))
+
+    def redeem(self, token: Optional[str], os_, agent) -> Optional[dict]:
+        """Canjea un token de un solo uso: crea o reutiliza el dispositivo `http` con el nombre fijado en la web y
+        devuelve su key `ckd_`. None si el token no vale (inexistente, usado, caducado o revocado: el llamador responde
+        un 404 uniforme y cuenta el fallo)."""
+        self._check_os_agent(os_, agent)
+        given = _hash(token if isinstance(token, str) else "")
+        with self._lock:
+            self._purge()
+            now = self._clock()
+            t = next((t for t in self._toks.values() if hmac.compare_digest(given, t.token_hash)), None)
+            if t is None or t.state != "pending" or t.expires <= now:
+                return None
+            device, created = self._ensure_device(t.name, os_, agent)  # 409/422 sin gastar el token
+            t.state = "redeeming"  # reservado: otro canje no lo ve y la web lo sigue viendo pending
+        try:
+            key = apikey.device_create(self._user, device)  # regenera si había: la anterior deja de valer aquí
+        except BaseException:
+            with self._lock:
+                t.state = "pending"  # sin key no se gasta el token
+            raise
+        with self._lock:
+            t.state = "linked"  # solo con la key ya creada: la web recarga y la ve
+        api_log.debug("pairing: token %s canjeado dispositivo=%s creado=%s", t.id, device, created)
+        return {"device": device, "name": t.name, "key": key}
 
     def status(self, rid: str, secret: Optional[str]) -> Optional[dict]:
         """Estado de la solicitud, o None si el id o el secreto no valen (el llamador responde un 404 uniforme y cuenta
@@ -188,6 +233,38 @@ class PairingService:
                 )
             return out
 
+    def create_token(self, name) -> dict:
+        err = name_error(name)
+        if err:
+            raise ApiError(400, "err.pairing.name_invalid", cause=err)
+        with self._lock:
+            self._purge()
+            now = self._clock()
+            live = [t for t in self._toks.values() if t.expires > now]
+            if len(live) >= MAX_PENDING:
+                wait = max(1, int(min(t.expires for t in live) - now + 0.999))
+                raise ApiError(503, "err.pairing.busy", headers={"Retry-After": str(wait)}, seconds=wait)
+            tid = secrets.token_urlsafe(12)
+            token = secrets.token_urlsafe(SECRET_BYTES)
+            self._toks[tid] = _Tok(tid, name, _hash(token), now + TTL_S)
+        api_log.debug("pairing: token %s creado", tid)
+        return {"id": tid, "token": token, "expires_in": TTL_S}
+
+    def token_status(self, tid: str) -> dict:
+        with self._lock:
+            self._purge()
+            t = self._toks.get(tid)
+            if t is None:
+                raise ApiError(404, "err.pairing.request_unknown")
+            left = max(0, int(t.expires - self._clock() + 0.999))
+            st = "linked" if t.state == "linked" else ("pending" if left > 0 else "expired")
+            return {"status": st, "name": t.name, "expires_in": left}
+
+    def revoke_token(self, tid: str):
+        with self._lock:
+            if self._toks.pop(tid, None):
+                api_log.debug("pairing: token %s revocado", tid)
+
     def _pending_req(self, rid: str) -> _Req:
         r = self._reqs.get(rid)
         if r is None:
@@ -213,12 +290,12 @@ class PairingService:
                 if left == 0:
                     r.state = "rejected"  # demasiados intentos: la solicitud queda anulada
                 raise ApiError(400, "err.pairing.code_mismatch", remaining=left)
-            device, created = self._ensure_device(r)
+            device, created = self._ensure_device(r.name, r.os, r.agent)
             r.state, r.device = "accepted", device
         api_log.debug("pairing: solicitud %s aceptada dispositivo=%s creado=%s", rid, device, created)
         return {"id": rid, "device": device, "name": self._cfg().devices[device].name, "created": created}
 
-    def _ensure_device(self, r: _Req):
+    def _ensure_device(self, name: str, os_: str, agent: Optional[str]):
         """(id, creado). Reutiliza un dispositivo `http` con ese nombre; uno no-http con ese nombre es 409.
         El alta pasa por `ConfigStore.update` (versión base, validación completa, copia de seguridad, YAML con
         comentarios), igual que `PUT /api/config`; si el fichero cambia a mitad, reintenta."""
@@ -226,12 +303,12 @@ class PairingService:
 
         def mutate(snap_cfg):
             for did, d in snap_cfg.devices.items():
-                if d.name.casefold() == r.name.casefold():
+                if d.name.casefold() == name.casefold():
                     if not d.http:
-                        raise ApiError(409, "err.pairing.device_not_http", name=r.name)
+                        raise ApiError(409, "err.pairing.device_not_http", name=name)
                     box["did"], box["created"] = did, False
-                    new_os = r.os if d.os != r.os and self._paths_fit_os(snap_cfg, did, r.os) else None
-                    new_agent = r.agent if r.agent is not None and d.agent != r.agent else None
+                    new_os = os_ if d.os != os_ and self._paths_fit_os(snap_cfg, did, os_) else None
+                    new_agent = agent if agent is not None and d.agent != agent else None
                     if not (new_os or new_agent):
                         return None
                     data = snap_cfg.model_dump(exclude_none=True)
@@ -240,10 +317,10 @@ class PairingService:
                     if new_agent:
                         data["devices"][did]["agent"] = new_agent
                     return data
-            did = box["did"] = self._new_id(snap_cfg, r.name)
+            did = box["did"] = self._new_id(snap_cfg, name)
             box["created"] = True
             data = snap_cfg.model_dump(exclude_none=True)
-            data.setdefault("devices", {})[did] = Device(name=r.name, http=True, os=r.os, agent=r.agent).model_dump(
+            data.setdefault("devices", {})[did] = Device(name=name, http=True, os=os_, agent=agent).model_dump(
                 exclude_none=True
             )
             return data

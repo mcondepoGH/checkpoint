@@ -433,6 +433,27 @@
       "help": "This device connects to the hub by itself; SSH is not needed."
     }
   },
+  "addDevice": {
+    "title": "Add device",
+    "optClient": "Computer with the client",
+    "optClientHint": "Linux or Windows, linked with one command",
+    "optManual": "SSH or local folder",
+    "optManualHint": "Card to fill in by hand",
+    "choose": "Device type",
+    "next": "Continue",
+    "name": "Computer name",
+    "generate": "Generate command",
+    "generating": "Generating…",
+    "run": "Run this on the computer (with the client installed):",
+    "commandLabel": "Link command",
+    "copyWhat": "command",
+    "footer": "Single use · expires in {time} · installs autostart.",
+    "install": "No client yet? How to install it",
+    "waiting": "Waiting for the computer…",
+    "linked": "{name} linked.",
+    "linkedDirty": "{name} linked, but you have unsaved changes and the list was not reloaded. Save or discard your changes to see the device.",
+    "expired": "The command has expired. Generate a new one."
+  },
   "pairing": {
     "title": "Pairing requests",
     "intro": "These devices ask to connect to the hub. Accept only the ones you recognise.",

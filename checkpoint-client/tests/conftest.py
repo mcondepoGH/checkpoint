@@ -53,6 +53,7 @@ class FakeHub:
         self.requests = []
         self.create = (201, {"id": "rid1", "code": "123456", "secret": "SECRET-xyz", "expires_in": 600}, {})
         self.script = []
+        self.redeem = (200, {"device": "pc-tok", "name": "PC tok", "key": KEY}, {})  # POST /api/pairing/redeem
         self.ping = (200, {"ok": True, "device": "pc-ab12", "protocol": 1, "min_plugin_protocol": 1}, {})
         self.key = KEY
         self.redirect_to = None
@@ -158,6 +159,8 @@ class FakeHub:
                     return self._hook(raw) if self._authorized() else self._send(401, {"detail": {"code": "err.auth"}})
                 if hub.redirect_to:
                     return self._send(307, None, {"Location": hub.redirect_to})
+                if self.path == "/api/pairing/redeem":
+                    return self._send(*hub.redeem)
                 self._send(*hub.create)
 
             def do_PUT(self):

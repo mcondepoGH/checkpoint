@@ -7,7 +7,12 @@ marcado como tal (ahora mismo no hay ninguno). Los errores se escriben en stderr
 
 # ---------------------------------------------------------------- ayuda de la CLI
 HELP_ROOT = "checkpoint-client: sincroniza los guardados de tus juegos con el hub de Checkpoint, sin SSH"
-HELP_LINK = "vincula este equipo con el hub (código de 6 dígitos que se acepta en la web)"
+HELP_LINK = (
+    "vincula este equipo con el hub (código de 6 dígitos que se acepta en la web, o --token del hub) "
+    "y deja el arranque automático"
+)
+HELP_LINK_TOKEN = "token de un solo uso creado en el hub: vincula sin código (el nombre del equipo lo fija el hub)"
+HELP_LINK_NO_INSTALL = "vincula sin instalar el arranque automático"
 HELP_LINK_HUB = "dirección del hub, p. ej. http://192.168.1.10:8088"
 HELP_LINK_NAME = "nombre de este equipo en el hub (por defecto el del equipo; máximo 64 caracteres)"
 HELP_GAMES = "lista los juegos del hub para este equipo y su estado"
@@ -45,6 +50,10 @@ LINK_DONE = "Vinculado a {device}. Clave guardada en {where}."
 LINK_REJECTED = "El hub rechazó la solicitud. Vuelve a ejecutar «checkpoint-client link» si fue un error."
 LINK_EXPIRED = "La solicitud caducó. Vuelve a ejecutar «checkpoint-client link»."
 LINK_BAD_URL = "La dirección no es válida. Usa http://servidor:puerto."
+LINK_TOKEN_INVALID = "El token no es válido, ya se usó o ha caducado. Genera otro en el hub."
+LINK_ASK_INSTALL = "¿Instalar el arranque automático? [S/n] "
+LINK_INSTALL_LATER = "Para instalar el arranque automático: checkpoint-client install"
+ERR_TOKEN_WITH_NAME = "--name no se puede usar con --token: el nombre del equipo lo fija el hub."
 LINK_ALREADY = "Este equipo ya está vinculado a {device}. Usa --force para vincular de nuevo."
 
 # ---------------------------------------------------------------- sincronización

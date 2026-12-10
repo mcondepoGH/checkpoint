@@ -168,3 +168,42 @@ def test_check_connection_errors(fakehub, ping, res):
 def test_check_connection_unreachable_and_not_linked():
     assert hub.check_connection("http://127.0.0.1:1", KEY, client_protocol=1)[0] == "connection"
     assert hub.check_connection("", None, client_protocol=1)[0] == "not_linked"
+
+
+# ---- canje de token
+def test_redeem_token_sends_header_and_body_and_returns_device_name_and_key(fakehub):
+    assert hub.redeem_token(fakehub.url, "tok-123") == ("pc-tok", "PC tok", KEY)
+    method, path, headers, body = fakehub.requests[0]
+    assert (method, path) == ("POST", "/api/pairing/redeem")
+    assert headers["X-Pairing-Token"] == "tok-123"
+    assert json.loads(body) == {"os": hub.pairing_os(), "agent": "client"}
+
+
+def test_redeem_token_old_hub_without_name_uses_the_id(fakehub):
+    fakehub.redeem = (200, {"device": "pc-tok", "key": KEY}, {})
+    assert hub.redeem_token(fakehub.url, "tok") == ("pc-tok", "pc-tok", KEY)
+
+
+@pytest.mark.parametrize(
+    ("redeem", "code", "wait"),
+    [
+        ((404, {"detail": {"code": "err.pairing.request_unknown"}}, {}), "token_invalid", 0),
+        ((429, {"detail": {"code": "x"}}, {"Retry-After": "9"}), "rate_limited", 9),
+        ((409, {"detail": {"code": "err.pairing.device_not_http"}}, {}), "hub_error", 0),
+        ((422, {"detail": {"code": "x"}}, {}), "hub_error", 0),
+        ((500, None, {}), "hub_error", 0),
+        ((200, {"device": "pc"}, {}), "bad_response", 0),
+        ((200, {"device": "pc", "key": "no-es-clave"}, {}), "bad_response", 0),
+    ],
+)
+def test_redeem_token_errors(fakehub, redeem, code, wait):
+    fakehub.redeem = redeem
+    with pytest.raises(hub.PairingError) as e:
+        hub.redeem_token(fakehub.url, "tok")
+    assert (e.value.code, e.value.wait_s) == (code, wait)
+
+
+def test_redeem_token_connection_error():
+    with pytest.raises(hub.PairingError) as e:
+        hub.redeem_token("http://127.0.0.1:1", "tok")
+    assert e.value.code == "connection"

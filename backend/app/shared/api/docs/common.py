@@ -3,6 +3,7 @@
 from app.shared.api.docs.models import ErrorBody
 
 SECURITY_PAIRING = "pairingSecretAuth"  # secreto de la solicitud, cabecera `X-Pairing-Secret`
+SECURITY_PAIRING_REDEEM = "pairingTokenAuth"  # token de vinculación de un solo uso, cabecera `X-Pairing-Token`
 SECURITY_SESSION = "sessionAuth"  # cookie de sesión de la web
 COOKIE_NAME = "checkpoint_session"
 
