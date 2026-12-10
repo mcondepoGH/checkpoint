@@ -5,6 +5,7 @@ import os
 import stat
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -635,7 +636,8 @@ def test_run_waits_for_the_game_to_close_before_syncing(linked, run, monkeypatch
         return 0
 
     monkeypatch.setattr(cli, "launch", fake_launch)
-    monkeypatch.setattr(cli.time, "sleep", slept.append)
+    # solo el `time` de cli: parchear time.sleep global capta otras esperas del proceso (en Windows, sí)
+    monkeypatch.setattr(cli, "time", types.SimpleNamespace(sleep=slept.append))
     real_sync = cli.SyncEngine.sync_game
 
     def spy_sync(self, *a, **k):
