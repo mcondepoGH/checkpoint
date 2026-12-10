@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 0.2.3 - 2026-12-10 (con el hub 2.12.3-rc.1)
+
 ### Correcciones
 
 - **`~/homebrew` protegido:** `sync` ya no acepta `~/homebrew` como carpeta del juego (igual que el plugin de la Deck). La validación de rutas y del manifiesto viene ahora de `checkpoint-core`.

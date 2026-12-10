@@ -1,5 +1,17 @@
 # Cambios
 
+## 2.12.3-rc.1 (2026-12-10)
+
+Incluye el cliente Linux 0.2.3 y el plugin de la Deck 1.7.1-rc.1.
+
+### Cambios
+
+- Cliente Linux y plugin de la Deck: la validación de rutas, el manifiesto del hub, los ficheros y la clave de dispositivo vienen de una sola fuente común (`checkpoint-core`); el plugin conserva la protección de las raíces y bibliotecas de Steam.
+
+### Correcciones
+
+- Cliente Linux 0.2.3: `checkpoint sync` ya no acepta `~/homebrew` como carpeta del juego, igual que el plugin de la Deck.
+
 ## 2.12.2 (2026-12-10)
 
 Consolida la versión preliminar 2.12.2-rc.1. Incluye el cliente Linux 0.2.2.
