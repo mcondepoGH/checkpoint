@@ -7,7 +7,7 @@ Orquesta el ciclo completo para la siguiente tarjeta. Tú eres el líder: piensa
 ## a) Lectura de la tarjeta
 
 1. Lanza el agente `reader` para leer del tablero Notion la siguiente tarjeta según la skill `repo-warden:warden-tasks-management` (orden y prioridad los fija ella).
-2. Si la tarjeta está en To refine, aplica antes la skill `repo-warden:warden-refinement` y no pases al plan hasta terminar el refinamiento.
+2. Si la tarjeta está en To refine, refínala antes como en `/next-refinement` (skill `repo-warden:warden-refinement`) y no pases al plan hasta terminar el refinamiento.
 
 ## b) Plan
 
