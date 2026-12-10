@@ -229,6 +229,7 @@ def test_sync_upload_then_up_to_date_then_download(linked, run):
     assert tree(linked.save) == {"b.sav": b"2", "c.sav": b"3"}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="`.config` y `homebrew` solo están prohibidas en Linux")
 @pytest.mark.parametrize("sub", [".config", "homebrew"])
 def test_sync_refuses_home_system_folders_without_writing(linked, run, home, sub):
     # El punto de entrada real de la ruta del hub es `sync` (`link` no recibe carpetas de juegos).
