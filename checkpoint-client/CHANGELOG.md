@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+## 0.2.2 - 2026-12-10 (con el hub 2.12.2-rc.1)
+
+### Correcciones
+
+- **`run` espera al juego:** si el lanzador sale y el juego sigue abierto, `run` avisa («<juego> sigue abierto: espero a que se cierre para sincronizar.») y espera a que se cierre antes de sincronizar. Antes subía la partida a medias.
+- **`watch` con el hub caído:** arranca igualmente y reintenta cargar los juegos en cada vuelta hasta que el hub responde. Antes salía con error. Con una clave rechazada sigue fallando al arrancar.
+
 ## 0.2.1 - 2026-11-30 (con el hub 2.8.1)
 
 ### Correcciones

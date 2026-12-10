@@ -1,4 +1,4 @@
 """checkpoint-client: cliente de Checkpoint para Linux (sincroniza guardados con el hub por HTTP, sin SSH)."""
 
-__version__ = "0.2.1"  # igual que `version` de pyproject.toml (lo comprueba tests/test_package.py)
+__version__ = "0.2.2"  # igual que `version` de pyproject.toml (lo comprueba tests/test_package.py)
 PROTOCOL = 1  # protocolo con el hub (`GET /api/hook/ping`: `protocol` y `min_plugin_protocol`)

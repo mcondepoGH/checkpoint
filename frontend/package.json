@@ -1,7 +1,7 @@
 {
   "name": "checkpoint-ui",
   "private": true,
-  "version": "2.12.1",
+  "version": "2.12.2-rc.1",
   "type": "module",
   "imports": { "#src/*": "./src/*" },
   "scripts": {
