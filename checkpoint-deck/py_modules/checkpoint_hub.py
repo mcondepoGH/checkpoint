@@ -22,7 +22,7 @@ import urllib.request
 from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
 from checkpoint_core.names import DeviceNameError, normalize_device_name
-from checkpoint_core.protocol import KEY_PREFIX, compat, parse_protocol
+from checkpoint_core.protocol import compat, is_device_key, parse_protocol
 from checkpoint_core.redaction import DETAIL_MAX
 from checkpoint_core.redaction import describe_error as core_describe_error
 from checkpoint_core.redaction import redact as core_redact
@@ -187,7 +187,7 @@ class Pairing:
 
     @staticmethod
     def _has_key(s: Dict[str, Any]) -> bool:
-        return isinstance(s.get("key"), str) and s["key"].startswith(KEY_PREFIX) and bool(s.get("hub_url"))
+        return is_device_key(s.get("key")) and bool(s.get("hub_url"))
 
     # ---- lectura
     def state(self) -> Dict[str, Any]:
@@ -371,7 +371,7 @@ class Pairing:
 
     def _accepted(self, hub: str, b: Dict[str, Any], name: str) -> None:
         key, device = b.get("key"), b.get("device")
-        if not (isinstance(key, str) and key.startswith(KEY_PREFIX) and isinstance(device, str) and device):
+        if not (is_device_key(key) and isinstance(device, str) and device):
             self._log("vinculación: respuesta aceptada sin clave o dispositivo válidos")
             return self._set("error", "bad_response")
         try:

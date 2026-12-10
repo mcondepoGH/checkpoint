@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 1.7.1 - 2026-12-10
+
+### Cambios
+
+- **Validación de rutas, manifiesto del hub, ficheros y clave de dispositivo desde `checkpoint_core`:** el plugin deja de llevar copias de esas reglas y usa la fuente única común con el cliente de escritorio. Cambio interno sin efecto visible: la protección de las raíces y bibliotecas de Steam se conserva y `~/homebrew` ya estaba protegido.
+
 ## 1.7.0 - 2026-12-03
 
 Consolida la versión preliminar 1.7.0-rc.1.

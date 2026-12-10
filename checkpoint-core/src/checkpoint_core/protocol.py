@@ -21,3 +21,8 @@ def compat(own_protocol: Optional[int], hub_protocol: Optional[int], min_protoco
     if own_protocol is None:
         return "plugin_unknown"
     return "plugin_outdated" if own_protocol < min_protocol else "ok"
+
+
+def is_device_key(value: Any) -> bool:
+    """¿`value` tiene forma de clave de dispositivo (texto con `KEY_PREFIX`)?"""
+    return isinstance(value, str) and value.startswith(KEY_PREFIX)

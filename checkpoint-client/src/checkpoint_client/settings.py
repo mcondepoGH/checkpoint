@@ -9,7 +9,7 @@ import os
 import tempfile
 from typing import Any, Dict, Optional, Tuple
 
-from checkpoint_core.protocol import KEY_PREFIX
+from checkpoint_core.protocol import is_device_key
 
 SETTINGS_FILE = "settings.json"
 
@@ -55,7 +55,7 @@ def save_settings(directory: str, data: Dict[str, Any], name: str = SETTINGS_FIL
 def linked(s: Dict[str, Any]) -> Optional[Tuple[str, str, Optional[str]]]:
     """(hub, clave, dispositivo) si los ajustes tienen una vinculación válida; None si no."""
     key, hub = s.get("key"), s.get("hub_url")
-    if not (isinstance(key, str) and key.startswith(KEY_PREFIX) and isinstance(hub, str) and hub):
+    if not (is_device_key(key) and isinstance(hub, str) and hub):
         return None
     dev = s.get("device")
     return hub, key, dev if isinstance(dev, str) else None

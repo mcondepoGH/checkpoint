@@ -5,9 +5,8 @@ suben TODOS los ficheros y se hace `commit`; con `download` se baja todo `hub_ma
 hermano, se verifica y se reemplaza la carpeta. Con `conflict` no se toca nada (política skip).
 
 Seguridad (la ruta y el manifiesto que da el hub son DATOS NO CONFIABLES):
-- `validate_game_path`: absoluta, sin `..`, sin NUL, nunca el directorio personal ni un padre suyo, carpetas del sistema,
-  del plugin ni de Decky, ni la raíz de Steam; la carpeta del juego no puede ser un enlace simbólico.
-- `validate_rel`: cada ruta del `hub_manifest` se valida ANTES de escribir nada.
+- `validate_game_path` (reglas en `checkpoint_core.paths`, más las raíces y bibliotecas de Steam como `keep_around`).
+- `validate_rel` (de `checkpoint_core.paths`): cada ruta del `hub_manifest` se valida ANTES de escribir nada.
 - Descarga a `<carpeta>.checkpoint-new` (hermana), verificación de sha256, tamaño y conjunto, y solo entonces se
   reemplaza: el original pasa a `<carpeta>.checkpoint-backup` (UNA copia; la anterior se sustituye en cada descarga
   correcta). Si algo falla, el original queda intacto y se limpia el temporal.
@@ -16,45 +15,26 @@ Un juego abierto se detecta fuera (`checkpoint_auto`): si se pasa `is_running`, 
 marcha se rechaza con `game_running` (los ficheros pueden estar a medio escribir). Comprobar el estado no lo necesita.
 """
 
-import hashlib
 import os
-import re
 import shutil
 import stat
 import threading
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 import checkpoint_client as hc
 from checkpoint_core import manifest as lm
 import checkpoint_steam
+from checkpoint_core.files import remove_path as _remove, sha_size as _sha_size
+from checkpoint_core.manifest import BadManifest, parse_hub_manifest
+from checkpoint_core.paths import PathNotAllowed, under, validate_game_path as _core_validate_game_path, validate_rel
 from checkpoint_hub import HubNetworkError
 
 NEW_SUFFIX = ".checkpoint-new"
 BACKUP_SUFFIX = ".checkpoint-backup"
-SHA_RE = re.compile(r"^[0-9a-f]{64}$")
-MAX_REL = 1024
-MAX_COMPONENT = 255
 MIN_FREE_MARGIN = 8 * 1024 * 1024
 
-SYSTEM_EXACT = {
-    "/", "/home", "/run", "/usr", "/etc", "/var", "/tmp", "/opt", "/boot", "/dev", "/proc", "/sys", "/bin", "/sbin",
-    "/lib", "/lib64", "/root", "/mnt", "/media", "/srv", "/run/media",
-}  # fmt: skip
-SYSTEM_TREES = ("/usr", "/etc", "/boot", "/dev", "/proc", "/sys", "/bin", "/sbin", "/lib", "/lib64")
-HOME_KEEP = (  # carpetas del usuario que nunca pueden ser (ni contener) la carpeta de un juego
-    ".local", ".local/share", ".config", ".var", ".var/app", ".steam", ".cache", "homebrew",
-)  # fmt: skip
-
 Progress = Callable[[str, int, int], None]
-
-
-class PathNotAllowed(ValueError):
-    """La ruta del hub no es aceptable («ruta no permitida»)."""
-
-
-class BadManifest(ValueError):
-    """El manifiesto del hub no es válido o no es seguro."""
 
 
 class _Cancelled(Exception):
@@ -68,55 +48,17 @@ class _Fail(Exception):
 
 
 # ---------------------------------------------------------------- rutas
-def _under(p: str, base: str) -> bool:
-    return p == base or p.startswith(base.rstrip("/") + "/")
-
-
-def _clean(raw: Any) -> str:
-    if not isinstance(raw, str) or not raw or "\0" in raw or not raw.startswith("/"):
-        raise PathNotAllowed("no absoluta")
-    parts = raw.split("/")
-    if ".." in parts:
-        raise PathNotAllowed("con `..`")
-    return "/" + "/".join(p for p in parts if p not in ("", "."))
-
-
-def _forbidden(p: str, homes: Set[str], keep_inside: List[str], keep_around: List[str]) -> bool:
-    """`keep_inside`: ni ellas, ni padres, ni lo de dentro. `keep_around`: ni ellas ni sus padres."""
-    if p in SYSTEM_EXACT or any(_under(p, t) for t in SYSTEM_TREES):
-        return True
-    if os.path.dirname(p) == "/home":  # el directorio personal de cualquier usuario
-        return True
-    for item in homes | set(keep_around):
-        if _under(item, p):
-            return True
-    for item in keep_inside:
-        if _under(item, p) or _under(p, item):
-            return True
-    return False
-
-
 def validate_game_path(raw: Any, home: Path, protected: Sequence[Path] = ()) -> Path:
-    """Ruta real (resuelta) de la carpeta del juego, o PathNotAllowed. No crea nada."""
-    p = _clean(raw)
-    homes = {str(home), os.path.realpath(home)}
-    keep_around = [f"{h}/{k}" for h in homes for k in HOME_KEEP]
+    """Regla de `checkpoint_core.paths` más las raíces y bibliotecas de Steam (`keep_around`). No crea nada."""
+    around: List[Path] = []
     try:
-        for h in homes:
+        for h in {str(home), os.path.realpath(home)}:
             for root in checkpoint_steam.find_steam_roots(Path(h)):
-                keep_around.append(str(root))
-                keep_around.extend(str(d) for d in checkpoint_steam.library_dirs(root))
+                around.append(root)
+                around.extend(checkpoint_steam.library_dirs(root))
     except OSError:
         pass
-    keep_inside = [str(x) for x in protected] + [os.path.realpath(x) for x in protected]
-    if _forbidden(p, homes, keep_inside, keep_around):
-        raise PathNotAllowed("carpeta protegida")
-    if os.path.islink(p):
-        raise PathNotAllowed("enlace simbólico")
-    real = os.path.realpath(p)
-    if real != p and _forbidden(real, homes, keep_inside, keep_around):
-        raise PathNotAllowed("la ruta real es una carpeta protegida")
-    return Path(real)
+    return _core_validate_game_path(raw, home, protected, keep_around=around)
 
 
 def verified_dir(
@@ -138,7 +80,7 @@ def verified_dir(
         if real != candidate:
             return None
         roots = [os.path.realpath(home)] + [os.path.realpath(r) for r in extra_roots]
-        if not any(_under(real, r) for r in roots):
+        if not any(under(real, r) for r in roots):
             return None
         if not stat.S_ISDIR(os.lstat(real).st_mode):
             return None
@@ -151,64 +93,6 @@ def verified_dir(
         return real
     except Exception:  # noqa: BLE001  (fallo cerrado: ante la duda, no se sugiere)
         return None
-
-
-def validate_rel(rel: Any) -> str:
-    """Ruta relativa segura de un fichero del manifiesto del hub (`\\` -> `/`), o BadManifest."""
-    if not isinstance(rel, str) or not rel or "\0" in rel or len(rel) > MAX_REL:
-        raise BadManifest("ruta inválida")
-    r = rel.replace("\\", "/")
-    parts = r.split("/")
-    if r.startswith("/") or any(x in ("", ".", "..") for x in parts) or any(len(x.encode()) > MAX_COMPONENT for x in parts):
-        raise BadManifest("ruta inválida")
-    return r
-
-
-def parse_hub_manifest(raw: Any, max_files: int, max_file_bytes: int) -> List[Dict[str, Any]]:
-    """Entradas normalizadas {path, sha256, size, mtime} o BadManifest. Sin duplicados ni choques fichero/carpeta."""
-    if not isinstance(raw, list) or not raw:
-        raise BadManifest("vacío")
-    if len(raw) > max_files:
-        raise BadManifest("demasiados ficheros")
-    out, seen, dirs = [], set(), set()
-    for e in raw:
-        if not isinstance(e, dict):
-            raise BadManifest("entrada")
-        rel = validate_rel(e.get("path"))
-        sha, size, mtime = e.get("sha256"), e.get("size"), e.get("mtime")
-        sha = sha.lower() if isinstance(sha, str) else ""
-        if not SHA_RE.match(sha):
-            raise BadManifest("sha256")
-        if not (isinstance(size, int) and not isinstance(size, bool) and 0 <= size <= max_file_bytes):
-            raise BadManifest("tamaño")
-        if not (isinstance(mtime, (int, float)) and not isinstance(mtime, bool) and 0 <= mtime < 2**40):
-            raise BadManifest("mtime")
-        if rel in seen:
-            raise BadManifest("repetida")
-        seen.add(rel)
-        parts = rel.split("/")
-        dirs.update("/".join(parts[:i]) for i in range(1, len(parts)))
-        out.append({"path": rel, "sha256": sha, "size": size, "mtime": int(mtime)})
-    if seen & dirs:
-        raise BadManifest("fichero y carpeta con el mismo nombre")
-    return out
-
-
-def _remove(path: str) -> None:
-    """Borra un fichero, enlace o carpeta (sin seguir enlaces)."""
-    if os.path.islink(path) or not os.path.isdir(path):
-        os.unlink(path)
-    else:
-        shutil.rmtree(path)
-
-
-def _sha_size(path: str) -> Tuple[str, int]:
-    h, n = hashlib.sha256(), 0
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(lm.BLOCK), b""):
-            h.update(chunk)
-            n += len(chunk)
-    return h.hexdigest(), n
 
 
 # ---------------------------------------------------------------- exclusión mutua
@@ -505,7 +389,7 @@ class SyncEngine:
         parent = os.path.dirname(spath)
         home_real = os.path.realpath(self.home)
         if not os.path.isdir(parent):
-            if not _under(spath, home_real):
+            if not under(spath, home_real):
                 return {"state": "missing_dir"}  # fuera del directorio personal no se crean carpetas padre
             os.makedirs(parent, exist_ok=True)
         total_bytes = sum(e["size"] for e in entries)

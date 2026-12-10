@@ -21,7 +21,7 @@ import os
 import sys
 from typing import Any, Dict, Optional
 
-from checkpoint_core.protocol import KEY_PREFIX
+from checkpoint_core.protocol import is_device_key
 
 from . import settings, texts
 
@@ -88,7 +88,7 @@ def _keyring_get(s: Dict[str, Any]) -> Optional[str]:
         value = kr.get_password(SERVICE, username(s))
     except Exception:  # noqa: BLE001
         return None
-    return value if isinstance(value, str) and value.startswith(KEY_PREFIX) else None
+    return value if is_device_key(value) else None
 
 
 def _keyring_put(s: Dict[str, Any], key: str) -> bool:
@@ -134,7 +134,7 @@ def store_key(cfg: str, s: Dict[str, Any], key: str) -> str:
 def get_key(cfg: str, s: Dict[str, Any]) -> Optional[str]:
     """La clave de esta vinculación, o None. Migra al llavero una clave que esté en `settings.json` si se puede."""
     file_key = s.get("key")
-    if isinstance(file_key, str) and file_key.startswith(KEY_PREFIX):
+    if is_device_key(file_key):
         _migrate(cfg, s, file_key)
         return file_key
     if s.get(STORE_FIELD) == KEYRING:

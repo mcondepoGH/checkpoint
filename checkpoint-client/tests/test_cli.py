@@ -229,6 +229,22 @@ def test_sync_upload_then_up_to_date_then_download(linked, run):
     assert tree(linked.save) == {"b.sav": b"2", "c.sav": b"3"}
 
 
+@pytest.mark.parametrize("sub", [".config", "homebrew"])
+def test_sync_refuses_home_system_folders_without_writing(linked, run, home, sub):
+    # El punto de entrada real de la ruta del hub es `sync` (`link` no recibe carpetas de juegos).
+    linked.games[0]["path"] = str(home / sub)
+
+    def snapshot():  # sin la config del cliente (guarda sus cerrojos)
+        return sorted(p for p in home.rglob("*") if "checkpoint-client" not in p.parts)
+
+    before = snapshot()
+    code, out, err = run("sync", GAME)
+    assert code == 1 and out == ""
+    assert texts.ERR_PATH_FORBIDDEN.format(path=home / sub) in err
+    assert not any(r[0] == "PUT" for r in linked.requests)
+    assert snapshot() == before
+
+
 def test_sync_dry_run_changes_nothing(linked, run):
     put(linked.save, "a.sav", b"1")
     code, out, _ = run("sync", GAME, "--dry-run")

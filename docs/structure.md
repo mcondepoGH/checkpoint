@@ -178,7 +178,7 @@ checkpoint-deck/
 │   ├── checkpoint_shortcuts.py lector de `userdata/<id>/config/shortcuts.vdf` (VDF binario) de los atajos de Steam (juegos que no son de Steam): appid (32 bits sin signo, techo `2**32-1`), nombre, `Exe`, `StartDir` y `LaunchOptions`; solo appid y nombre salen de la Deck; `find_launch_options` busca las de un atajo por appid; `derive_appid` (crc32 de Exe + nombre, no verificado) solo si se pide
 │   ├── checkpoint_client.py    `HubClient` con la clave `ckd_`: juegos, fingerprint, descarga con Range, subida reanudable, commit, reintentos; `refresh_library`
 │   │                           (el manifiesto local, la URL del hub, el nombre del dispositivo, la redacción y `compat` ya NO viven aquí: están en `checkpoint-core/` y `package.sh` las mete en el zip como `py_modules/checkpoint_core/`)
-│   ├── checkpoint_sync.py      motor de sincronización manual (`check_game`, `sync_game`, `sync_all`) y validación de rutas
+│   ├── checkpoint_sync.py      motor de sincronización manual (`check_game`, `sync_game`, `sync_all`); valida rutas con `checkpoint_core.paths` sumando las raíces de Steam
 │   ├── checkpoint_version.py   versión propia y protocolo (semver en `checkpoint_core.version`), leídos en ejecución del `package.json` instalado
 │   ├── checkpoint_update.py    consulta de versión nueva, SOLO LECTURA (`fetch_info` a `/api/deck/plugin/info` sin clave y `evaluate`: solo una versión estrictamente mayor; `reason: hub_old` si el hub no anuncia protocolo); no descarga ni instala: el panel (`src/tabs/VersionTab.tsx`, textos en `src/texts.ts`) da los pasos de «Instalar plugin desde URL» con `<hub>/api/deck/plugin` y la SHA-256 abreviada
 │   ├── checkpoint_jobs.py      tareas de fondo del panel: una a la vez, estado en memoria, cancelables; tras buscar juegos lista los del hub (con `enabled`) y los instalados sin juego en el hub (`unconfigured`)
@@ -199,7 +199,7 @@ checkpoint-deck/
 Pruebas del hub de esta zona (en `backend/tests/modules/`): `deck/test_deck_plugin.py` (descarga del zip, `.sha256` e `info`), `hook/test_hook_resolution.py` (conflictos y resolución de dispositivos http), `hook/test_hook_opened_http.py` (`opened`/`closed` con `ckd_`, «jugando» y `result`) y `steam/test_steam_games.py` (`POST /api/steam/games` y `PUT .../enabled`, con la unión automática).
 ```
 
-Reglas: el secreto de la solicitud viaja solo en `X-Pairing-Secret` y la clave `ckd_` solo en `Authorization: Bearer`; ninguno sale en logs ni en el estado que ve la interfaz; la clave se guarda en `settings.json` (directorio de ajustes de Decky) con 0600. Sincronización manual (con el juego abierto se rechaza con `game_running`; abrir y cerrar los trata `checkpoint_auto`, que al cerrar avisa con `POST /api/hook/{game}/closed` y deja los cierres sin red en una cola en disco): la ruta del save la da el hub (`GET /api/games`, campo `path`) y es dato no confiable; `checkpoint_sync.validate_game_path` y `validate_rel` la validan antes de tocar nada, y una descarga va a `<carpeta>.checkpoint-new`, se verifica y reemplaza la carpeta dejando UNA copia `<carpeta>.checkpoint-backup`. El manifiesto local debe describir la carpeta igual que `fingerprint()` del hub: si cambian las reglas allí, cambian en `checkpoint_manifest.py` y lo vigila el test de equivalencia.
+Reglas: el secreto de la solicitud viaja solo en `X-Pairing-Secret` y la clave `ckd_` solo en `Authorization: Bearer`; ninguno sale en logs ni en el estado que ve la interfaz; la clave se guarda en `settings.json` (directorio de ajustes de Decky) con 0600. Sincronización manual (con el juego abierto se rechaza con `game_running`; abrir y cerrar los trata `checkpoint_auto`, que al cerrar avisa con `POST /api/hook/{game}/closed` y deja los cierres sin red en una cola en disco): la ruta del save la da el hub (`GET /api/games`, campo `path`) y es dato no confiable; `validate_game_path` y `validate_rel` (de `checkpoint_core.paths`, vía `checkpoint_sync`) la validan antes de tocar nada, y una descarga va a `<carpeta>.checkpoint-new`, se verifica y reemplaza la carpeta dejando UNA copia `<carpeta>.checkpoint-backup`. El manifiesto local debe describir la carpeta igual que `fingerprint()` del hub: si cambian las reglas allí, cambian en `checkpoint_manifest.py` y lo vigila el test de equivalencia.
 
 ## Instalador de Windows (`packaging/windows/`)
 
@@ -238,11 +238,13 @@ Paquete Python `checkpoint_core` con lo que debe ser idéntico en el plugin de l
 checkpoint-core/
 ├── pyproject.toml, pytest.ini, README.md
 ├── src/checkpoint_core/
-│   ├── manifest.py    manifiesto local `[{path,sha256,size,mtime}]` (`build_manifest`, `LocalManifestError`) con las mismas reglas que `backend/app/shared/sync/fingerprint.py`
+│   ├── manifest.py    manifiesto local `[{path,sha256,size,mtime}]` (`build_manifest`, `LocalManifestError`) con las mismas reglas que `backend/app/shared/sync/fingerprint.py`; y el manifiesto que da el hub, dato no confiable (`parse_hub_manifest`, `BadManifest`, `SHA_RE`)
+│   ├── paths.py       validación de la carpeta del juego en Linux (`validate_game_path`: absoluta, sin `..`, nunca el home ni sus padres, el sistema, `HOME_KEEP` como `~/.config` o `~/homebrew`, las `protected` ni las `keep_around` que pase cada cliente; el plugin pasa las raíces y bibliotecas de Steam), `validate_rel`, `under`, `PathNotAllowed`. Lo de Windows sigue en el cliente
+│   ├── files.py       `remove_path` (sin seguir enlaces) y `sha_size`
 │   ├── urls.py        `normalize_hub_url`, `HubUrlError`
 │   ├── names.py       `normalize_device_name`, `DeviceNameError`, `NAME_MAX` (reglas de `name_error` del hub)
 │   ├── redaction.py   `redact` y `describe_error`: claves `ck_`/`ckd_` y secretos; cada cliente suma sus patrones con `extra` (el plugin, los steamid)
-│   ├── protocol.py    `KEY_PREFIX`, `parse_protocol` y `compat` (`ok`, `hub_old`, `plugin_unknown`, `plugin_outdated`)
+│   ├── protocol.py    `KEY_PREFIX`, `is_device_key`, `parse_protocol` y `compat` (`ok`, `hub_old`, `plugin_unknown`, `plugin_outdated`)
 │   └── version.py     `parse_semver`, `compare` e `is_newer` (semver; una pre-release es menor que su release)
 └── tests/             pytest propio (las reglas, sin hub)
 ```

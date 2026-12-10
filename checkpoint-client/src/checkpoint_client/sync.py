@@ -9,7 +9,7 @@ hermano, se verifica y se reemplaza la carpeta. Con `conflict` no se toca nada (
 
 Seguridad (la ruta y el manifiesto que da el hub son DATOS NO CONFIABLES):
 - La ruta pasa por `paths.validate_for_platform` (Linux: `validate_game_path`; Windows: `validate_windows_game_path`
-  más enlaces/uniones y ruta real) y cada ruta del `hub_manifest` por `paths.validate_rel` ANTES de escribir.
+  más enlaces/uniones y ruta real) y cada ruta del `hub_manifest` por `checkpoint_core.manifest.validate_rel` ANTES de escribir.
 - Descarga a `<carpeta>.checkpoint-new` (hermana), verificación de sha256, tamaño y conjunto, y solo entonces se
   reemplaza: el original pasa a `<carpeta>.checkpoint-backup` (UNA copia; la anterior se sustituye en cada descarga
   correcta). Si algo falla (o Ctrl+C), el original queda intacto y se limpia el temporal.
@@ -20,18 +20,21 @@ vigilante). Con él en True, sincronizar a mano se rechaza con `game_running`. C
 Sin exclusión mutua entre procesos todavía (llegará con el vigilante).
 """
 
-import hashlib
 import os
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from checkpoint_core import manifest as lm
+from checkpoint_core.files import remove_path as _remove
+from checkpoint_core.files import sha_size as _sha_size
+from checkpoint_core.manifest import BadManifest, parse_hub_manifest
+from checkpoint_core.paths import PathNotAllowed
 
 from . import hubclient as hc
 from .hub import HubNetworkError
-from .paths import BadManifest, PathNotAllowed, parse_hub_manifest, under_for_platform, validate_for_platform
+from .paths import under_for_platform, validate_for_platform
 
 NEW_SUFFIX = ".checkpoint-new"
 BACKUP_SUFFIX = ".checkpoint-backup"
@@ -57,23 +60,6 @@ class _Fail(Exception):
     def __init__(self, code: str, **params: Any):
         super().__init__(code)
         self.code, self.params = code, params
-
-
-def _remove(path: str) -> None:
-    """Borra un fichero, enlace o carpeta (sin seguir enlaces)."""
-    if os.path.islink(path) or not os.path.isdir(path):
-        os.unlink(path)
-    else:
-        shutil.rmtree(path)
-
-
-def _sha_size(path: str) -> Tuple[str, int]:
-    h, n = hashlib.sha256(), 0
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(lm.BLOCK), b""):
-            h.update(chunk)
-            n += len(chunk)
-    return h.hexdigest(), n
 
 
 class SyncEngine:

@@ -100,3 +100,38 @@ def test_progress_callback(tmp_path):
     seen = []
     lm.build_manifest(tmp_path, progress=lambda done, total: seen.append((done, total)))
     assert seen[-1] == (2, 2)
+
+
+# ---- manifiesto del hub (DATOS NO CONFIABLES)
+def _e(path, size=1, sha="a" * 64, mtime=1):
+    return {"path": path, "sha256": sha, "size": size, "mtime": mtime}
+
+
+def test_parse_hub_manifest_normalizes():
+    out = lm.parse_hub_manifest([_e("a.sav", sha="A" * 64, mtime=2.7), _e("d\\b.sav")], 10, 100)
+    assert out == [
+        {"path": "a.sav", "sha256": "a" * 64, "size": 1, "mtime": 2},
+        {"path": "d/b.sav", "sha256": "a" * 64, "size": 1, "mtime": 1},
+    ]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        None, [], "x", [5], [_e("a", sha="zz")], [_e("a", sha=None)], [_e("a", size=-1)], [_e("a", size=101)],
+        [_e("a", size=True)], [_e("a", size=1.0)], [_e("a", mtime=-1)], [_e("a", mtime=2**40)], [_e("a", mtime=True)],
+        [_e("a"), _e("a")], [_e("a"), _e("a/b")], [_e("a/b"), _e("a")], [_e("../a")], [_e("/abs")], [_e(None)],
+    ],
+)  # fmt: skip
+def test_parse_hub_manifest_rejects(raw):
+    with pytest.raises(lm.BadManifest):
+        lm.parse_hub_manifest(raw, 10, 100)
+
+
+def test_parse_hub_manifest_limits_file_count():
+    with pytest.raises(lm.BadManifest):
+        lm.parse_hub_manifest([_e(f"f{i}") for i in range(3)], 2, 100)
+
+
+def test_sha_re():
+    assert lm.SHA_RE.match("0" * 64) and not lm.SHA_RE.match("A" * 64) and not lm.SHA_RE.match("0" * 63)

@@ -17,7 +17,7 @@ import urllib.request
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from checkpoint_core.names import NAME_MAX, DeviceNameError, normalize_device_name
-from checkpoint_core.protocol import KEY_PREFIX, compat, parse_protocol
+from checkpoint_core.protocol import compat, is_device_key, parse_protocol
 
 DEVICE_NAME = "Linux"  # solo si el nombre del equipo no sirve como nombre visible
 POLL_S = 3.0  # cada cuánto se pregunta al hub mientras la solicitud está pendiente
@@ -185,7 +185,7 @@ def pair(
             raise PairingError("rejected")
         if st == "accepted":
             key, device = b.get("key"), b.get("device")
-            if not (isinstance(key, str) and key.startswith(KEY_PREFIX) and isinstance(device, str) and device):
+            if not (is_device_key(key) and isinstance(device, str) and device):
                 raise PairingError("bad_response")
             return device, key
         raise PairingError("bad_response")

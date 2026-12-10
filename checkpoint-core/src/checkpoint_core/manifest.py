@@ -4,18 +4,22 @@ Replica EXACTAMENTE las reglas del hub (`backend/app/shared/sync/fingerprint.py`
 ficheros regulares (ni enlaces simbólicos, ni ficheros especiales; las carpetas vacías no cuentan), rutas relativas con
 `/`, orden por componentes de ruta (como `sorted(rglob("*"))`), mtime entero (`int(st_mtime)`), sha256 por bloques de
 1 MiB. El hash del conjunto NO se calcula aquí: lo calcula el hub desde este manifiesto.
+
+`parse_hub_manifest` valida el manifiesto que da el hub (DATO NO CONFIABLE) antes de escribir nada.
 """
 
 import hashlib
 import os
+import re
 import stat
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 BLOCK = 1 << 20  # 1 MiB
 MAX_FILES = 50_000  # el hub rechaza manifiestos con más (`MANIFEST_MAX_FILES`)
 MAX_FILE_BYTES = 512 * 1024 * 1024  # tope por fichero del hub por defecto (`HOOK_MAX_FILE_MB`)
 MAX_PATH = 1024  # `ManifestEntry.path` del hub
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 class LocalManifestError(Exception):
@@ -24,6 +28,10 @@ class LocalManifestError(Exception):
     def __init__(self, code: str, path: Optional[str] = None):
         super().__init__(code)
         self.code, self.path = code, path
+
+
+class BadManifest(ValueError):
+    """El manifiesto del hub no es válido o no es seguro."""
 
 
 def _list_files(root: Path, max_files: int) -> List[Tuple[str, str]]:
@@ -100,4 +108,37 @@ def build_manifest(
         out.append({"path": rel, "sha256": h.hexdigest(), "size": size, "mtime": max(0, int(st.st_mtime))})
         if progress:
             progress(i + 1, len(files))
+    return out
+
+
+def parse_hub_manifest(raw: Any, max_files: int, max_file_bytes: int) -> List[Dict[str, Any]]:
+    """Manifiesto que da el hub (DATO NO CONFIABLE): entradas normalizadas {path, sha256, size, mtime} o BadManifest.
+    Sin duplicados ni choques fichero/carpeta."""
+    from checkpoint_core.paths import validate_rel  # local: `paths` importa `BadManifest` de aquí
+
+    if not isinstance(raw, list) or not raw:
+        raise BadManifest("vacío")
+    if len(raw) > max_files:
+        raise BadManifest("demasiados ficheros")
+    out, seen, dirs = [], set(), set()
+    for e in raw:
+        if not isinstance(e, dict):
+            raise BadManifest("entrada")
+        rel = validate_rel(e.get("path"))
+        sha, size, mtime = e.get("sha256"), e.get("size"), e.get("mtime")
+        sha = sha.lower() if isinstance(sha, str) else ""
+        if not SHA_RE.match(sha):
+            raise BadManifest("sha256")
+        if not (isinstance(size, int) and not isinstance(size, bool) and 0 <= size <= max_file_bytes):
+            raise BadManifest("tamaño")
+        if not (isinstance(mtime, (int, float)) and not isinstance(mtime, bool) and 0 <= mtime < 2**40):
+            raise BadManifest("mtime")
+        if rel in seen:
+            raise BadManifest("repetida")
+        seen.add(rel)
+        parts = rel.split("/")
+        dirs.update("/".join(parts[:i]) for i in range(1, len(parts)))
+        out.append({"path": rel, "sha256": sha, "size": size, "mtime": int(mtime)})
+    if seen & dirs:
+        raise BadManifest("fichero y carpeta con el mismo nombre")
     return out

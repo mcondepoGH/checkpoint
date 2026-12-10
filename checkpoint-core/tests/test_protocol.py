@@ -2,7 +2,7 @@
 
 import pytest
 
-from checkpoint_core.protocol import KEY_PREFIX, compat, parse_protocol
+from checkpoint_core.protocol import KEY_PREFIX, compat, is_device_key, parse_protocol
 
 
 @pytest.mark.parametrize(
@@ -30,3 +30,9 @@ def test_parse_protocol_only_accepts_non_negative_ints():
 
 def test_key_prefix():
     assert KEY_PREFIX == "ckd_"
+
+
+def test_is_device_key():
+    assert is_device_key("ckd_abc")
+    for bad in ("abc", "", "CKD_abc", None, 5, b"ckd_x", ["ckd_x"]):
+        assert not is_device_key(bad)
