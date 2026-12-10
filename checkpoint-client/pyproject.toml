@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "checkpoint-client"
-version = "0.2.3"
+version = "0.3.0-rc.1"
 description = "Cliente de Checkpoint para Linux: sincroniza los guardados de tus juegos con el hub, sin SSH."
 readme = "README.md"
 license = { file = "LICENSE" }

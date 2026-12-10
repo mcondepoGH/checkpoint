@@ -1,6 +1,6 @@
 # Registro de cambios del cliente
 
-## Sin publicar
+## 0.3.0-rc.1 - 2026-12-11 (con el hub 2.13.0-rc.1)
 
 ### Novedades
 

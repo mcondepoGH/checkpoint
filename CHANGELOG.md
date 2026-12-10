@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.13.0-rc.1 (2026-12-11)
+
+Incluye el cliente Linux 0.3.0-rc.1. El plugin de la Deck no cambia (1.7.1).
+
+### Novedades
+
+- Biblioteca: «Añadir dispositivo» abre un diálogo con dos opciones. «Equipo con el cliente» genera un comando de una línea (`checkpoint-client link <URL> --token <token>`) con botón Copiar, cuenta atrás de 10 minutos y estado en vivo; cancelar revoca el token. «SSH o carpeta local» abre la tarjeta de siempre.
+- Hub: tokens de vinculación de un solo uso (`POST/GET/DELETE /api/pairing/pending/tokens`, con sesión) y canje público (`POST /api/pairing/redeem`, cabecera `X-Pairing-Token`). Solo se guarda el hash del token; un token inválido responde igual que uno caducado y cuenta para el bloqueo por IP.
+- Cliente Linux 0.3.0-rc.1: `link --token` vincula sin código de 6 dígitos y deja instalado el arranque automático (systemd --user o Tarea Programada); `--no-install` lo evita; `link` sin token pregunta `[S/n]` en una terminal interactiva.
+
 ## 2.12.3 (2026-12-10)
 
 Consolida la versión preliminar 2.12.3-rc.1. Incluye el cliente Linux 0.2.3 y el plugin de la Deck 1.7.1.
