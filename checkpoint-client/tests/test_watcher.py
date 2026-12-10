@@ -302,6 +302,26 @@ def test_hub_down_on_close_queues_the_close_on_disk_and_retries(env):
     assert env.pending() == []
 
 
+def test_games_load_is_retried_every_tick_while_the_hub_is_down_at_start(env):
+    calls = []
+    real = env.engine.list_games
+
+    def counting():
+        calls.append(1)
+        return real()
+
+    env.engine.list_games = counting
+    env.engine.down = True
+    w = env.make()
+    assert w.start() == 0
+    calls.clear()
+    env.engine.down = False
+    w.tick()  # sin avanzar el reloj: no espera a refresh_s
+    assert len(w._watched()) == 1 and len(calls) == 1
+    w.tick()
+    assert len(calls) == 1  # con éxito vuelve al refresco normal
+
+
 def test_pending_close_survives_a_restart_of_the_watcher(env):
     w = env.make()
     play(env, w)

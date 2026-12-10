@@ -227,3 +227,17 @@ def test_spa_404(client):
     settings.STATIC_DIR.joinpath("index.html").unlink()
     r = client.get("/algo")
     assert r.status_code == 404 and det(r) == ("err.main.frontend_not_built", {})
+
+
+def test_sync_cuerpo_mal_formado_400_y_no_sincroniza(client, monkeypatch):
+    login(client)
+    cfg = {**CFG, "games": {"g": GAME("G")}}
+    assert put_cfg(client, cfg).status_code == 200
+    calls = []
+    monkeypatch.setattr("app.shared.sync.runs.run_sync", lambda *a, **k: calls.append(1) or {"result": "ok"})
+    for raw in (b"{dry_run:", b"[]", b'"x"', b"null"):
+        r = client.post("/api/sync/g", content=raw, headers={"content-type": "application/json"})
+        assert r.status_code == 400 and det(r) == ("err.sync.body_invalid", {}), raw
+    assert calls == []
+    assert client.post("/api/sync/g").status_code == 200  # sin cuerpo: {} como siempre
+    assert client.post("/api/sync/g", content=b"  ").status_code == 200

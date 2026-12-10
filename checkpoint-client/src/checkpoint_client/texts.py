@@ -200,6 +200,7 @@ ERR_NEED_GAME = "Indica un juego o usa --all."
 ERR_BAD_RESOLVE = "--resolve solo admite hub o device."
 ERR_RUN_NO_COMMAND = "Falta el comando: checkpoint-client run <juego> -- <comando>."
 ERR_RUN_LAUNCH = "No se pudo lanzar el comando: {reason}."
+RUN_WAITING = "{game} sigue abierto: espero a que se cierre para sincronizar."
 ERR_GAME_UNKNOWN = "{game}: el hub no tiene ese juego para este equipo."
 
 # Segundo `watch` a la vez (exclusión mutua entre procesos del cliente).

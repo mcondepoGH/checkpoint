@@ -626,6 +626,30 @@ def test_run_holds_the_game_lock_while_playing_and_releases_it(linked, run, monk
         pass
 
 
+def test_run_waits_for_the_game_to_close_before_syncing(linked, run, monkeypatch):
+    put(linked.save, "a.sav", b"1")
+    events, answers, slept = [], iter([True, True, False]), []
+
+    def fake_launch(command):  # el lanzador sale ya; solo desde aquí se simula el juego abierto
+        monkeypatch.setattr(cli, "is_running", lambda game: events.append(("running", game)) or next(answers, False))
+        return 0
+
+    monkeypatch.setattr(cli, "launch", fake_launch)
+    monkeypatch.setattr(cli.time, "sleep", slept.append)
+    real_sync = cli.SyncEngine.sync_game
+
+    def spy_sync(self, *a, **k):
+        events.append("sync")
+        return real_sync(self, *a, **k)
+
+    monkeypatch.setattr(cli.SyncEngine, "sync_game", spy_sync)
+    code, out, err = run("run", GAME, "--", "x")
+    assert code == 0, err
+    assert out.count(texts.RUN_WAITING.format(game="Mi Juego")) == 1
+    assert slept == [watcher.POLL_S]
+    assert events[:5] == ["sync", *[("running", GAME)] * 3, "sync"]  # la sync final va tras el último False
+
+
 def test_run_refuses_to_launch_while_the_game_is_held(linked, run, monkeypatch):
     launched = []
     monkeypatch.setattr(cli, "launch", lambda c: launched.append(c) or 0)
@@ -666,6 +690,47 @@ def test_watch_passes_update_check_to_the_watcher(linked, run, monkeypatch):
     assert code == 0
     assert seen["update_check"]() == "result"
     assert calls == [(settings.config_dir(), cli.__version__)]
+
+
+def _watch_with_fake_watcher(monkeypatch):
+    started = []
+
+    class FakeWatcher:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def start(self):
+            started.append("start")
+
+        def run(self):
+            started.append("run")
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.watcher, "Watcher", FakeWatcher)
+    return started
+
+
+def test_watch_starts_when_the_hub_is_unreachable(linked, run, monkeypatch):
+    # el vigilante arranca con el sistema: si el hub aún no responde, no sale; el Watcher reintenta
+    def down(*a, **k):
+        raise cli.HubNetworkError("sin red")
+
+    monkeypatch.setattr(cli.hub, "check_connection", lambda *a, **k: ("connection", {}))
+    monkeypatch.setattr(cli.SyncEngine, "list_games", down)
+    started = _watch_with_fake_watcher(monkeypatch)
+    code, out, err = run("watch")
+    assert code == 0 and err == "" and started == ["start", "run"]
+    assert out.splitlines()[-1] == texts.WATCH_STOPPED
+
+
+def test_watch_fails_early_when_the_hub_rejects_the_games_request(linked, run, monkeypatch):
+    def denied(*a, **k):
+        raise cli.HubApiError(403, None)
+
+    monkeypatch.setattr(cli.SyncEngine, "list_games", denied)
+    started = _watch_with_fake_watcher(monkeypatch)
+    code, out, err = run("watch")
+    assert code == 1 and err.strip() and started == []
 
 
 def test_watch_warns_about_games_without_process(linked, run, monkeypatch):

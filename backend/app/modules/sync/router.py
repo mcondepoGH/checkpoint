@@ -28,9 +28,15 @@ router = internal_router()
 async def start_sync(game: str, request: Request, ctx: AppContext = Depends(get_ctx)):
     cfg = ctx.cfg()
     game = ctx.game_id(game)
-    try:
-        body = await request.json()
-    except Exception:
+    raw = await request.body()
+    if raw.strip():  # cuerpo vacío = {}; uno roto no puede tomarse por {} (un dry_run roto sincronizaría de verdad)
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            raise ApiError(400, "err.sync.body_invalid")
+    else:
         body = {}
     run = start_manual_sync(ctx.runs, ctx.scheduler, cfg, game, body)
     return {"run_id": run.id}

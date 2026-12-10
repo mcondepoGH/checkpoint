@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 import time
+import uuid
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -187,6 +188,22 @@ def run_sync(
     return status
 
 
+def _save_version(data_dir: Path, game: str, sources: Dict[str, Path]) -> Path:
+    """Guarda `sources` ({origen: directorio}) en una versión nueva y devuelve su directorio. Se copia a un temporal
+    que list_versions no ve y se renombra al final: un fallo no deja versión a medias."""
+    tmp = Path(data_dir) / "versions" / game / f".tmp-{uuid.uuid4().hex}"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        for k, d in sources.items():
+            shutil.copytree(d, tmp / k)
+        vdir = _new_version_dir(data_dir, game, create=False)
+        os.rename(tmp, vdir)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    return vdir
+
+
 def write_winner_to_hub(
     data_dir: Path,
     game: str,
@@ -202,10 +219,9 @@ def write_winner_to_hub(
     El llamador tiene el lock del juego. Lo comparten la sync clásica y la subida HTTP (`modules.hook.service`)."""
     new_version = None
     if losers:
-        vdir = _new_version_dir(data_dir, game)
+        vdir = _save_version(data_dir, game, losers)
         new_version = vdir.name
-        for k, d in losers.items():
-            shutil.copytree(d, vdir / k)
+        for k in losers:
             L(f"versión guardada: {vdir.name}/{dn(k)}")
     if replace_hub:
         _replace_dir(src, Path(data_dir) / "hub" / game)
@@ -506,9 +522,7 @@ def restore_version(cfg: Config, game: str, version: str, source: str, data_dir:
         hub = data_dir / "hub" / gs
         new_version = None
         if hub.is_dir() and any(hub.iterdir()):
-            vdir = _new_version_dir(data_dir, game)
-            new_version = vdir.name
-            shutil.copytree(hub, vdir / "hub")
+            new_version = _save_version(data_dir, game, {"hub": hub}).name
         tmp = hub.parent / f".restore-{gs}"
         if tmp.exists():
             shutil.rmtree(tmp)

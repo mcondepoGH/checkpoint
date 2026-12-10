@@ -555,3 +555,98 @@ def test_prune_logs_when_limit_not_reached(env, monkeypatch):
     logs = []
     assert prune_versions(env.data, "g", 3, logs.append) == []
     assert any("no se pudo" in m for m in logs) and any("límite" in m for m in logs)
+
+
+# ---------- write_winner_to_hub: la versión se escribe entera o no se escribe ----------
+def _origenes(tmp_path):
+    out = {}
+    for k in ("pc", "laptop"):
+        d = tmp_path / "src" / k
+        d.mkdir(parents=True)
+        (d / "s.sav").write_text(k, encoding="utf-8")
+        out[k] = d
+    return out
+
+
+def test_write_winner_copia_fallida_no_deja_version(tmp_path, monkeypatch):
+    import shutil
+
+    import app.shared.sync.engine as engine
+
+    data = tmp_path / "data"
+    real = shutil.copytree
+    llamadas = []
+
+    def copytree(src, dst, *a, **k):
+        llamadas.append(src)
+        if len(llamadas) == 2:
+            real(src, dst, *a, **k)  # deja datos a medias antes de fallar
+            raise OSError("disco lleno")
+        return real(src, dst, *a, **k)
+
+    monkeypatch.setattr(engine.shutil, "copytree", copytree)
+    with pytest.raises(OSError, match="disco lleno"):
+        engine.write_winner_to_hub(data, "g", tmp_path, _origenes(tmp_path), replace_hub=False)
+    assert list_versions(data, "g") == []
+    assert list((data / "versions" / "g").iterdir()) == []
+
+
+def test_write_winner_guarda_todos_los_origenes(tmp_path):
+    from app.shared.sync.engine import write_winner_to_hub
+
+    data = tmp_path / "data"
+    v = write_winner_to_hub(data, "g", tmp_path, _origenes(tmp_path), replace_hub=False)
+    vs = list_versions(data, "g")
+    assert [x["version"] for x in vs] == [v]
+    assert [s["source"] for s in vs[0]["sources"]] == ["laptop", "pc"]
+    assert (data / "versions" / "g" / v / "pc" / "s.sav").read_text(encoding="utf-8") == "pc"
+    assert [p.name for p in (data / "versions" / "g").iterdir()] == [v]
+
+
+def test_write_winner_colision_de_stamp_da_sufijo(tmp_path, monkeypatch):
+    import app.shared.sync.versions as versions
+    from app.shared.sync.engine import write_winner_to_hub
+
+    class _Reloj:
+        @staticmethod
+        def now():
+            from datetime import datetime
+
+            return datetime(2026, 1, 1, 10, 0, 0)
+
+    monkeypatch.setattr(versions, "datetime", _Reloj)
+    data = tmp_path / "data"
+    origenes = _origenes(tmp_path)
+    a = write_winner_to_hub(data, "g", tmp_path, origenes, replace_hub=False)
+    b = write_winner_to_hub(data, "g", tmp_path, origenes, replace_hub=False)
+    assert (a, b) == ("2026-01-01_100000", "2026-01-01_100000-1")
+    assert sorted(p.name for p in (data / "versions" / "g").iterdir()) == [a, b]
+
+
+def test_restore_copia_del_hub_fallida_no_deja_version_ni_toca_hub(tmp_path, monkeypatch):
+    import shutil
+
+    import app.shared.sync.engine as engine
+
+    data = tmp_path / "data"
+    vsrc = data / "versions" / "g" / "2026-01-01_100000" / "pc"
+    vsrc.mkdir(parents=True)
+    (vsrc / "s.sav").write_text("viejo", encoding="utf-8")
+    hub = data / "hub" / "g"
+    hub.mkdir(parents=True)
+    (hub / "s.sav").write_text("actual", encoding="utf-8")
+    real = shutil.copytree
+
+    def copytree(src, dst, *a, **k):
+        if Path(src) == hub:
+            real(src, dst, *a, **k)  # deja datos a medias antes de fallar
+            raise OSError("disco lleno")
+        return real(src, dst, *a, **k)
+
+    monkeypatch.setattr(engine.shutil, "copytree", copytree)
+    with pytest.raises(OSError, match="disco lleno"):
+        restore_version(CFG, "g", "2026-01-01_100000", "pc", data)
+    assert [v["version"] for v in list_versions(data, "g")] == ["2026-01-01_100000"]
+    assert [p.name for p in (data / "versions" / "g").iterdir()] == ["2026-01-01_100000"]
+    assert [p.name for p in hub.iterdir()] == ["s.sav"]
+    assert (hub / "s.sav").read_text(encoding="utf-8") == "actual"

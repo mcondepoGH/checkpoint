@@ -133,7 +133,7 @@ def prune_versions(
     return done
 
 
-def _new_version_dir(data_dir: Path, game: str) -> Path:
+def _new_version_dir(data_dir: Path, game: str, create: bool = True) -> Path:
     base = Path(data_dir) / "versions" / game
     base.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
@@ -150,7 +150,8 @@ def _new_version_dir(data_dir: Path, game: str) -> Path:
     while d.exists():
         i += 1
         d = base / f"{stamp}-{i}"
-    d.mkdir()
+    if create:  # sin crear: el llamador renombra ahí un temporal (en Windows os.rename no pisa un directorio)
+        d.mkdir()
     return d
 
 

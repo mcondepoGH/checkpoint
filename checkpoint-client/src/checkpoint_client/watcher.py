@@ -118,6 +118,7 @@ class Watcher:
         self._warned: set = set()
         self._first = True
         self._next_refresh = self._next_retry = 0.0
+        self._loaded = False  # hasta que la carga de juegos funcione, cada tick la reintenta
         # Aviso de versión nueva: `update_check` (p. ej. `update.check`) corre en un hilo daemon, nunca en el bucle.
         self._update_check, self._update_check_s = update_check, update_check_s
         self._spawn = spawn or self._spawn_daemon
@@ -159,7 +160,7 @@ class Watcher:
 
     def start(self) -> int:
         """Primera carga de juegos y mensaje de arranque. Devuelve cuántos se vigilan."""
-        self._load_games()
+        self._loaded = self._load_games()
         self._next_refresh = self._clock() + self._refresh_s
         n = len(self._watched())
         self._out(texts.WATCH_START.format(n=n))
@@ -194,9 +195,9 @@ class Watcher:
 
     def _tick(self) -> None:
         now = self._clock()
-        if now >= self._next_refresh:
+        if not self._loaded or now >= self._next_refresh:
             self._next_refresh = now + self._refresh_s
-            self._load_games()
+            self._loaded = self._load_games()
         snap = self.detector.snapshot()
         for g in self._watched():
             running = matches(g["process"], snap)

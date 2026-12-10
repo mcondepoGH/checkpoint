@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -130,12 +131,15 @@ def _linked() -> Tuple[str, str, Optional[str]]:
     return found
 
 
-def _ping(hub_url: str, key: str) -> Dict[str, Any]:
-    """Ping al hub: devuelve sus datos (con `compat`) o termina con el error que toque."""
+def _ping(hub_url: str, key: str, offline_ok: bool = False) -> Optional[Dict[str, Any]]:
+    """Ping al hub: devuelve sus datos (con `compat`) o termina con el error que toque. Con `offline_ok`, un hub
+    inaccesible devuelve None en vez de terminar."""
     res, data = hub.check_connection(hub_url, key, PROTOCOL)
     if res == "unauthorized":
         raise _fail(texts.ERR_UNAUTHORIZED)
     if res == "connection":
+        if offline_ok:
+            return None
         raise _fail(texts.ERR_CONNECTION.format(url=hub_url))
     if res == "rate_limited":
         raise _fail(texts.ERR_RATE_LIMITED.format(s=data.get("wait_s", 0)))
@@ -166,12 +170,14 @@ def _connect() -> _Ctx:
     return _Ctx(hub_url, key, device)
 
 
-def _games(ctx: _Ctx) -> List[Dict[str, Any]]:
+def _games(ctx: _Ctx, offline_ok: bool = False) -> List[Dict[str, Any]]:
     try:
         games = ctx.engine.list_games()
         _DETECTOR.set_games(games)
         return games
     except (HubApiError, HubNetworkError) as e:
+        if offline_ok and isinstance(e, HubNetworkError):
+            return []
         res = ctx.engine._error(e)  # noqa: SLF001  (misma traducción de errores que el motor)
         raise _fail(_error_text(res, ctx, None)) from None
 
@@ -436,6 +442,10 @@ def _run_game(ctx: _Ctx, g: Dict[str, Any], games: List[Dict[str, Any]], command
     except OSError as e:
         _notify(ctx, "closed", g["id"], {"state": "up_to_date"})
         raise _fail(texts.ERR_RUN_LAUNCH.format(reason=e.strerror or type(e).__name__)) from None
+    if is_running(g["id"]):  # el lanzador salió pero el juego sigue: subir ahora sería subir a medias
+        _out(texts.RUN_WAITING.format(game=g["name"]))
+        while is_running(g["id"]):
+            time.sleep(watcher.POLL_S)
     res = ctx.engine.sync_game(g["id"], _games(ctx), _progress(g["name"]))
     kind = _report(res, ctx, g)
     _notify(ctx, "closed", g["id"], res)
@@ -468,8 +478,13 @@ def _stop_on_sigterm():
 
 
 def cmd_watch(a: argparse.Namespace) -> int:
-    ctx = _connect()
-    _games(ctx)  # falla pronto si el hub no deja ver los juegos
+    # Arranca con el sistema: con el hub aún inaccesible no sale, el Watcher reintenta; los errores de la API fallan pronto
+    hub_url, key, device = _linked()
+    data = _ping(hub_url, key, offline_ok=True)
+    if data is not None:
+        _compat(data)
+    ctx = _Ctx(hub_url, key, device)
+    _games(ctx, offline_ok=True)
     try:
         with locks.exclusive(_lock_dir(), locks.WATCH):  # un solo vigilante por equipo
             w = watcher.Watcher(
