@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 1.7.1 - 2026-12-10
+
+Consolida la versión preliminar 1.7.1-rc.1.
+
+### Cambios
+
+- **Validación de rutas, manifiesto del hub, ficheros y clave de dispositivo desde `checkpoint_core`:** fuente única común con el cliente de escritorio; se conserva la protección de las raíces y bibliotecas de Steam.
+
 ## 1.7.1-rc.1 - 2026-12-10
 
 ### Cambios
