@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 1.7.3-rc.2 - 2026-12-11
+
+### Cambios internos
+
+- `checkpoint_core` incluye la lectura del `RunningAppID` de Steam para Windows. En la Deck no cambia nada.
+
 ## 1.7.3-rc.1 - 2026-12-11
 
 ### Cambios internos

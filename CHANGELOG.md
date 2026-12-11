@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+## 2.14.0-rc.2 (2026-12-11)
+
+Versión preliminar. Incluye el cliente 0.4.0-rc.2 y el plugin de la Deck 1.7.3-rc.2.
+
 ### Novedades
 
 - Windows: el cliente y el hub reconocen el juego de Steam abierto sin que el juego tenga `process`, por el `RunningAppID` de Steam en el registro. Por SSH tiene que ser el mismo usuario de Windows que juega.

@@ -1,5 +1,11 @@
 # Registro de cambios del cliente
 
+## 0.4.0-rc.2 - 2026-12-11 (con el hub 2.14.0-rc.2)
+
+### Novedades
+
+- **Juegos de Steam sin `process` en Windows:** `checkpoint-client watch` reconoce el juego de Steam abierto por el `RunningAppID` de Steam en el registro. Si el juego tiene `process`, sigue mandando ese.
+
 ## 0.4.0-rc.1 - 2026-12-11 (con el hub 2.14.0-rc.1)
 
 ### Novedades
