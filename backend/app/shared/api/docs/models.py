@@ -70,8 +70,8 @@ class OpenedResult(BaseModel):
     )
     watch_reason: Optional[str] = Field(
         None,
-        description="Si `watching` es `false`: `no_process` (Windows, o juego sin "
-        "`process` ni appid ni ruta en ese dispositivo) o `disabled` (el juego está desactivado).",
+        description="Si `watching` es `false`: `no_process` (juego sin "
+        "`process` ni appid en un dispositivo Windows, o ni appid ni ruta en Linux) o `disabled` (el juego está desactivado).",
     )
 
 

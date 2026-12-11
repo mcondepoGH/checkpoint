@@ -3,7 +3,14 @@ import sys
 
 import pytest
 
-from checkpoint_core.gameproc import KEYS, is_game_env, norm_prefix, steam_appid
+from checkpoint_core.gameproc import (
+    KEYS,
+    is_game_env,
+    norm_prefix,
+    parse_reg_appid,
+    running_appid,
+    steam_appid,
+)
 
 posix = pytest.mark.skipif(sys.platform == "win32", reason="rutas POSIX")
 
@@ -98,3 +105,68 @@ def test_norm_prefix_symlink(tmp_path):
     assert norm_prefix(str(link / "pfx")) == os.path.realpath(real)
     env = {"GAME_NAME": "g", "WINEPREFIX": str(link)}
     assert is_game_env(env, None, str(real / "pfx" / "drive_c"))
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("\r\nHKEY_CURRENT_USER\\Software\\Valve\\Steam\r\n    RunningAppID    REG_DWORD    0x1a2b\r\n\r\n", 6699),
+        ("    runningappid\tREG_DWORD\t0X10\n", 16),
+        ("    RunningAppID    REG_DWORD    0x0\n", None),
+        ("    AutoLoginUser    REG_SZ    pepe\n", None),
+        ("", None),
+        ("ERROR: The system was unable to find the specified registry key or value.", None),
+        ("    RunningAppID    REG_DWORD    zzz\n", None),
+    ],
+)
+def test_parse_reg_appid(text, expected):
+    assert parse_reg_appid(text) == expected
+
+
+class _FakeWinreg:
+    HKEY_CURRENT_USER = "HKCU"
+    KEY_READ = 1
+
+    def __init__(self, value=None, error=None):
+        self.value, self.error, self.opened = value, error, None
+
+    def OpenKey(self, root, path, reserved=0, access=0):
+        if self.error:
+            raise self.error
+        self.opened = (root, path)
+        return self
+
+    def QueryValueEx(self, key, name):
+        assert name == "RunningAppID"
+        return (self.value, 4)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_running_appid_valor():
+    fake = _FakeWinreg(value=1245620)
+    assert running_appid(fake) == 1245620
+    assert fake.opened == ("HKCU", "Software\\Valve\\Steam")
+
+
+def test_running_appid_cero():
+    assert running_appid(_FakeWinreg(value=0)) is None
+
+
+def test_running_appid_clave_ausente():
+    assert running_appid(_FakeWinreg(error=FileNotFoundError())) is None
+
+
+def test_running_appid_fuera_de_windows(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert running_appid() is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="registro de Windows")
+def test_running_appid_real():
+    v = running_appid()  # una sola lectura: el juego puede cerrarse entre dos
+    assert v is None or v > 0

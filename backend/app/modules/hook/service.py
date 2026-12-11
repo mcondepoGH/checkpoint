@@ -350,8 +350,11 @@ class HookService:
         d = self.auto_cfg().devices.get(dev)
         if d is not None and d.http:  # el hub no puede sondear su proceso: no hay vigilancia
             return {"watching": False, "watch_reason": "push_only"}
-        # Sin `process` se vigila por el entorno del proceso (solo Linux): hace falta appid o ruta en el dispositivo
-        if not g.process and (d is None or d.os == "windows" or not (g.effective_appid(dev) or g.paths.get(dev))):
+        # Sin `process` se vigila por el entorno del proceso (Linux: appid o ruta) o por RunningAppID (Windows: appid)
+        if not g.process and (
+            d is None
+            or not (g.effective_appid(dev) if d.os == "windows" else g.effective_appid(dev) or g.paths.get(dev))
+        ):
             return {"watching": False, "watch_reason": "no_process"}
         self.watcher.arm(game, dev)
         return {"watching": True}

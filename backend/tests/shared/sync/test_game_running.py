@@ -50,10 +50,8 @@ def test_without_process_appid_or_path_is_false_and_reads_nothing():
     assert T().game_running(None, None, None) is False
 
 
-def test_default_game_envs_is_empty_windows_ssh_unchanged():
-    dev = Device(name="W", host="h", user="u", os="windows")
-    assert WindowsTransport(dev).game_envs() == []
-    assert WindowsTransport(dev).game_running(None, 10, "C:/s") is False
+def test_default_game_envs_is_empty_windows_ssh():
+    assert WindowsTransport(Device(name="W", host="h", user="u", os="windows")).game_envs() == []
 
 
 # ---- SSH ----
@@ -162,3 +160,108 @@ def test_without_process_env_scan_failure_is_not_running_and_does_not_propagate(
 def test_with_process_failure_still_propagates():
     with pytest.raises(TransportError):
         Falla().game_running("g.exe", 10, "/x")
+
+
+# ---- Windows: RunningAppID de Steam (sin process) ----
+class Reg(Transport):
+    steam_registry = True
+
+    def __init__(self, appid=None, fails=False):
+        self.appid, self.fails, self.reads = appid, fails, 0
+
+    def steam_running_appid(self):
+        self.reads += 1
+        if self.fails:
+            raise TransportError("err.transport.ssh_failed")
+        return self.appid
+
+    def game_envs(self):
+        raise AssertionError("con registro de Steam no se escanean entornos")
+
+    def process_running(self, name):
+        return name == "g.exe"
+
+
+def test_registry_same_appid_is_running():
+    assert Reg(10).game_running(None, 10, None) is True
+
+
+def test_registry_other_or_none_is_not_running():
+    assert Reg(11).game_running("", 10, "C:/s") is False
+    assert Reg(None).game_running(None, 10, None) is False
+
+
+def test_registry_without_appid_is_false_without_reading():
+    t = Reg(10)
+    assert t.game_running(None, None, "C:/s") is False and t.reads == 0
+
+
+def test_registry_process_wins():
+    t = Reg(None)
+    assert t.game_running("g.exe", 10, None) is True and t.reads == 0
+
+
+def test_registry_failure_is_not_running_with_warning(caplog):
+    with caplog.at_level("WARNING"):
+        assert Reg(fails=True).game_running(None, 10, None) is False
+    assert "registro" in caplog.text
+
+
+def test_default_transport_has_no_registry():
+    assert Transport.steam_registry is False
+    assert PosixTransport(Device(name="E", host="h", user="u", os="linux")).steam_registry is False
+
+
+def test_local_windows_reads_running_appid(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("app.shared.sync.transport.local.gameproc.running_appid", lambda: 10)
+    t = LocalDeviceTransport()
+    assert t.steam_registry is True and t.game_running(None, 10, None) is True
+    assert t.game_running(None, 11, None) is False
+
+
+def test_local_linux_has_no_registry(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert LocalDeviceTransport().steam_registry is False
+
+
+REG_CMD = 'reg query "HKCU\\Software\\Valve\\Steam" /v RunningAppID'
+
+
+def win(monkeypatch, rc=0, out=b"", err=b""):
+    seen = []
+
+    def run(a, timeout=0, stdin=None):
+        seen.append(a)
+        return subprocess.CompletedProcess(a, rc, out, err)
+
+    monkeypatch.setattr("app.shared.sync.transport.base._run", run)
+    return WindowsTransport(Device(name="W", host="10.0.0.6", user="u", os="windows")), seen
+
+
+REG_OUT = b"\r\nHKEY_CURRENT_USER\\Software\\Valve\\Steam\r\n    RunningAppID    REG_DWORD    0x%x\r\n\r\n"
+
+
+def test_windows_ssh_reads_registry_with_fixed_command(monkeypatch):
+    t, seen = win(monkeypatch, out=REG_OUT % 10)
+    assert t.steam_registry is True
+    assert t.game_running(None, 10, "C:/s") is True
+    assert seen[0][-1] == REG_CMD and len(seen) == 1
+
+
+def test_windows_ssh_zero_is_not_running(monkeypatch):
+    t, _ = win(monkeypatch, out=REG_OUT % 0)
+    assert t.game_running(None, 10, None) is False
+
+
+def test_windows_ssh_missing_value_is_not_running(monkeypatch):
+    t, _ = win(monkeypatch, rc=1, err=b"ERROR: The system was unable to find the specified registry key or value.")
+    assert t.steam_running_appid() is None and t.game_running(None, 10, None) is False
+
+
+def test_windows_ssh_failure_is_coded(monkeypatch):
+    t, _ = win(monkeypatch, rc=255, err=b"boom")
+    with pytest.raises(TransportError) as e:
+        t.steam_running_appid()
+    assert e.value.code == "err.transport.ssh_failed"
+    assert t.game_running(None, 10, None) is False  # en game_running no aborta

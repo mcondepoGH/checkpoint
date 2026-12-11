@@ -8,8 +8,9 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Dict, Iterable, List
+from typing import Dict, Iterable, List, Optional
 
+from checkpoint_core import gameproc
 from checkpoint_core.gameproc import KEYS
 
 from app.core.errors import describe_code
@@ -258,6 +259,13 @@ class LocalDeviceTransport(Transport):
             raise TransportError("err.transport.pgrep_failed", detail=_err(p))
         pids = {int(x) for x in p.stdout.decode().split() if x.isdigit()}
         return bool(pids - {os.getpid()})  # Checkpoint no cuenta como el juego abierto
+
+    @property
+    def steam_registry(self) -> bool:
+        return sys.platform.startswith("win")
+
+    def steam_running_appid(self) -> Optional[int]:
+        return gameproc.running_appid()
 
     def game_envs(self) -> List[Dict[str, str]]:
         """Linux: de `/proc/<pid>/environ`, solo las claves de gameproc de los procesos que tengan alguna."""

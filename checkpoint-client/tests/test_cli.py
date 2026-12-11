@@ -905,6 +905,17 @@ def test_watch_sees_a_steam_game_without_process_by_environment(linked, run, mon
     assert out.splitlines()[:2] == [texts.WATCH_START.format(n=1), texts.WATCH_ALREADY_OPEN.format(game="Mi Juego")]
 
 
+def test_watch_sees_a_windows_steam_game_without_process_by_running_appid(linked, run, monkeypatch):
+    linked.games[0].update({"process": None, "steam_appid": 480, "path": None})
+    monkeypatch.setattr(watcher.sys, "platform", "win32")
+    monkeypatch.setattr(watcher.gameproc, "running_appid", lambda: 480)
+    monkeypatch.setattr(cli, "_DETECTOR", watcher.ProcessDetector(_Psutil()))
+    monkeypatch.setattr(watcher.time, "sleep", lambda _s: (_ for _ in ()).throw(KeyboardInterrupt()))
+    code, out, err = run("watch")
+    assert code == 0 and err == ""
+    assert out.splitlines()[:2] == [texts.WATCH_START.format(n=1), texts.WATCH_ALREADY_OPEN.format(game="Mi Juego")]
+
+
 def test_watch_uploads_on_close_end_to_end(linked, run, monkeypatch):
     put(linked.save, "a.sav", b"partida")
     ps = _Psutil("mijuego.exe")

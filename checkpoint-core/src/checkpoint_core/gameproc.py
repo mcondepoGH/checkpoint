@@ -1,7 +1,9 @@
 """Regla pura: ¿el entorno de un proceso es el de este juego? (Steam por appid, Lutris por prefijo de Wine)."""
 
 import os
-from typing import Mapping, Optional
+import re
+import sys
+from typing import Any, Mapping, Optional
 
 from checkpoint_core.paths import under
 
@@ -37,3 +39,26 @@ def is_game_env(env: Mapping[str, str], appid: Optional[int], save_path: Optiona
     if save_path and effective is None and env.get("GAME_NAME") and wine:
         return under(norm_prefix(save_path), norm_prefix(wine))
     return False
+
+
+_REG_APPID = re.compile(r"^\s*RunningAppID\s+REG_DWORD\s+(0x[0-9a-f]+)\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def parse_reg_appid(text: str) -> Optional[int]:
+    """Appid de la salida de `reg query HKCU\\Software\\Valve\\Steam /v RunningAppID`; None si es 0x0 o no hay línea."""
+    m = _REG_APPID.search(text.replace("\r", ""))
+    return (int(m.group(1), 16) or None) if m else None
+
+
+def running_appid(winreg_module: Any = None) -> Optional[int]:
+    """Appid que Steam marca como en ejecución en Windows; None = ninguno o no se puede saber."""
+    if winreg_module is None:
+        if sys.platform != "win32":
+            return None
+        import winreg as winreg_module  # tarde: solo existe en Windows
+    try:
+        with winreg_module.OpenKey(winreg_module.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+            value = winreg_module.QueryValueEx(key, "RunningAppID")[0]
+    except OSError:
+        return None
+    return value if isinstance(value, int) and value > 0 else None

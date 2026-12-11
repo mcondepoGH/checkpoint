@@ -238,12 +238,84 @@ def test_watcher_opens_and_closes_a_steam_game_without_process(env):
     assert [e[:2] for e in env.hub.events] == [("opened", GAME), ("closed", GAME)]
 
 
-def test_without_process_on_windows_the_game_is_still_not_watched(env, monkeypatch):
+def _windows(monkeypatch, appid):
     monkeypatch.setattr(watcher.sys, "platform", "win32")
+    state = {"appid": appid, "reads": 0}
+
+    def running():
+        state["reads"] += 1
+        return state["appid"]
+
+    monkeypatch.setattr(watcher.gameproc, "running_appid", running)
+    return state
+
+
+def test_windows_game_with_appid_and_no_process_is_watched_by_running_appid(env, monkeypatch):
+    state = _windows(monkeypatch, None)
     steam_game(env)
+    env.put("a.sav", b"x")
+    w = env.make()
+    assert w.start() == 1 and env.err == []
+    w.tick()  # el primer ciclo cuenta como arranque
+    state["appid"] = APPID
+    w.tick()
+    assert env.out[-1] == texts.WATCH_OPENED.format(game="Mi Juego")
+    state["appid"] = None
+    w.tick()
+    assert texts.WATCH_CLOSED.format(game="Mi Juego") in env.out
+    assert [e[:2] for e in env.hub.events] == [("opened", GAME), ("closed", GAME)]
+    assert all("environ" not in a for a in env.ps.asked)
+
+
+def test_windows_other_appid_or_none_is_closed(env, monkeypatch):
+    state = _windows(monkeypatch, 999)
+    steam_game(env)
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)
+    assert d.is_running(GAME) is False
+    state["appid"] = None
+    assert d.is_running(GAME) is False
+    state["appid"] = APPID
+    assert d.is_running(GAME) is True
+
+
+def test_windows_reads_the_registry_once_per_check_not_per_process(env, monkeypatch):
+    state = _windows(monkeypatch, APPID)
+    steam_game(env)
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)
+    for i in range(5):
+        env.ps.add(f"p{i}")
+    state["reads"] = 0
+    assert d.detects(GAME, d.snapshot()) is True
+    assert state["reads"] == 1
+
+
+def test_windows_manual_process_wins_over_running_appid(env, monkeypatch):
+    _windows(monkeypatch, APPID)
+    env.hub.games[0]["steam_appid"] = APPID  # y tiene process
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)
+    assert d.is_running(GAME) is False  # mijuego.exe no está abierto
+    env.ps.add(PROC)
+    assert d.is_running(GAME) is True
+
+
+def test_windows_game_with_only_a_path_is_still_not_watched(env, monkeypatch):
+    _windows(monkeypatch, None)
+    steam_game(env, steam_appid=None, path=str(env.save))
     w = env.make()
     assert w.start() == 0
     assert env.err == [texts.WATCH_NO_PROCESS.format(game="Mi Juego")]
+
+
+def test_linux_game_with_appid_is_not_read_from_the_registry(env, monkeypatch):
+    state = _windows(monkeypatch, APPID)
+    monkeypatch.setattr(watcher.sys, "platform", "linux")
+    steam_game(env)
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)
+    assert d.is_running(GAME) is False and state["reads"] == 0
 
 
 @linux_only

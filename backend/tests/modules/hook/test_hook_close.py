@@ -159,7 +159,7 @@ def test_opened_arms_watch_and_reports_watching(cl):
     assert set(w[0]) == {"game", "device", "state", "since", "last_poll", "poll"}
 
 
-def test_no_process_on_windows_does_not_watch(cl, tmp_path):
+def test_windows_without_process_or_appid_does_not_watch(cl, tmp_path):
     f = tmp_path / "config" / "config.yaml"
     cfg = yaml.safe_load(f.read_text(encoding="utf-8"))
     cfg["devices"]["dev-3"] = {"name": "Win", "host": "192.0.2.30", "user": "u", "os": "windows"}
@@ -168,6 +168,22 @@ def test_no_process_on_windows_does_not_watch(cl, tmp_path):
     r = hopen(cl, "g3", "dev-3")
     assert r.status_code == 200 and r.json()["watching"] is False and r.json()["watch_reason"] == "no_process"
     assert watches(cl).json() == []
+
+
+def test_windows_without_process_but_with_appid_arms_watch(cl, tmp_path):
+    f = tmp_path / "config" / "config.yaml"
+    cfg = yaml.safe_load(f.read_text(encoding="utf-8"))
+    cfg["devices"]["dev-3"] = {"name": "Win", "host": "192.0.2.30", "user": "u", "os": "windows"}
+    cfg["games"]["g3"] = {
+        "name": "Win steam",
+        "devices": ["dev-3"],
+        "paths": {"dev-3": "C:/Saves/g3"},
+        "steam_appid": 10,
+    }
+    atomic_write(f, yaml.safe_dump(cfg, allow_unicode=True))
+    r = hopen(cl, "g3", "dev-3")
+    assert r.status_code == 200 and r.json()["watching"] is True
+    assert len(watches(cl).json()) == 1
 
 
 def test_game_without_process_but_with_path_arms_watch(cl):

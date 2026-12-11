@@ -74,6 +74,15 @@ def by_env(g: Dict[str, Any]) -> bool:
     return not _has_process(g) and sys.platform != "win32" and bool(g.get("steam_appid") or g.get("path"))
 
 
+def by_appid(g: Dict[str, Any]) -> bool:
+    """¿Se detecta por el RunningAppID del registro? Sin `process` pero con appid, solo en Windows."""
+    return not _has_process(g) and sys.platform == "win32" and bool(g.get("steam_appid"))
+
+
+def _watchable(g: Dict[str, Any]) -> bool:
+    return _has_process(g) or by_env(g) or by_appid(g)
+
+
 class ProcessDetector:
     """Mira los procesos con psutil. `psutil_module` solo se inyecta en los tests."""
 
@@ -83,11 +92,13 @@ class ProcessDetector:
         self._psutil = psutil_module
         self._process: Dict[str, str] = {}
         self._env: Dict[str, Dict[str, Any]] = {}
+        self._appid: Dict[str, Any] = {}
 
     def set_games(self, games: Iterable[Dict[str, Any]]) -> None:
         games = list(games)
         self._process = {g["id"]: g["process"] for g in games if _has_process(g)}
         self._env = {g["id"]: g for g in games if by_env(g)}
+        self._appid = {g["id"]: g["steam_appid"] for g in games if by_appid(g)}
 
     def snapshot(self) -> List[Dict[str, Any]]:
         attrs = ["name", "exe", "cmdline"] + (["environ"] if self._env else [])  # environ cuesta: solo si hace falta
@@ -103,6 +114,8 @@ class ProcessDetector:
     def detects(self, game: str, snapshot: Iterable[Dict[str, Any]]) -> bool:
         if game in self._process:
             return matches(self._process[game], snapshot)
+        if game in self._appid:  # una lectura del registro por comprobación, no por proceso
+            return gameproc.running_appid() == self._appid[game]
         g = self._env.get(game)
         if g is None:
             return False
@@ -113,7 +126,9 @@ class ProcessDetector:
         )
 
     def is_running(self, game: str) -> bool:
-        return (game in self._process or game in self._env) and self.detects(game, self.snapshot())
+        return (game in self._process or game in self._env or game in self._appid) and self.detects(
+            game, self.snapshot()
+        )
 
 
 class Watcher:
@@ -166,7 +181,7 @@ class Watcher:
 
     # ---- juegos
     def _watched(self) -> List[Dict[str, Any]]:
-        return [g for g in self._games if g.get("enabled", True) and (_has_process(g) or by_env(g))]
+        return [g for g in self._games if g.get("enabled", True) and _watchable(g)]
 
     def _load_games(self) -> bool:
         try:
@@ -179,7 +194,7 @@ class Watcher:
         for gid in [i for i in self._open if i not in known]:
             del self._open[gid]
         for g in games:
-            if g.get("enabled", True) and not (_has_process(g) or by_env(g)):
+            if g.get("enabled", True) and not _watchable(g):
                 if g["id"] not in self._warned:
                     self._warned.add(g["id"])
                     self._err(texts.WATCH_NO_PROCESS.format(game=g["name"]))

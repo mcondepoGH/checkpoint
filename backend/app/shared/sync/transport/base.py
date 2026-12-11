@@ -11,7 +11,7 @@ import logging
 import subprocess
 import time
 from pathlib import Path
-from typing import Iterable, List, Mapping
+from typing import Iterable, List, Mapping, Optional
 
 from checkpoint_core import gameproc
 
@@ -49,10 +49,25 @@ class Transport:
         """Entornos (solo las claves de gameproc) de los procesos del dispositivo; sin soporte: ninguno."""
         return []
 
+    # Windows: Steam anota en el registro el appid del juego abierto (sin `process` no hace falta escanear entornos).
+    steam_registry = False
+
+    def steam_running_appid(self) -> Optional[int]:
+        """Solo con `steam_registry`: appid de `RunningAppID`; None = ningún juego de Steam abierto."""
+        return None
+
     def game_running(self, process, appid, save_path) -> bool:
-        """¿Está el juego abierto? Manda `process` si existe; si no, el entorno de los procesos (Steam/Lutris)."""
+        """¿Está el juego abierto? Manda `process` si existe; si no, el registro de Steam (Windows) o el entorno de los procesos (Linux)."""
         if process:
             return self.process_running(process)
+        if self.steam_registry:
+            if not appid:  # en Windows los juegos de solo ruta no se detectan
+                return False
+            try:
+                return self.steam_running_appid() == appid
+            except TransportError as e:
+                log.warning("lectura del registro de Steam fallida, se asume juego cerrado: %s", e)
+                return False
         if appid or save_path:
             try:
                 envs = self.game_envs()

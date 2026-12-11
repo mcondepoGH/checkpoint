@@ -1,6 +1,9 @@
 """Transporte SSH + tar hacia Windows (OpenSSH Server, cmd.exe)."""
 
 import subprocess
+from typing import Optional
+
+from checkpoint_core import gameproc
 
 from app.core import settings
 from app.shared.config.models import PROC_RE, Device
@@ -97,3 +100,14 @@ class WindowsTransport(Transport):
         if p.returncode != 0:
             raise _fail("err.transport.tasklist_failed", p, self.dev)
         return name.lower() in p.stdout.decode("utf-8", "replace").lower()
+
+    steam_registry = True
+
+    def steam_running_appid(self) -> Optional[int]:
+        # Orden fija, sin datos del juego. `reg` sale con 1 si no hay clave/valor (Steam sin instalar): ningún juego.
+        p = self._ssh('reg query "HKCU\\Software\\Valve\\Steam" /v RunningAppID')
+        if p.returncode == 255:
+            raise _fail("err.transport.ssh_failed", p, self.dev)
+        if p.returncode != 0:
+            return None
+        return gameproc.parse_reg_appid(p.stdout.decode("utf-8", "replace"))

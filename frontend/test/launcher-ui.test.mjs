@@ -143,9 +143,9 @@ test('Lanzador: sin key -> aviso informativo y ningún comando ni placeholder', 
 
 test('Lanzador: sin process -> aviso; con process no', { skip }, () => {
   const h = block(WITH, { game: { process: '' } });
-  assert.ok(has(h, '<code>process</code>') && has(h, 'en Linux el hub reconoce el juego de Steam') && has(h, 'class="alert warn compact"'));
-  assert.ok(!has(block(WITH), 'no podrá vigilar'));
-  assert.ok(has(block(WITH, { game: { process: '  ' } }), 'no podrá vigilar'));
+  assert.ok(has(h, '<code>process</code>') && has(h, 'el hub reconoce el juego de Steam por su appid (Linux y Windows)') && has(h, 'class="alert warn compact"'));
+  assert.ok(!has(block(WITH), 'no podrán vigilar'));
+  assert.ok(has(block(WITH, { game: { process: '  ' } }), 'no podrán vigilar'));
 });
 
 test('Lanzador: juego sin guardar o sin dispositivos no muestra comandos', { skip }, () => {
@@ -696,8 +696,8 @@ test('Lanzador: dispositivo http sin agent -> siempre órdenes del cliente, sin 
 });
 
 test('Lanzador: el aviso de sin process solo sale con órdenes de API (el cliente vigila él mismo)', { skip }, () => {
-  for (const d of [CLIENT, UNKNOWN]) assert.ok(!has(one(d, { game: { process: '', devices: [d] } }), 'no podrá vigilar'));
-  assert.ok(has(one(PC, { game: { process: '', devices: [PC] } }), 'no podrá vigilar'));
+  for (const d of [CLIENT, UNKNOWN]) assert.ok(!has(one(d, { game: { process: '', devices: [d] } }), 'no podrán vigilar'));
+  assert.ok(has(one(PC, { game: { process: '', devices: [PC] } }), 'no podrán vigilar'));
 });
 
 test('Lanzador: solo Deck -> deckOnly; Deck más SSH -> solo el SSH en el selector', { skip }, () => {
