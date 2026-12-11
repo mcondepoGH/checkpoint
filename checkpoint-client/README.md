@@ -2,7 +2,7 @@
 
 Cliente de [Checkpoint](../README.md) para Linux y Windows: sincroniza los guardados de tus juegos con el hub por HTTP, con una clave de dispositivo `ckd_` y **sin SSH**. Es una CLI (sin interfaz gráfica ni bandeja). En Windows se instala con el modo «Solo cliente» del instalador del hub (ver «Windows»); el resto de este documento describe la CLI, igual en ambos sistemas salvo donde se indica.
 
-Estado: núcleo, vigilante, arranque automático, llavero, aviso de versión nueva y actualización desde el propio cliente (`checkpoint-client update`) en Linux (`0.3.1`). En Windows, el instalador en modo «Solo cliente» y su flujo están probados en un Windows real con 2.6.0-rc.5 (ver «Windows»). `update` probado en Linux real (Arch, pipx 1.15 con `uv`), salvo el reinicio del vigilante con systemd; en Windows, pendiente de probar (ver «Actualizar»).
+Estado: núcleo, vigilante, arranque automático, llavero, aviso de versión nueva y actualización desde el propio cliente (`checkpoint-client update`) en Linux (`0.4.0-rc.1`). En Windows, el instalador en modo «Solo cliente» y su flujo están probados en un Windows real con 2.6.0-rc.5 (ver «Windows»). `update` probado en Linux real (Arch, pipx 1.15 con `uv`), salvo el reinicio del vigilante con systemd; en Windows, pendiente de probar (ver «Actualizar»).
 
 ## Instalación
 

@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 1.7.3-rc.1 - 2026-12-11
+
+### Cambios internos
+
+- El ZIP incluye `checkpoint_core/gameproc.py` (la regla común de detección del juego abierto que usan el cliente Linux y el hub). El plugin no cambia de comportamiento.
+
 ## 1.7.2 - 2026-12-11
 
 ### Arreglos

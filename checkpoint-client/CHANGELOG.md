@@ -1,5 +1,11 @@
 # Registro de cambios del cliente
 
+## 0.4.0-rc.1 - 2026-12-11 (con el hub 2.14.0-rc.1)
+
+### Novedades
+
+- **Juegos de Steam y Lutris sin `process`:** en Linux, `checkpoint-client watch` reconoce el juego abierto por el entorno del proceso (Steam por su appid; Lutris por su prefijo de Wine, que contiene la ruta de guardado). Si el juego tiene `process`, sigue mandando ese.
+
 ## 0.3.1 - 2026-12-11 (con el hub 2.13.1)
 
 ### Arreglos
