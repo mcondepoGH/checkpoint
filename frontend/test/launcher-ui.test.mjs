@@ -143,7 +143,11 @@ test('Lanzador: sin key -> aviso informativo y ningún comando ni placeholder', 
 
 test('Lanzador: sin process -> aviso; con process no', { skip }, () => {
   const h = block(WITH, { game: { process: '' } });
-  assert.ok(has(h, '<code>process</code>') && has(h, 'el hub reconoce el juego de Steam por su appid (Linux y Windows)') && has(h, 'class="alert warn compact"'));
+  assert.ok(
+    has(h, '<code>process</code>') &&
+      has(h, 'el hub reconoce el juego de Steam por su appid (Linux y Windows)') &&
+      has(h, 'class="alert warn compact"'),
+  );
   assert.ok(!has(block(WITH), 'no podrán vigilar'));
   assert.ok(has(block(WITH, { game: { process: '  ' } }), 'no podrán vigilar'));
 });

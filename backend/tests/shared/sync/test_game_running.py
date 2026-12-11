@@ -37,6 +37,7 @@ def test_without_process_steam_appid_matches():
     assert T([{"SteamOverlayGameId": str((2 << 32) | 10)}]).game_running("", 10, None) is True
 
 
+@solo_linux  # prefijo de Wine con rutas POSIX: Lutris solo existe en Linux
 def test_without_process_lutris_prefix_matches(tmp_path):
     env = {"GAME_NAME": "g", "WINEPREFIX": str(tmp_path / "pfx")}
     assert T([env]).game_running(None, None, str(tmp_path / "pfx" / "drive_c" / "s")) is True
