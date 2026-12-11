@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Arreglos
+
+- **Carpetas personales protegidas:** `~/Documents`, `~/Desktop`, `~/Downloads` y el resto de carpetas XDG (también sus nombres localizados de `~/.config/user-dirs.dirs`) ya no se aceptan como carpeta de un juego, porque una descarga del hub la sustituiría entera; sus subcarpetas sí. El aviso lo explica: «(sistema, Steam, Decky o carpeta personal)».
+
 ## 1.7.1 - 2026-12-10
 
 Consolida la versión preliminar 1.7.1-rc.1.

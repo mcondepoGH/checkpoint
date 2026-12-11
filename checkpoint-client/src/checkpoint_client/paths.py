@@ -28,7 +28,9 @@ WIN_SYSTEM_EXACT = {"", "windows", "program files", "program files (x86)", "prog
                     "system volume information", "recovery", "boot", "documents and settings"}  # fmt: skip
 WIN_SYSTEM_TREES = {"windows", "program files", "program files (x86)", "programdata", "$recycle.bin",
                     "system volume information", "recovery", "boot"}  # fmt: skip
-WIN_HOME_KEEP = ("appdata", "appdata/local", "appdata/roaming", "appdata/locallow")  # el perfil y estas, nunca
+# el perfil y estas, nunca (ni sus padres): AppData y las carpetas personales; sus subcarpetas sí
+WIN_HOME_KEEP = ("appdata", "appdata/local", "appdata/roaming", "appdata/locallow", "documents", "desktop",
+                 "downloads", "music", "pictures", "videos", "saved games")  # fmt: skip
 
 
 def _win_clean(raw: Any) -> str:
@@ -57,8 +59,9 @@ def _win_under(p: str, base: str) -> bool:
 def validate_windows_game_path(raw: Any, home: Any = None, protected: Sequence[Any] = ()) -> str:
     """Ruta normalizada (`C:/…`) de la carpeta de un juego en Windows, o PathNotAllowed.
 
-    `home`: perfil del usuario (`C:\\Users\\Ana`); ni él, ni sus padres, ni `AppData`, `AppData/Local`, `AppData/Roaming`
-    o `AppData/LocalLow`. `protected`: ni ellas, ni sus padres, ni lo de dentro. Sin distinguir mayúsculas. No toca el disco.
+    `home`: perfil del usuario (`C:\\Users\\Ana`); ni él, ni sus padres, ni `AppData`, `AppData/Local`, `AppData/Roaming`,
+    `AppData/LocalLow`, `Documents`, `Desktop`, `Downloads`, `Music`, `Pictures`, `Videos` o `Saved Games` (sí sus
+    subcarpetas). `protected`: ni ellas, ni sus padres, ni lo de dentro. Sin distinguir mayúsculas. No toca el disco.
     """
     p = _win_clean(raw)
     low = p.lower()

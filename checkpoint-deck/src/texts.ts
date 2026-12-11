@@ -245,7 +245,7 @@ export function gameError(f: GameFailure): string {
         "El hub no acepta los datos de este juego."
       );
     case "path_forbidden":
-      return "Esa carpeta no se puede usar (sistema, Steam o Decky). Elige la carpeta de guardado del juego.";
+      return "Esa carpeta no se puede usar (sistema, Steam, Decky o carpeta personal). Elige la carpeta de guardado del juego.";
     case "path_missing":
       return "La carpeta no existe o no es una carpeta. No se ha creado el juego: crea la carpeta, o elige otra con Examinar… o escribe la ruta de una que exista.";
     case "path_vanished":

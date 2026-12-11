@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+### Arreglos
+
+- Cliente Linux, cliente Windows y plugin de la Deck: las carpetas personales (`Documents`, `Desktop`, `Downloads`, `Music`, `Pictures`, `Videos`; en Linux también `Templates`, `Public` y los nombres de `~/.config/user-dirs.dirs`; en Windows `Saved Games`) y sus padres ya no se aceptan como carpeta de un juego: una descarga del hub la sustituiría entera. Sus subcarpetas sí.
+
 ## 2.13.0 (2026-12-11)
 
 Consolida la versión preliminar 2.13.0-rc.1. Incluye el cliente Linux 0.3.0. El plugin de la Deck no cambia (1.7.1).

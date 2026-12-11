@@ -75,6 +75,24 @@ def test_windows_protected_paths_are_forbidden(raw):
         paths.validate_windows_game_path(raw, WHOME)
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "C:\\Users\\Ana\\Documents", "C:\\Users\\Ana\\Desktop", "C:\\Users\\Ana\\Downloads",
+        "C:\\Users\\Ana\\Music", "C:\\Users\\Ana\\Pictures", "C:\\Users\\Ana\\Videos",
+        "C:\\Users\\Ana\\Saved Games", "C:\\USERS\\ANA\\DOCUMENTS", "c:/users/ana/saved games/",
+    ],
+)  # fmt: skip
+def test_windows_personal_folders_are_forbidden(raw):
+    with pytest.raises(paths.PathNotAllowed):
+        paths.validate_windows_game_path(raw, WHOME)
+
+
+@pytest.mark.parametrize("raw", ["C:\\Users\\Ana\\Saved Games\\Juego", "C:\\Users\\Ana\\Documents\\My Games\\X"])
+def test_windows_personal_folder_subfolders_are_allowed(raw):
+    assert paths.validate_windows_game_path(raw, WHOME) == raw.replace("\\", "/")
+
+
 def test_windows_protected_param_and_its_parents_and_children():
     prot = ["C:\\Users\\Ana\\AppData\\Roaming\\Checkpoint"]
     for bad in ("C:/Users/Ana/AppData/Roaming/Checkpoint", "C:/Users/Ana/AppData/Roaming/checkpoint/cfg"):

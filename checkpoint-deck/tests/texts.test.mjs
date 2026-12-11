@@ -395,7 +395,7 @@ test('changeError: textos aprobados por código; «sugerida desaparecida» solo 
   assert.equal(changeError({ ok: false, error: 'path_missing' }, true), 'La carpeta sugerida ya no existe. No se ha cambiado nada: elige otra con Examinar…');
   assert.equal(e('game_invalid', { error_params: { field: 'path', reason: 'err.config.path_dotdot' } }), 'El hub no acepta esa carpeta.');
   assert.equal(e('hub_outdated'), 'El hub no es compatible. Actualízalo para cambiar la carpeta.');
-  assert.equal(e('path_forbidden'), 'Esa carpeta no se puede usar (sistema, Steam o Decky). Elige la carpeta de guardado del juego.');
+  assert.equal(e('path_forbidden'), 'Esa carpeta no se puede usar (sistema, Steam, Decky o carpeta personal). Elige la carpeta de guardado del juego.');
   for (const c of ['unknown_game', 'not_linked', 'plugin_outdated', 'unauthorized', 'connection', 'hub_error', 'config_changed', 'rate_limited']) {
     assert.equal(e(c), gameError({ ok: false, error: c }), c);
   }
