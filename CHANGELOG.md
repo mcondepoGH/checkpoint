@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+### Novedades
+
+- Linux: el cliente y el hub reconocen el juego de Steam o de Lutris abierto sin que el juego tenga `process` (Steam por su appid; Lutris por su prefijo de Wine, que contiene la ruta de guardado). El hub incluye `checkpoint_core` en todas sus instalaciones (Docker, tar de Linux, instalador de Windows).
+
 ## 2.13.1 (2026-12-11)
 
 Incluye el cliente 0.3.1 y el plugin de la Deck 1.7.2.

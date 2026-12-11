@@ -380,7 +380,7 @@
     "saveFirst": "Guarda el juego para obtener sus comandos.",
     "noDevices": "Elige los dispositivos del juego para obtener sus comandos.",
     "noKey": "Genera primero la API key en tu perfil.",
-    "noProcess": "Sin <code>process</code>: el hub no podrá vigilar el cierre (el aviso de apertura seguirá funcionando).",
+    "noProcess": "Sin <code>process</code>: en Linux el hub reconoce el juego de Steam (por su appid) o de Lutris (por su prefijo de Wine); en Windows no podrá vigilar el cierre (el aviso de apertura seguirá funcionando).",
     "device": "Dispositivo",
     "game": "Juego",
     "hubUrl": "URL del hub",

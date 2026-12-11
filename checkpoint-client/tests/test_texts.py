@@ -10,6 +10,9 @@ def test_approved_texts_are_verbatim():
     assert (
         texts.HELP_ROOT == "checkpoint-client: sincroniza los guardados de tus juegos con el hub de Checkpoint, sin SSH"
     )
+    assert texts.WATCH_NO_PROCESS.format(game="G") == (
+        "G no tiene proceso ni appid de Steam en el hub, ni ruta en este equipo: no se puede vigilar."
+    )
     assert texts.LINK_WAITING == "Esperando aceptación en el hub… (Ctrl+C para cancelar)"
     assert texts.LINK_CODE.format(code="123 456") == (
         "Código de vinculación: 123 456. Acéptalo en el hub (Configuración > Biblioteca > Solicitudes de vinculación). "

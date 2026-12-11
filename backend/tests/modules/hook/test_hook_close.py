@@ -159,10 +159,22 @@ def test_opened_arms_watch_and_reports_watching(cl):
     assert set(w[0]) == {"game", "device", "state", "since", "last_poll", "poll"}
 
 
-def test_no_process_configured_does_not_watch(cl):
-    r = hopen(cl, "g2")
+def test_no_process_on_windows_does_not_watch(cl, tmp_path):
+    f = tmp_path / "config" / "config.yaml"
+    cfg = yaml.safe_load(f.read_text(encoding="utf-8"))
+    cfg["devices"]["dev-3"] = {"name": "Win", "host": "192.0.2.30", "user": "u", "os": "windows"}
+    cfg["games"]["g3"] = {"name": "Win sin proceso", "devices": ["dev-3"], "paths": {"dev-3": "C:/Saves/g3"}}
+    atomic_write(f, yaml.safe_dump(cfg, allow_unicode=True))
+    r = hopen(cl, "g3", "dev-3")
     assert r.status_code == 200 and r.json()["watching"] is False and r.json()["watch_reason"] == "no_process"
     assert watches(cl).json() == []
+
+
+def test_game_without_process_but_with_path_arms_watch(cl):
+    # Linux sin `process`: se vigila el entorno del proceso (appid o prefijo de la ruta del dispositivo)
+    r = hopen(cl, "g2")
+    assert r.status_code == 200 and r.json()["watching"] is True
+    assert len(watches(cl).json()) == 1
 
 
 def test_errors_do_not_arm(cl):

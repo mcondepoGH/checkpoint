@@ -11,7 +11,9 @@ import logging
 import subprocess
 import time
 from pathlib import Path
-from typing import Iterable, List
+from typing import Iterable, List, Mapping
+
+from checkpoint_core import gameproc
 
 from app.core import bootstrap, settings
 from app.core.errors import describe_code, error_body
@@ -42,6 +44,24 @@ class Transport:
     def pull(self, path: str, dest: Path) -> None: ...
     def push(self, src: Path, path: str, extras: Iterable[str] = ()) -> None: ...
     def process_running(self, name: str) -> bool: ...
+
+    def game_envs(self) -> Iterable[Mapping[str, str]]:
+        """Entornos (solo las claves de gameproc) de los procesos del dispositivo; sin soporte: ninguno."""
+        return []
+
+    def game_running(self, process, appid, save_path) -> bool:
+        """¿Está el juego abierto? Manda `process` si existe; si no, el entorno de los procesos (Steam/Lutris)."""
+        if process:
+            return self.process_running(process)
+        if appid or save_path:
+            try:
+                envs = self.game_envs()
+            except TransportError as e:
+                # Sin `process` el escaneo es una ayuda: si falla no se aborta el sync (antes ni se consultaba).
+                log.warning("escaneo de entornos fallido, se asume juego cerrado: %s", e)
+                return False
+            return any(gameproc.is_game_env(env, appid, save_path) for env in envs)
+        return False
 
 
 def _ssh_base(dev: Device) -> List[str]:

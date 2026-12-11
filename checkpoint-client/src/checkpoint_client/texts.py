@@ -77,7 +77,7 @@ WATCH_START = "Vigilando {n} juegos. Ctrl+C para salir."
 WATCH_OPENED = "{game} abierto."
 WATCH_CLOSED = "{game} cerrado: subiendo guardado…"
 WATCH_OFFLINE = "{game} cerrado, pero el hub no responde: se reintentará."
-WATCH_NO_PROCESS = "{game} no tiene proceso configurado en el hub: no se puede vigilar."
+WATCH_NO_PROCESS = "{game} no tiene proceso ni appid de Steam en el hub, ni ruta en este equipo: no se puede vigilar."
 WATCH_ALREADY_OPEN = "{game} ya estaba abierto: se subirá al cerrarlo, no se baja."
 WATCH_STOPPED = "Vigilante detenido."
 

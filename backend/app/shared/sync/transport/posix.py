@@ -2,11 +2,38 @@
 
 import re
 import shlex
+from typing import Dict, List
+
+from checkpoint_core.gameproc import KEYS
 
 from app.core import settings
 from app.shared.config.models import PROC_RE, Device
 from app.shared.sync.transport import base
 from app.shared.sync.transport.base import Transport, TransportError, _ensure_host_key, _fail, _ssh_base, log
+
+
+# Comando fijo (sin datos del juego): del entorno de cada proceso solo salen las claves de gameproc, nunca el resto
+# (tokens). `sh` POSIX/busybox; `@@` separa los procesos que tienen alguna. Un solo `grep -l` prefiltra los ficheros
+# para no lanzar `tr | grep` por cada pid en cada sondeo.
+ENV_CMD = (
+    "for f in $(grep -laE 'SteamAppId=|SteamOverlayGameId=|GAME_NAME=|WINEPREFIX=' /proc/[0-9]*/environ 2>/dev/null); "
+    "do { tr '\\0' '\\n' < \"$f\" | "
+    "grep -aE '^(SteamAppId|SteamOverlayGameId|GAME_NAME|WINEPREFIX)=' && echo @@; } 2>/dev/null; done; true"
+)
+
+
+def parse_envs(out: str) -> List[Dict[str, str]]:
+    envs, cur = [], {}
+    for line in out.splitlines():
+        if line == "@@":
+            if cur:
+                envs.append(cur)
+            cur = {}
+            continue
+        k, sep, v = line.partition("=")
+        if sep and k in KEYS:
+            cur[k] = v
+    return envs + ([cur] if cur else [])
 
 
 class PosixTransport(Transport):
@@ -74,3 +101,9 @@ class PosixTransport(Transport):
         if p.returncode == 1:
             return False
         raise _fail("err.transport.pgrep_failed", p, self.dev)
+
+    def game_envs(self):
+        p = self._ssh(ENV_CMD, timeout=30)
+        if p.returncode != 0:
+            raise _fail("err.transport.pgrep_failed", p, self.dev)
+        return parse_envs(p.stdout.decode("utf-8", "replace"))

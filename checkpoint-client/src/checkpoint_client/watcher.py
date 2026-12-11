@@ -17,10 +17,12 @@ psutil NO está verificado (los respaldos están pensados para ello).
 """
 
 import os
+import sys
 import threading
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
+from checkpoint_core import gameproc
 from checkpoint_core.redaction import redact
 
 from . import locks, settings, texts
@@ -63,6 +65,15 @@ def matches(process: str, snapshot: Iterable[Dict[str, Any]]) -> bool:
     return False
 
 
+def _has_process(g: Dict[str, Any]) -> bool:
+    return isinstance(g.get("process"), str) and bool(g["process"].strip())
+
+
+def by_env(g: Dict[str, Any]) -> bool:
+    """¿Se detecta por el entorno del proceso? Sin `process` pero con appid o ruta, solo en Linux (el manual manda)."""
+    return not _has_process(g) and sys.platform != "win32" and bool(g.get("steam_appid") or g.get("path"))
+
+
 class ProcessDetector:
     """Mira los procesos con psutil. `psutil_module` solo se inyecta en los tests."""
 
@@ -71,18 +82,38 @@ class ProcessDetector:
             import psutil as psutil_module  # noqa: PLC0415  (dependencia declarada; import tardío para poder falsearla)
         self._psutil = psutil_module
         self._process: Dict[str, str] = {}
+        self._env: Dict[str, Dict[str, Any]] = {}
 
     def set_games(self, games: Iterable[Dict[str, Any]]) -> None:
-        self._process = {
-            g["id"]: g["process"] for g in games if isinstance(g.get("process"), str) and g["process"].strip()
-        }
+        games = list(games)
+        self._process = {g["id"]: g["process"] for g in games if _has_process(g)}
+        self._env = {g["id"]: g for g in games if by_env(g)}
 
     def snapshot(self) -> List[Dict[str, Any]]:
-        return [dict(p.info) for p in self._psutil.process_iter(["name", "exe", "cmdline"])]
+        attrs = ["name", "exe", "cmdline"] + (["environ"] if self._env else [])  # environ cuesta: solo si hace falta
+        snap = []
+        for p in self._psutil.process_iter(attrs):
+            info = dict(p.info)
+            # Solo las claves de la regla: el entorno completo puede llevar secretos.
+            env = info.get("environ")
+            info["environ"] = {k: env[k] for k in gameproc.KEYS if k in env} if isinstance(env, dict) else None
+            snap.append(info)
+        return snap
+
+    def detects(self, game: str, snapshot: Iterable[Dict[str, Any]]) -> bool:
+        if game in self._process:
+            return matches(self._process[game], snapshot)
+        g = self._env.get(game)
+        if g is None:
+            return False
+        return any(
+            isinstance(p.get("environ"), dict)
+            and gameproc.is_game_env(p["environ"], g.get("steam_appid"), g.get("path"))
+            for p in snapshot
+        )
 
     def is_running(self, game: str) -> bool:
-        process = self._process.get(game)
-        return bool(process) and matches(process, self.snapshot())
+        return (game in self._process or game in self._env) and self.detects(game, self.snapshot())
 
 
 class Watcher:
@@ -135,11 +166,7 @@ class Watcher:
 
     # ---- juegos
     def _watched(self) -> List[Dict[str, Any]]:
-        return [
-            g
-            for g in self._games
-            if g.get("enabled", True) and isinstance(g.get("process"), str) and g["process"].strip()
-        ]
+        return [g for g in self._games if g.get("enabled", True) and (_has_process(g) or by_env(g))]
 
     def _load_games(self) -> bool:
         try:
@@ -152,7 +179,7 @@ class Watcher:
         for gid in [i for i in self._open if i not in known]:
             del self._open[gid]
         for g in games:
-            if g.get("enabled", True) and not (isinstance(g.get("process"), str) and g["process"].strip()):
+            if g.get("enabled", True) and not (_has_process(g) or by_env(g)):
                 if g["id"] not in self._warned:
                     self._warned.add(g["id"])
                     self._err(texts.WATCH_NO_PROCESS.format(game=g["name"]))
@@ -200,7 +227,7 @@ class Watcher:
             self._loaded = self._load_games()
         snap = self.detector.snapshot()
         for g in self._watched():
-            running = matches(g["process"], snap)
+            running = self.detector.detects(g["id"], snap)
             was = g["id"] in self._open
             if running and not was:
                 self._on_open(g)
@@ -268,7 +295,7 @@ class Watcher:
         if owner == "external":
             return
         self._sleep(self._settle_s)
-        if matches(g["process"], self.detector.snapshot()):
+        if self.detector.detects(g["id"], self.detector.snapshot()):
             self._open[g["id"]] = owner  # volvió a aparecer: era una pausa del lanzador, no un cierre
             return
         self._out(texts.WATCH_CLOSED.format(game=g["name"]))

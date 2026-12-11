@@ -8,7 +8,9 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Iterable
+from typing import Dict, Iterable, List
+
+from checkpoint_core.gameproc import KEYS
 
 from app.core.errors import describe_code
 from app.shared.config.models import PROC_RE, Device
@@ -22,6 +24,10 @@ from app.shared.sync.transport.base import Transport, TransportError, _err
 # rename; si no es posible, reemplazo fichero a fichero atómico), mtime preservado, la carpeta de saves
 # inexistente cuenta como vacía y nada se lee ni escribe fuera de ella (los symlinks nunca se siguen).
 # ---------------------------------------------------------------------------------------------------------
+PROC_DIR = Path("/proc")
+_ENV_MAX = 1024 * 1024
+
+
 def _oserr(e: OSError) -> str:
     return e.strerror or type(e).__name__
 
@@ -252,6 +258,28 @@ class LocalDeviceTransport(Transport):
             raise TransportError("err.transport.pgrep_failed", detail=_err(p))
         pids = {int(x) for x in p.stdout.decode().split() if x.isdigit()}
         return bool(pids - {os.getpid()})  # Checkpoint no cuenta como el juego abierto
+
+    def game_envs(self) -> List[Dict[str, str]]:
+        """Linux: de `/proc/<pid>/environ`, solo las claves de gameproc de los procesos que tengan alguna."""
+        if sys.platform.startswith("win") or not PROC_DIR.is_dir():
+            return []
+        out = []
+        for d in PROC_DIR.iterdir():
+            if not d.name.isdigit():
+                continue
+            try:
+                with open(d / "environ", "rb") as f:
+                    raw = f.read(_ENV_MAX)  # tope como el de la Deck; un entorno enorme se lee truncado
+            except OSError:
+                continue
+            env = {}
+            for item in raw.split(b"\0"):
+                k, _, v = item.partition(b"=")
+                if k.decode("ascii", "ignore") in KEYS:
+                    env[k.decode("ascii")] = v.decode("utf-8", "replace")
+            if env:
+                out.append(env)
+        return out
 
     def _exec(self, args):
         try:

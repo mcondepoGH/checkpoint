@@ -104,6 +104,7 @@ def test_build_arma_el_tarball_con_su_estructura(tmp_path):
         f"{root}/install.sh",
         f"{root}/backend/requirements.txt",
         f"{root}/backend/app/cli.py",
+        f"{root}/backend/checkpoint_core/gameproc.py",
         f"{root}/backend/static/index.html",
         f"{root}/backend/static/assets/app.js",
         f"{root}/checkpoint-deck/out/Checkpoint.zip",

@@ -885,12 +885,24 @@ def test_watch_fails_early_when_the_hub_rejects_the_games_request(linked, run, m
 
 
 def test_watch_warns_about_games_without_process(linked, run, monkeypatch):
-    linked.games[0]["process"] = None
+    linked.games[0].update({"process": None, "steam_appid": None, "path": None})
     monkeypatch.setattr(cli, "_DETECTOR", watcher.ProcessDetector(_Psutil()))
     monkeypatch.setattr(watcher.time, "sleep", lambda _s: (_ for _ in ()).throw(KeyboardInterrupt()))
     code, out, err = run("watch")
     assert code == 0 and err.strip() == texts.WATCH_NO_PROCESS.format(game="Mi Juego")
     assert out.splitlines()[0] == texts.WATCH_START.format(n=0)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="la vía por entorno es solo de Linux")
+def test_watch_sees_a_steam_game_without_process_by_environment(linked, run, monkeypatch):
+    linked.games[0].update({"process": None, "steam_appid": 480, "path": None})
+    info = {"name": "proton", "exe": None, "cmdline": None, "environ": {"SteamAppId": "480"}}
+    ps = types.SimpleNamespace(process_iter=lambda attrs=None: [types.SimpleNamespace(info=info)])
+    monkeypatch.setattr(cli, "_DETECTOR", watcher.ProcessDetector(ps))
+    monkeypatch.setattr(watcher.time, "sleep", lambda _s: (_ for _ in ()).throw(KeyboardInterrupt()))
+    code, out, err = run("watch")
+    assert code == 0 and err == ""
+    assert out.splitlines()[:2] == [texts.WATCH_START.format(n=1), texts.WATCH_ALREADY_OPEN.format(game="Mi Juego")]
 
 
 def test_watch_uploads_on_close_end_to_end(linked, run, monkeypatch):

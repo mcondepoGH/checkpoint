@@ -376,7 +376,7 @@ def test_opened_without_device_picks_the_ssh_one(client, monkeypatch):
     monkeypatch.setattr(sync, "get_transport", fake)
     r = opened(client)
     assert r.status_code == 200, r.text
-    assert r.json()["device"] == "pc" and r.json()["outcome"] == "ok" and asked == ["PC"]
+    assert r.json()["device"] == "pc" and r.json()["outcome"] == "ok" and set(asked) == {"PC"}
 
 
 def test_arm_watch_is_noop_for_http(client):

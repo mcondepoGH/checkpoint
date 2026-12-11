@@ -77,6 +77,7 @@ NAME="checkpoint-$VERSION"
 STAGE="$WORK/stage/$NAME"
 mkdir -p "$STAGE/backend" "$OUT"
 cp -R backend/app "$STAGE/backend/app"
+cp -R checkpoint-core/src/checkpoint_core "$STAGE/backend/checkpoint_core"
 find "$STAGE" \( -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} +
 cp backend/requirements.txt "$STAGE/backend/requirements.txt"
 cp -R "$FRONTEND_DIR" "$STAGE/backend/static"

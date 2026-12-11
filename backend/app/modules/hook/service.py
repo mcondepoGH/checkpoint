@@ -320,7 +320,10 @@ class HookService:
 
     def watch_probe(self, game: str, device: str) -> bool:
         cfg = self.auto_cfg()
-        return sync_engine.get_transport(cfg.devices[device]).process_running(cfg.games[game].process)
+        g = cfg.games[game]
+        return sync_engine.get_transport(cfg.devices[device]).game_running(
+            g.process, g.effective_appid(device), g.paths.get(device)
+        )
 
     async def close_checkpoint(self, game: str, device: str):
         """Checkpoint al cerrarse el juego: mismo lock y lógica que `opened`, política `skip`, sin reintentos."""
@@ -347,7 +350,8 @@ class HookService:
         d = self.auto_cfg().devices.get(dev)
         if d is not None and d.http:  # el hub no puede sondear su proceso: no hay vigilancia
             return {"watching": False, "watch_reason": "push_only"}
-        if not g.process:
+        # Sin `process` se vigila por el entorno del proceso (solo Linux): hace falta appid o ruta en el dispositivo
+        if not g.process and (d is None or d.os == "windows" or not (g.effective_appid(dev) or g.paths.get(dev))):
             return {"watching": False, "watch_reason": "no_process"}
         self.watcher.arm(game, dev)
         return {"watching": True}

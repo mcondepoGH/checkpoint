@@ -380,7 +380,7 @@
     "saveFirst": "Save the game to get its commands.",
     "noDevices": "Choose the game's devices to get its commands.",
     "noKey": "Generate the API key in your profile first.",
-    "noProcess": "No <code>process</code>: the hub will not be able to watch for the close (the open notice will still work).",
+    "noProcess": "No <code>process</code>: on Linux the hub recognises the Steam game (by its appid) or the Lutris game (by its Wine prefix); on Windows it will not be able to watch for the close (the open notice will still work).",
     "device": "Device",
     "game": "Game",
     "hubUrl": "Hub URL",

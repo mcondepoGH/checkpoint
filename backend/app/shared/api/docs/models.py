@@ -65,11 +65,13 @@ class OpenedResult(BaseModel):
         None, description="Qué pasó, como código `err.sync.*` (o `err.hook.timeout`). Sin traducir. Puede faltar."
     )
     params: Optional[dict] = Field(None, description="Parámetros de `code`.")
-    watching: bool = Field(description="`true` si se armó la vigilancia de cierre (el juego tiene `process`).")
+    watching: bool = Field(
+        description="`true` si se armó la vigilancia de cierre (el hub sabe reconocer el juego abierto)."
+    )
     watch_reason: Optional[str] = Field(
         None,
-        description="Si `watching` es `false`: `no_process` (el juego no tiene "
-        "`process` configurado) o `disabled` (el juego está desactivado).",
+        description="Si `watching` es `false`: `no_process` (Windows, o juego sin "
+        "`process` ni appid ni ruta en ese dispositivo) o `disabled` (el juego está desactivado).",
     )
 
 

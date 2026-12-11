@@ -233,7 +233,7 @@ OPENED = dict(
         "`aborted`, `partial`, `error`, `timeout`) y `code`/`params` con el detalle. No se reintenta; el cron de la "
         "sincronización automática sigue como red de seguridad. Solo `ok: true` es éxito.\n\n"
         "**Vigilancia de cierre.** Con cualquier `200` (también `conflict`, `aborted` o `timeout`) se arma la "
-        "vigilancia si el juego tiene `process` (`watching: true`); si no, `watching: false` con "
+        "vigilancia si el hub sabe reconocer el juego en el dispositivo (`watching: true`); si no (Windows, o juego sin `process` ni appid ni ruta en ese dispositivo), `watching: false` con "
         "`watch_reason: no_process`. Nunca se arma con `400`, `401`, `404` ni `409`. La respuesta no incluye la "
         "duración: la sincronización dura hasta 55 s.\n\n"
         "**Juego desactivado** (`enabled: false` en la configuración). No se sincroniza ni se arma la vigilancia: "

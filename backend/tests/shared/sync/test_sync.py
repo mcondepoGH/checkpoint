@@ -650,3 +650,43 @@ def test_restore_copia_del_hub_fallida_no_deja_version_ni_toca_hub(tmp_path, mon
     assert [p.name for p in (data / "versions" / "g").iterdir()] == ["2026-01-01_100000"]
     assert [p.name for p in hub.iterdir()] == ["s.sav"]
     assert (hub / "s.sav").read_text(encoding="utf-8") == "actual"
+
+
+def test_steam_game_open_without_process_aborts(env):
+    # Sin `process`: el juego abierto se ve por el entorno (appid de Steam) del dispositivo
+    cfg = parse_config(
+        {
+            "devices": CFG.model_dump()["devices"],
+            "games": {"g": {**CFG.games["g"].model_dump(), "process": None, "steam_appid": 10}},
+        }
+    )
+    env.write(env.pc_dir, "s.sav", "old", 1000)
+    env.write(env.laptop_dir, "s.sav", "new", 2000)
+    trs = env.tr()
+    trs["laptop"].game_envs = lambda: [{"SteamAppId": "10"}]
+    st = run_sync(cfg, "g", False, env.data, env.logs.append, trs)
+    assert st["result"] == "aborted" and st["code"] == "err.sync.process_open"
+    assert read(env.pc_dir, "s.sav") == "old"
+    trs["laptop"].game_envs = lambda: [{"SteamAppId": "99"}]
+    assert run_sync(cfg, "g", False, env.data, env.logs.append, trs).get("code") != "err.sync.process_open"
+
+
+def test_scan_failure_without_process_does_not_abort(env):
+    from app.shared.sync.transport import TransportError
+
+    class Falla(LocalTransport):
+        def game_envs(self):
+            raise TransportError("err.transport.pgrep_failed")
+
+    cfg = parse_config(
+        {
+            "devices": CFG.devices and {k: v.model_dump() for k, v in CFG.devices.items()},
+            "games": {"g": {"name": "g", "devices": ["pc", "laptop"], "paths": CFG.games["g"].paths}},
+        }
+    )
+    env.write(env.pc_dir, "s.sav", "old", 1000)
+    env.write(env.laptop_dir, "s.sav", "new", 2000)
+    tr = {"pc": Falla(env.pc_root), "laptop": Falla(env.laptop_root)}
+    st = run_sync(cfg, "g", False, env.data, env.logs.append, tr)
+    assert st.get("code") != "err.sync.process_check_failed", st
+    assert st["result"] != "aborted", st

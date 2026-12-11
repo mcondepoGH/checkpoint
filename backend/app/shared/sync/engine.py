@@ -244,17 +244,15 @@ def finish_hub_update(
 
 
 def _check_process(g, tr, online, L=None, dn=lambda k: k):
-    if not g.process:
-        return
     for n in online:
         try:
-            running = tr[n].process_running(g.process)
+            running = tr[n].game_running(g.process, g.effective_appid(n), g.paths.get(n))
         except TransportError as e:
             raise SyncAbort("err.sync.process_check_failed", device=dn(n), cause=e.body()) from e
         if running:
-            raise SyncAbort("err.sync.process_open", process=g.process, device=dn(n))
-    if L:
-        L(f"{g.process} no está abierto")
+            raise SyncAbort("err.sync.process_open", process=g.process or g.name, device=dn(n))
+    if L and (g.process or g.steam_appid or g.steam_appids or g.paths):
+        L(f"{g.process or g.name} no está abierto")
 
 
 def _do_sync(

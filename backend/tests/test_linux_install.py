@@ -78,6 +78,8 @@ exit 0
     def src(self, version="9.9.9", name=None):
         d = self.tmp / (name or f"src-{version}") / f"checkpoint-{version}"
         (d / "backend" / "app").mkdir(parents=True, exist_ok=True)
+        (d / "backend" / "checkpoint_core").mkdir(exist_ok=True)
+        (d / "backend" / "checkpoint_core" / "__init__.py").write_text("", encoding="utf-8")
         (d / "backend" / "static").mkdir(exist_ok=True)
         (d / "backend" / "app" / "cli.py").write_text(f"# v{version}\n", encoding="utf-8")
         (d / "backend" / "static" / "index.html").write_text("<html></html>", encoding="utf-8")
@@ -211,6 +213,7 @@ def test_instala_sin_login_y_sin_arrancar(sb):
     src, r = install_ok(sb, "--no-login", "--no-start")
     v = sb.app / "9.9.9"
     assert (v / "backend" / "app" / "cli.py").is_file()
+    assert (v / "backend" / "checkpoint_core" / "__init__.py").is_file()
     assert (v / "backend" / "static" / "index.html").is_file()
     assert (v / "backend" / "requirements.txt").is_file()
     assert (v / "checkpoint-deck" / "out" / "Checkpoint.zip").is_file()

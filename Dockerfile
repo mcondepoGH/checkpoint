@@ -64,6 +64,8 @@ COPY backend/requirements.txt ./
 # bcrypt, pyyaml, cryptography y pydantic-core publican wheels musllinux (x86_64 y arm64)
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
+# checkpoint_core (solo stdlib) junto a app/, como en el tar de Linux y en PyInstaller: el cwd (/app) lo pone en sys.path.
+COPY checkpoint-core/src/checkpoint_core ./checkpoint_core
 COPY VERSION ./VERSION
 COPY --from=web /web/dist ./static
 COPY --from=deck /deck/out/Checkpoint.zip ./deck/Checkpoint.zip

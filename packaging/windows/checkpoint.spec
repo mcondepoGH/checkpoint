@@ -41,12 +41,13 @@ hidden = (
     + collect_submodules("fastapi")
     + collect_submodules("starlette")
     + collect_submodules("anyio")
+    + collect_submodules("checkpoint_core")
     + ["bcrypt", "cryptography", "yaml", "ruamel.yaml", "tray", "pystray", "pystray._win32", "PIL"]
 )
 
 a = Analysis(
     [os.path.join(SPECPATH, "launcher.py")],
-    pathex=[os.path.join(ROOT, "backend"), SPECPATH],
+    pathex=[os.path.join(ROOT, "backend"), os.path.join(ROOT, "checkpoint-core", "src"), SPECPATH],
     binaries=[],
     # Mismo diseño que /app en Docker: static/ y VERSION junto a app/, y el zip del plugin en deck/.
     datas=[(STATIC, "static"), (DECK_ZIP, "deck"), (VERSION, "."), (ICON, "assets")],

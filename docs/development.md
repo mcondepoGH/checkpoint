@@ -4,7 +4,7 @@ Mapa del código y reglas de dependencia: [`structure.md`](structure.md). Aquí:
 
 ```bash
 cd backend && python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt -r requirements-dev.txt && pytest
+pip install -r requirements.txt -r requirements-dev.txt -e ../checkpoint-core && pytest
 cd ../frontend && npm install && npm run dev     # desarrollo
 npm test                                         # pruebas de node (borrador, formato, i18n es/en, tarjeta de dispositivo, avisos de versión y arquitectura)
 npm run build                                    # producción

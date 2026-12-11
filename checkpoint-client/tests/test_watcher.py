@@ -28,14 +28,16 @@ class FakePsutil:
 
     def __init__(self):
         self.procs = []
+        self.asked = []
 
-    def add(self, name, exe=None, cmdline=None):
-        self.procs.append({"name": name, "exe": exe, "cmdline": cmdline})
+    def add(self, name, exe=None, cmdline=None, environ=None):
+        self.procs.append({"name": name, "exe": exe, "cmdline": cmdline, "environ": environ})
 
     def clear(self):
         self.procs.clear()
 
     def process_iter(self, attrs=None):
+        self.asked.append(list(attrs or []))
         return [types.SimpleNamespace(info=dict(p)) for p in self.procs]
 
 
@@ -164,6 +166,93 @@ def test_detector_is_running_by_game_id(env):
     assert d.is_running(GAME) is True
 
 
+# ---------------------------------------------------------------- juegos sin process (Linux: por entorno)
+linux_only = pytest.mark.skipif(sys.platform == "win32", reason="la vía por entorno es solo de Linux")
+APPID = 480
+
+
+def steam_game(env, **kw):
+    env.hub.games[0].update({"process": None, "steam_appid": APPID, "path": None, **kw})
+
+
+@linux_only
+def test_detector_finds_a_steam_game_without_process_by_environment(env):
+    steam_game(env)
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)
+    env.ps.add("proton", environ={"SteamAppId": str(APPID), "HOME": "/secreto"})
+    assert d.is_running(GAME) is True
+    assert "environ" in env.ps.asked[-1]
+    assert all("HOME" not in (p.get("environ") or {}) for p in d.snapshot())  # solo las claves de la regla
+
+
+@linux_only
+def test_detector_ignores_other_appid_and_processes_without_environ(env):
+    steam_game(env)
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)
+    env.ps.add("otro", environ={"SteamAppId": "999"})
+    env.ps.add("denegado", environ=None)  # psutil.AccessDenied llega como None
+    assert d.is_running(GAME) is False
+
+
+@linux_only
+def test_detector_finds_a_lutris_game_by_wineprefix(env):
+    steam_game(env, steam_appid=None, path=str(env.save / "pfx" / "drive_c" / "saves"))
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)
+    env.ps.add("wine", environ={"GAME_NAME": "x", "WINEPREFIX": str(env.save)})
+    assert d.is_running(GAME) is True
+
+
+def test_detector_with_manual_process_does_not_ask_for_environ(env):
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)  # tiene process
+    env.ps.add(PROC, environ={"SteamAppId": "1"})
+    assert d.is_running(GAME) is True
+    assert all("environ" not in a for a in env.ps.asked)
+
+
+@linux_only
+def test_manual_process_wins_over_the_environment_rule(env):
+    env.hub.games[0]["steam_appid"] = APPID
+    d = watcher.ProcessDetector(env.ps)
+    d.set_games(env.hub.games)
+    env.ps.add("proton", environ={"SteamAppId": str(APPID)})  # no es mijuego.exe
+    assert d.is_running(GAME) is False
+
+
+@linux_only
+def test_watcher_opens_and_closes_a_steam_game_without_process(env):
+    steam_game(env)
+    env.put("a.sav", b"x")
+    w = env.make()
+    assert w.start() == 1 and env.err == []
+    w.tick()  # el primer ciclo cuenta como arranque: se abre después
+    env.ps.add("proton", environ={"SteamAppId": str(APPID)})
+    w.tick()
+    assert env.out[-1] == texts.WATCH_OPENED.format(game="Mi Juego")
+    env.ps.clear()
+    w.tick()
+    assert texts.WATCH_CLOSED.format(game="Mi Juego") in env.out
+    assert [e[:2] for e in env.hub.events] == [("opened", GAME), ("closed", GAME)]
+
+
+def test_without_process_on_windows_the_game_is_still_not_watched(env, monkeypatch):
+    monkeypatch.setattr(watcher.sys, "platform", "win32")
+    steam_game(env)
+    w = env.make()
+    assert w.start() == 0
+    assert env.err == [texts.WATCH_NO_PROCESS.format(game="Mi Juego")]
+
+
+@linux_only
+def test_game_without_process_appid_or_path_is_still_warned(env):
+    steam_game(env, steam_appid=None)
+    w = env.make()
+    assert w.start() == 0 and env.err == [texts.WATCH_NO_PROCESS.format(game="Mi Juego")]
+
+
 # ---------------------------------------------------------------- ciclo
 def test_never_seen_game_does_nothing(env):
     w = env.make()
@@ -215,8 +304,9 @@ def test_game_already_open_when_the_watcher_starts_is_not_downloaded(env):
 
 
 def test_game_without_process_is_warned_and_skipped(env):
-    env.hub.games.append({**env.hub.games[0], "id": "g2", "name": "Sin Proceso", "process": None})
-    env.hub.games.append({**env.hub.games[0], "id": "g3", "name": "Otro", "process": ""})
+    bare = {**env.hub.games[0], "steam_appid": None, "path": None}
+    env.hub.games.append({**bare, "id": "g2", "name": "Sin Proceso", "process": None})
+    env.hub.games.append({**bare, "id": "g3", "name": "Otro", "process": ""})
     w = env.make()
     w.start()
     assert env.err == [texts.WATCH_NO_PROCESS.format(game="Sin Proceso"), texts.WATCH_NO_PROCESS.format(game="Otro")]
@@ -228,6 +318,7 @@ def test_game_without_process_is_warned_and_skipped(env):
 def test_hub_that_never_sends_process_is_the_same_as_none(env):
     for g in env.hub.games:
         g.pop("process")
+        g["path"] = None
     w = env.make()
     w.start()
     assert env.err == [texts.WATCH_NO_PROCESS.format(game="Mi Juego")]

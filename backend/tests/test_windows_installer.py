@@ -418,3 +418,8 @@ def test_modo_param_no_distingue_mayusculas_y_sin_parametro_el_silencioso_es_hub
 def test_el_path_del_cliente_no_se_duplica_al_reinstalar():
     add = re.search(r"^procedure AddToUserPath.*?^end;", ISS, re.S | re.M).group(0)
     assert "PathHasDir(cur, dir) then Exit" in add
+
+
+def test_spec_empaqueta_checkpoint_core_en_el_hub():
+    spec = (Path(__file__).resolve().parents[2] / "packaging/windows/checkpoint.spec").read_text(encoding="utf-8")
+    assert '"checkpoint-core", "src"' in spec and 'collect_submodules("checkpoint_core")' in spec

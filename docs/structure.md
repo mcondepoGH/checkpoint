@@ -240,6 +240,7 @@ checkpoint-core/
 ├── src/checkpoint_core/
 │   ├── manifest.py    manifiesto local `[{path,sha256,size,mtime}]` (`build_manifest`, `LocalManifestError`) con las mismas reglas que `backend/app/shared/sync/fingerprint.py`; y el manifiesto que da el hub, dato no confiable (`parse_hub_manifest`, `BadManifest`, `SHA_RE`)
 │   ├── paths.py       validación de la carpeta del juego en Linux (`validate_game_path`: absoluta, sin `..`, nunca el home ni sus padres, el sistema, `HOME_KEEP` como `~/.config` o `~/homebrew`, las `protected` ni las `keep_around` que pase cada cliente; el plugin pasa las raíces y bibliotecas de Steam), `validate_rel`, `under`, `PathNotAllowed`. Lo de Windows sigue en el cliente
+│   ├── gameproc.py    reconoce el juego de Steam (`SteamAppId`/`SteamOverlayGameId` = appid) o de Lutris (`GAME_NAME` + `WINEPREFIX` con la ruta de guardado) por el entorno de un proceso de Linux; `KEYS` son las únicas variables que se leen
 │   ├── files.py       `remove_path` (sin seguir enlaces) y `sha_size`
 │   ├── urls.py        `normalize_hub_url`, `HubUrlError`
 │   ├── names.py       `normalize_device_name`, `DeviceNameError`, `NAME_MAX` (reglas de `name_error` del hub)

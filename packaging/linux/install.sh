@@ -347,6 +347,7 @@ copy_version() { # crea $NEW con el código y el venv; si ya está completo lo r
   mkdir "$NEW"
   mkdir "$NEW/backend"
   cp -R "$SRC/backend/app" "$NEW/backend/app"
+  cp -R "$SRC/backend/checkpoint_core" "$NEW/backend/checkpoint_core"
   find "$NEW" \( -name __pycache__ -o -name '*.pyc' \) -prune -exec rm -rf {} +
   cp "$SRC/backend/requirements.txt" "$NEW/backend/requirements.txt"
   [ ! -d "$SRC/backend/static" ] || cp -R "$SRC/backend/static" "$NEW/backend/static"
@@ -413,7 +414,7 @@ linger_check() {
 do_install() {
   find_python
   SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  [ -d "$SRC/backend/app" ] && [ -f "$SRC/backend/requirements.txt" ] && [ -f "$SRC/VERSION" ] \
+  [ -d "$SRC/backend/app" ] && [ -d "$SRC/backend/checkpoint_core" ] && [ -f "$SRC/backend/requirements.txt" ] && [ -f "$SRC/VERSION" ] \
     || die "ejecuta install.sh desde la carpeta extraída del tarball (junto a backend/ y VERSION)."
   VER="$(tr -d '[:space:]' < "$SRC/VERSION")"
   case "$VER" in ''|*[!0-9A-Za-z._-]*|.*) die "VERSION no válida: «$VER»." ;; esac
