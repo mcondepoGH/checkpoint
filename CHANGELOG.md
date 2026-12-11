@@ -1,6 +1,8 @@
 # Cambios
 
-## Sin publicar
+## 2.13.1 (2026-12-11)
+
+Incluye el cliente 0.3.1 y el plugin de la Deck 1.7.2.
 
 ### Arreglos
 

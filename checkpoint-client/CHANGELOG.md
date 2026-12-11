@@ -1,5 +1,11 @@
 # Registro de cambios del cliente
 
+## 0.3.1 - 2026-12-11 (con el hub 2.13.1)
+
+### Arreglos
+
+- **Carpetas personales protegidas:** en Linux, `~/Documents`, `~/Desktop`, `~/Downloads` y el resto de carpetas XDG (también los nombres de `~/.config/user-dirs.dirs`); en Windows, `Documents`, `Desktop`, `Downloads`, `Music`, `Pictures`, `Videos` y `Saved Games`. Ya no valen como carpeta de un juego, porque una descarga del hub la sustituiría entera; sus subcarpetas sí.
+
 ## 0.3.0 - 2026-12-11 (con el hub 2.13.0)
 
 Consolida la versión preliminar 0.3.0-rc.1, sin cambios: `link --token`, `link --no-install` y la pregunta de arranque automático en `link` sin token.
