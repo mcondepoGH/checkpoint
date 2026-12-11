@@ -1,5 +1,9 @@
 # Registro de cambios del cliente
 
+## 0.3.0 - 2026-12-11 (con el hub 2.13.0)
+
+Consolida la versión preliminar 0.3.0-rc.1, sin cambios: `link --token`, `link --no-install` y la pregunta de arranque automático en `link` sin token.
+
 ## 0.3.0-rc.1 - 2026-12-11 (con el hub 2.13.0-rc.1)
 
 ### Novedades

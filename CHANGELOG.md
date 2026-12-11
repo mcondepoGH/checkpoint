@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.13.0 (2026-12-11)
+
+Consolida la versión preliminar 2.13.0-rc.1. Incluye el cliente Linux 0.3.0. El plugin de la Deck no cambia (1.7.1).
+
+### Novedades
+
+- Biblioteca: «Añadir dispositivo» con vinculación por un comando de una línea (`checkpoint-client link <URL> --token <token>`) o por SSH o carpeta local.
+- Hub: tokens de vinculación de un solo uso con canje público; solo se guarda el hash del token.
+- Cliente Linux 0.3.0: `link --token` vincula sin código de 6 dígitos y deja instalado el arranque automático.
+
 ## 2.13.0-rc.1 (2026-12-11)
 
 Incluye el cliente Linux 0.3.0-rc.1. El plugin de la Deck no cambia (1.7.1).
