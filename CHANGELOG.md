@@ -2,6 +2,26 @@
 
 ## Sin publicar
 
+## 2.14.0 (2026-12-13)
+
+Consolida las versiones preliminares 2.14.0-rc.1 y 2.14.0-rc.2. Incluye el cliente 0.4.0 y el plugin de la Deck 1.7.3.
+
+### Novedades
+
+- Linux: el cliente y el hub reconocen el juego de Steam o de Lutris abierto sin que el juego tenga `process` (Steam por su appid; Lutris por su prefijo de Wine, que contiene la ruta de guardado). El hub incluye `checkpoint_core` en todas sus instalaciones (Docker, tar de Linux, instalador de Windows).
+- Windows: el cliente y el hub reconocen el juego de Steam abierto sin que el juego tenga `process`, por el `RunningAppID` de Steam en el registro. Por SSH tiene que ser el mismo usuario de Windows que juega.
+
+### Arreglos
+
+- Registros: las claves `ck_`/`ckd_` pegadas a otro texto con guion bajo (`x_ckd_abc`) también se ocultan, sin tocar palabras como `check_game`.
+- Versiones: una versión con un salto de línea al final ya no se da por válida.
+- Manifiesto: el progreso llega al total aunque se salte un fichero que no es regular.
+- Cliente 0.4.0: `games --check` devuelve error aunque otro juego esté en conflicto, igual que `sync --all`.
+
+### Cambios
+
+- Clave SSH: la ayuda por sistema y distribución usa las pestañas comunes de la web (navegables con teclado y con nombre accesible).
+
 ## 2.14.0-rc.2 (2026-12-11)
 
 Versión preliminar. Incluye el cliente 0.4.0-rc.2 y el plugin de la Deck 1.7.3-rc.2.

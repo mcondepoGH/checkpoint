@@ -1,5 +1,15 @@
 # Registro de cambios del cliente
 
+## 0.4.0 - 2026-12-13 (con el hub 2.14.0)
+
+Consolida las versiones preliminares 0.4.0-rc.1 y 0.4.0-rc.2: juegos de Steam y Lutris sin `process` en Linux y de Steam en Windows.
+
+### Arreglos
+
+- **`games --check`:** devuelve error aunque otro juego esté en conflicto, igual que `sync --all`.
+- **Registros:** las claves pegadas a otro texto con guion bajo también se ocultan.
+- **`link --force`:** con texto de ayuda.
+
 ## 0.4.0-rc.2 - 2026-12-11 (con el hub 2.14.0-rc.2)
 
 ### Novedades

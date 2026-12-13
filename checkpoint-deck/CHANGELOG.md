@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 1.7.3 - 2026-12-13
+
+Consolida las versiones preliminares 1.7.3-rc.1 y 1.7.3-rc.2.
+
+### Cambios internos
+
+- `checkpoint_core`: las claves pegadas a otro texto con guion bajo también se ocultan en los registros, una versión con salto de línea final ya no se da por válida y el progreso del manifiesto llega al total aunque se salte un fichero. En la Deck no cambia nada visible.
+
 ## 1.7.3-rc.2 - 2026-12-11
 
 ### Cambios internos
