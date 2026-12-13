@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 1.7.4 - 2026-12-13
+
+### Cambios internos
+
+- Sin cambios para el usuario: el comentario del script de empaquetado apunta a `.python-version`.
+
 ## 1.7.3 - 2026-12-13
 
 Consolida las versiones preliminares 1.7.3-rc.1 y 1.7.3-rc.2.

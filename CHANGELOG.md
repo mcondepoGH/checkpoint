@@ -2,6 +2,20 @@
 
 ## Sin publicar
 
+## 2.14.1 (2026-12-13)
+
+Incluye el plugin de la Deck 1.7.4. El cliente sigue en 0.4.0.
+
+### Arreglos
+
+- Sincronización local: una carpeta sin permiso de lectura ya no se toma por inexistente con Python 3.15; el error de permisos llega a quien sincroniza.
+
+### Cambios
+
+- Build reproducible: las pruebas automáticas, la imagen y los instaladores usan las mismas versiones de Python (3.15) y Node (26), leídas de `.python-version` y `.nvmrc`.
+- Imagen Docker: bases fijadas por digest, comprobación de salud (`HEALTHCHECK`) y `.dockerignore` que deja fuera pruebas y documentación.
+- Instalador de Windows: el hub empaquetado con Python 3.15 incluye `python3t.dll`, que necesita `cryptography`.
+
 ## 2.14.0 (2026-12-13)
 
 Consolida las versiones preliminares 2.14.0-rc.1 y 2.14.0-rc.2. Incluye el cliente 0.4.0 y el plugin de la Deck 1.7.3.
