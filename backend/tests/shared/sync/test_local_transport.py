@@ -106,8 +106,9 @@ def test_exists_padre_sin_permiso(tr, tmp_path):
     (p / "s").mkdir(parents=True)
     p.chmod(0)
     try:
-        with pytest.raises(TransportError):
+        with pytest.raises(TransportError) as ei:
             tr.exists(str(p / "s"))
+        assert ei.value.code == "err.transport.access_denied"
     finally:
         p.chmod(0o755)
 

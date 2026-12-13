@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -111,9 +112,12 @@ class LocalDeviceTransport(Transport):
     def exists(self, path: str) -> bool:
         root = _resolve(local_path(path))
         try:
-            if not root.exists():
+            # stat y no exists(): en Python 3.15 exists() oculta PermissionError como «no existe»
+            try:
+                st = root.stat()
+            except (FileNotFoundError, NotADirectoryError):
                 return False
-            if not root.is_dir():
+            if not stat.S_ISDIR(st.st_mode):
                 raise TransportError("err.transport.not_a_folder", path=path)
             if not os.access(root, os.R_OK | os.X_OK):
                 raise TransportError("err.transport.no_read_permission", path=path)
