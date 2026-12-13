@@ -104,3 +104,18 @@ def test_ci_tiene_job_docker_con_healthcheck_y_sin_tests_en_la_imagen():
     assert "ignore-error=true" in job
     loop = job.split("Arrancar el contenedor")[1].split("- name:")[0]
     assert "docker logs" not in loop
+
+
+def test_ningun_workflow_fija_la_version_de_pyinstaller():
+    # fuente única: packaging/windows/requirements.txt
+    fijos = [wf.name for wf in WORKFLOWS if re.search(r"pyinstaller==", wf.read_text(encoding="utf-8"))]
+    assert not fijos, fijos
+
+
+def test_build_ps1_anade_abi3t_compat_al_path_antes_de_pyinstaller():
+    # pyinstaller#9562: sin esto el hub congelado no encuentra python3t.dll (cryptography cp315-abi3.abi3t)
+    ps1 = _read("packaging/windows/build.ps1")
+    env_path = ps1.index("$env:PATH = ")
+    assert "abi3t-compat" in ps1[:env_path]
+    assert env_path < ps1.index("\npyinstaller ")
+    assert "_internal/python3t.dll" in ps1

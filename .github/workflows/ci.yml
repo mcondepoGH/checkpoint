@@ -206,7 +206,7 @@ jobs:
         if: github.event_name != 'push' || github.ref == 'refs/heads/main'
         shell: pwsh
         run: |
-          pip install pyinstaller==6.16.0
+          pip install -r packaging/windows/requirements.txt
           pyinstaller --noconfirm --distpath packaging/windows/dist --workpath packaging/windows/build packaging/windows/checkpoint-client.spec
       - name: Smoke test del cliente congelado (version y status sin vincular)
         if: github.event_name != 'push' || github.ref == 'refs/heads/main'

@@ -38,8 +38,12 @@ Pop-Location
 if (-not (Test-Path checkpoint-deck/out/Checkpoint.zip)) { throw "No se generó checkpoint-deck/out/Checkpoint.zip" }
 
 Write-Host "== 3/5 PyInstaller =="
+# shortcut: pyinstaller 6.22.3 no recoge python3t.dll de abi3t-compat (pyinstaller#9562); quitar al subir a la versión que traiga #9563
+$abi3t = Join-Path (python -c "import sys;print(sys.base_prefix)") "abi3t-compat"
+if (Test-Path $abi3t) { $env:PATH = "$abi3t;$env:PATH" }
 pyinstaller --noconfirm --distpath packaging/windows/dist --workpath packaging/windows/build packaging/windows/checkpoint.spec
 if (-not (Test-Path packaging/windows/dist/checkpoint/checkpoint.exe)) { throw "PyInstaller no generó checkpoint.exe" }
+if ((Test-Path $abi3t) -and -not (Test-Path packaging/windows/dist/checkpoint/_internal/python3t.dll)) { throw "PyInstaller no incluyó python3t.dll (abi3t-compat): el hub congelado no arrancaría" }
 
 Write-Host "== 3b/5 PyInstaller del cliente (modo Solo cliente del instalador) =="
 # El cliente necesita `pip install -e checkpoint-client` (instala checkpoint-core y pywin32-ctypes, que usa keyring en Windows).

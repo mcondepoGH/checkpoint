@@ -73,7 +73,7 @@ def test_ci_congela_y_prueba_el_cliente_en_windows():
     job = m.group(1)
     assert "runs-on: windows-latest" in job
     assert "checkpoint-client.spec" in job and "smoke-client.ps1" in job
-    assert "pyinstaller==" in job
+    assert "packaging/windows/requirements.txt" in job
     smoke = (root / "packaging/windows/smoke-client.ps1").read_text(encoding="utf-8")
     assert "version" in smoke and "status" in smoke and "Traceback" in smoke
 
