@@ -219,12 +219,12 @@ def test_release_job_linux_actions_pinneadas_por_sha():
             assert SHA_PIN.match(step["uses"]), step["uses"]
 
 
-def test_release_job_linux_prepara_python_312_y_node_22():
+def test_release_job_linux_prepara_python_y_node_desde_los_ficheros_de_version():
     steps = _linux_job()["steps"]
     py = [s for s in steps if s.get("uses", "").startswith("actions/setup-python@")]
     node = [s for s in steps if s.get("uses", "").startswith("actions/setup-node@")]
-    assert py and py[0]["with"]["python-version"] == "3.12"
-    assert node and node[0]["with"]["node-version"] == "22"
+    assert py and py[0]["with"]["python-version-file"] == ".python-version"
+    assert node and node[0]["with"]["node-version-file"] == ".nvmrc"
 
 
 def test_release_job_linux_construye_con_el_tag_y_hace_smoke_antes_de_subir():

@@ -1,0 +1,106 @@
+"""Versiones y empaquetado reproducibles: una sola fuente de versiones (.python-version, .nvmrc), Dockerfile con digests,
+HEALTHCHECK, .dockerignore y el job `docker` de CI. Comprobaciones estáticas sobre ficheros del repo."""
+
+import re
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+def _read(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def _from_tags(image):
+    return re.findall(rf"^FROM {image}:(\S+?)(?:@\S+)?(?:\s+AS \S+)?$", _read("Dockerfile"), re.M)
+
+
+def test_dockerfile_usa_python_y_node_de_los_ficheros_de_version():
+    py = _read(".python-version").strip()
+    node = _read(".nvmrc").strip()
+    tags = _from_tags("python")
+    assert tags and all(t.startswith(py + "-") for t in tags), tags
+    tags = _from_tags("node")
+    assert tags and all(t.startswith(node + "-") for t in tags), tags
+
+
+def test_workflows_sin_version_literal_de_python_ni_node():
+    literal = []
+    for wf in WORKFLOWS:
+        for n, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+            m = re.match(r"\s*(?:- )?(python|node)-version:\s*(.*?)\s*(#.*)?$", line)
+            if not m:
+                continue
+            value = m.group(2).strip("\"'")
+            # única excepción: el mínimo 3.8 del core (el plugin corre en el Python de Decky)
+            if value in ("3.8", "${{ matrix.python-version }}", ""):
+                continue
+            literal.append(f"{wf.name}:{n}: {line.strip()}")
+    assert not literal, literal
+
+
+def test_workflows_usan_los_ficheros_de_version():
+    for wf in WORKFLOWS:
+        data = yaml.safe_load(wf.read_text(encoding="utf-8"))
+        for name, job in data["jobs"].items():
+            for step in job.get("steps", []):
+                uses = step.get("uses", "")
+                for action, key, fichero in (
+                    ("actions/setup-python@", "python-version-file", ".python-version"),
+                    ("actions/setup-node@", "node-version-file", ".nvmrc"),
+                ):
+                    if not uses.startswith(action):
+                        continue
+                    got = step["with"].get(key)
+                    where = f"{wf.name}:{name}"
+                    # el job `core` recibe el fichero (o vacío para 3.8) de su matriz
+                    assert got in (fichero, "${{ matrix.python-version-file }}"), where
+    ci = _read(".github/workflows/ci.yml")
+    assert "AUDIT_NODE_VERSION" not in _read(".github/workflows/audit.yml")
+    assert "AUDIT_PYTHON_VERSION" not in _read(".github/workflows/audit.yml")
+    assert "python-version-file: .python-version" in ci
+
+
+def test_todo_from_del_dockerfile_lleva_digest():
+    froms = re.findall(r"^FROM (\S+)", _read("Dockerfile"), re.M)
+    assert froms
+    for ref in froms:
+        assert re.search(r":\S+@sha256:[0-9a-f]{64}$", ref), ref
+
+
+def test_dockerfile_tiene_healthcheck_contra_api_session():
+    m = re.search(r"^HEALTHCHECK .*?(?=^\S|\Z)", _read("Dockerfile"), re.M | re.S)
+    assert m and "/api/session" in m.group(0) and "127.0.0.1:8088" in m.group(0)
+
+
+def test_dockerignore_excluye_lo_que_no_hace_falta_y_no_el_zip_de_la_deck():
+    lines = [ln.strip() for ln in _read(".dockerignore").splitlines() if ln.strip() and not ln.startswith("#")]
+    for entry in ("backend/tests", "frontend/test", "frontend/src/**/*.test.mjs", "docs", "/*.md", ".github"):
+        assert entry in lines, entry
+    # el zip de la Deck (etapa `deck`, COPY checkpoint-deck/) incluye su README y su LICENSE
+    for keep in ("checkpoint-deck/README.md", "checkpoint-deck/LICENSE"):
+        for pat in lines:
+            # como Docker: `*` no cruza `/`, el patrón se ancla a la raíz del contexto y excluye también lo de dentro
+            rx = re.escape(pat.lstrip("/")).replace(r"\*", "[^/]*")
+            assert not re.match(rx + "(/|$)", keep), (pat, keep)
+
+
+def test_ci_tiene_job_docker_con_healthcheck_y_sin_tests_en_la_imagen():
+    ci = _read(".github/workflows/ci.yml")
+    m = re.search(r"^  docker:\n(.*?)(?=^  \S+:\n|\Z)", ci, re.M | re.S)
+    assert m, "falta el job docker"
+    job = m.group(1)
+    assert "github.event_name != 'push' || github.ref == 'refs/heads/main'" in job
+    assert "timeout-minutes:" in job
+    assert re.search(r"docker/build-push-action@[0-9a-f]{40}", job) and "load: true" in job and "push: false" in job
+    assert "Health.Status" in job and "healthy" in job
+    assert "docker logs" in job
+    # los tests no entran en la imagen: find sobre /app con salida vacía obligatoria (COPY deja el código en /app/app)
+    assert re.search(r"find /app .*test_\*\.py.*conftest\.py.*\*\.test\.mjs", job, re.S)
+    assert "/app/tests" not in job
+    assert "ignore-error=true" in job
+    loop = job.split("Arrancar el contenedor")[1].split("- name:")[0]
+    assert "docker logs" not in loop

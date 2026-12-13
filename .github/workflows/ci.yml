@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt ../checkpoint-core
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt ../checkpoint-core
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
@@ -83,14 +83,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
           cache: pip
           cache-dependency-path: |
             backend/requirements.txt
             packaging/windows/requirements.txt
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
       - name: Construir el instalador
         shell: pwsh
         run: ./packaging/windows/build.ps1
@@ -112,14 +112,54 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
       - name: Construir el tarball
         run: bash packaging/linux/build.sh
       - name: Smoke test (extraer, instalar dependencias, arrancar sin login y consultar)
         run: bash packaging/linux/smoke.sh
+
+  docker:
+    # Imagen de producción: construye el Dockerfile, arranca el contenedor y espera a que su HEALTHCHECK (/api/session)
+    # diga `healthy`; comprueba también que los tests no entran en la imagen (.dockerignore).
+    # Como windows-installer: no corre en cada push a una rama, sí en pull requests, en main, a mano y en la semanal.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: checkpoint:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+      - name: Arrancar el contenedor y esperar a que esté healthy
+        run: |
+          docker run -d --name checkpoint-ci -e CHECKPOINT_USER=ci -e CHECKPOINT_PASSWORD=ci-password-123 checkpoint:ci
+          for i in $(seq 1 30); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' checkpoint-ci)"
+            echo "intento $i: $status"
+            [ "$status" = "healthy" ] && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Los tests no entran en la imagen
+        run: |
+          found="$(docker exec checkpoint-ci find /app \( -name 'test_*.py' -o -name '*_test.py' -o -name conftest.py -o -name '*.test.mjs' \))"
+          if [ -n "$found" ]; then
+            echo "::error::hay tests en la imagen:"
+            echo "$found"
+            exit 1
+          fi
+      - name: Logs del contenedor si algo falla
+        if: failure()
+        run: docker logs checkpoint-ci || true
 
   client:
     # Cliente de Linux (checkpoint-client/). Lleva dentro checkpoint-core (package-dir), así que `-e` instala los dos.
@@ -132,7 +172,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
           cache: pip
           cache-dependency-path: |
             checkpoint-client/pyproject.toml
@@ -153,7 +193,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
           cache: pip
           cache-dependency-path: |
             checkpoint-client/pyproject.toml
@@ -175,7 +215,7 @@ jobs:
 
   core:
     # Código común al plugin de la Deck y al cliente (checkpoint-core/). El plugin corre en el Python de Decky:
-    # el core debe seguir siendo compatible con 3.8 (por eso 3.8 va en la matriz) y con el Python del cliente (3.12).
+    # el core debe seguir siendo compatible con 3.8 (por eso 3.8 va en la matriz) y con el Python del proyecto (.python-version).
     # 3.8 va en ubuntu-22.04 porque setup-python ya no ofrece 3.8 en ubuntu-24.04 ni 26.04 (ubuntu-latest).
     # Cuando GitHub retire la imagen ubuntu-22.04 habrá que subir el mínimo del core o buscar otra vía.
     runs-on: ${{ matrix.os }}
@@ -185,7 +225,7 @@ jobs:
         include:
           - python-version: "3.8"
             os: ubuntu-22.04
-          - python-version: "3.12"
+          - python-version-file: .python-version
             os: ubuntu-latest
     defaults:
       run:
@@ -194,7 +234,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
+          # 3.8: literal; la otra entrada no lo define y usa el fichero (setup-python da prioridad a python-version si no está vacío)
           python-version: ${{ matrix.python-version }}
+          python-version-file: ${{ matrix.python-version-file }}
           cache: pip
           cache-dependency-path: checkpoint-core/pyproject.toml
       - run: pip install -e ".[dev]"

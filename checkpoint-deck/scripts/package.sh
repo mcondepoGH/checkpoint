@@ -5,7 +5,7 @@
 # --save-manifest o con la variable SAVE_MANIFEST y entra al zip como Checkpoint/data/save_manifest.json (el plugin lo lee de ahí,
 # solo lectura; uno en la carpeta de ajustes de Decky tiene prioridad). Sin él el empaquetado FALLA: un zip sin manifiesto instala
 # bien pero «Sugerir carpeta» solo diría «sin manifiesto». Se genera con scripts/gen_save_manifest.py (ver README, «Manifiesto»).
-# Excepción explícita: --no-save-manifest (o SAVE_MANIFEST=none) empaqueta SIN él y lo avisa (la imagen Docker del hub no tiene el JSON).
+# Excepción explícita: --no-save-manifest (o SAVE_MANIFEST=none) empaqueta SIN él y lo avisa (el zip de la imagen Docker del hub sale sin él: es lo que hace `SKIP_SAVE_MANIFEST=1`; sin esa variable la etapa `deck` sí pasa el JSON).
 # Estructura del zip: una carpeta «Checkpoint/» en la raíz con dist/index.js (sin sourcemap), main.py, plugin.json, package.json,
 # py_modules/ (con py_modules/checkpoint_core/), data/save_manifest.json, LICENSE y README.md (el cargador extrae el zip tal cual en
 # ~/homebrew/plugins).

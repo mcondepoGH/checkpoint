@@ -1,5 +1,5 @@
 # --- 1) build del frontend (React + SCSS con sass) ---
-FROM node:26-alpine AS web
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS web
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -11,7 +11,7 @@ RUN npm run build
 # Para actualizarlo, cambia LUDUSAVI_MANIFEST_COMMIT (o `--build-arg LUDUSAVI_MANIFEST_COMMIT=<hash>`).
 # Si falla la descarga o el generador, el build FALLA (no se empaqueta sin manifiesto en silencio). Para saltarlo a
 # propósito (sin red de build): `--build-arg SKIP_SAVE_MANIFEST=1`; el zip sale sin manifiesto y «Sugerir carpeta» lo avisa.
-FROM python:3.15-slim AS savemanifest
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS savemanifest
 ARG LUDUSAVI_MANIFEST_COMMIT=0b39b9129e1d7024b3d45b8c1b577ec494ee470d
 ARG SKIP_SAVE_MANIFEST=0
 WORKDIR /gen
@@ -33,7 +33,7 @@ RUN mkdir -p /out \
     fi
 
 # --- 3) zip del plugin de Steam Deck (Decky Loader): el hub lo sirve en /api/deck/plugin ---
-FROM node:26-alpine AS deck
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS deck
 ARG SKIP_SAVE_MANIFEST=0
 # package.sh necesita bash y python3 (zipfile); el build usa pnpm 9 (el de la plantilla de Decky y su pnpm-lock.yaml).
 RUN apk add --no-cache bash python3 && npm install -g pnpm@9 --no-audit --no-fund
@@ -49,7 +49,7 @@ RUN if [ "$SKIP_SAVE_MANIFEST" = "1" ]; then export SAVE_MANIFEST=none; else exp
  && pnpm run zip
 
 # --- 4) runtime ---
-FROM python:3.15-alpine
+FROM python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
 # `apk upgrade` trae los paquetes de la base con sus correcciones de seguridad (p. ej. krb5-libs, que entra
 # por openssh-client); `setuptools` viene preinstalado en la imagen base y se sube a una versión corregida.
 RUN apk add --no-cache openssh-client rsync tar tzdata su-exec \
@@ -69,12 +69,15 @@ COPY checkpoint-core/src/checkpoint_core ./checkpoint_core
 COPY VERSION ./VERSION
 COPY --from=web /web/dist ./static
 COPY --from=deck /deck/out/Checkpoint.zip ./deck/Checkpoint.zip
-# La CLI baja a checkpoint si se invoca como root (docker exec), para no crear ficheros de root en /data.
-RUN printf '#!/bin/sh\nif [ "$(id -u)" = "0" ]; then exec su-exec checkpoint python -m app.cli "$@"; fi\nexec python -m app.cli "$@"\n' > /usr/local/bin/checkpoint && chmod +x /usr/local/bin/checkpoint
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# La CLI baja a checkpoint si se invoca como root (docker exec), para no crear ficheros de root en /data.
+RUN printf '#!/bin/sh\nif [ "$(id -u)" = "0" ]; then exec su-exec checkpoint python -m app.cli "$@"; fi\nexec python -m app.cli "$@"\n' > /usr/local/bin/checkpoint \
+ && chmod +x /usr/local/bin/checkpoint /usr/local/bin/docker-entrypoint.sh
 ENV HOME=/home/checkpoint PYTHONUNBUFFERED=1 CHECKPOINT_RUNTIME=docker
 # Sin USER: el entrypoint arranca como root, prepara carpetas y baja a checkpoint.
 EXPOSE 8088
+# /api/session es público y responde 200 siempre (la imagen es alpine: sin curl, se usa python).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/api/session', timeout=4)"]
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["python", "-m", "uvicorn", "app.main:app_factory", "--factory", "--host", "0.0.0.0", "--port", "8088", "--no-server-header"]

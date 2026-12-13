@@ -70,7 +70,7 @@ jobs:
         with:
           context: .
           push: true
-          # Baja siempre la base actual: evita reutilizar una capa de python:3.12-alpine obsoleta (y con CVE ya corregidos).
+          # Baja siempre la base actual: evita reutilizar una capa de python:3.15-alpine obsoleta (y con CVE ya corregidos).
           pull: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -121,7 +121,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
 
       - name: Comprobar que existe la Release del tag
         env:
@@ -191,10 +191,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - name: Construir el instalador (comprueba VERSION contra el tag)
         shell: pwsh
@@ -236,10 +236,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - name: Comprobar que VERSION coincide con el tag
         id: v

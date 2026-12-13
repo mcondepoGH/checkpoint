@@ -1,6 +1,6 @@
 # Construye el instalador de Windows: frontend, zip del plugin de Deck, PyInstaller (hub y cliente) e Inno Setup.
 # Lo usan el job `windows-installer` de ci.yml y el job `windows` de release.yml (los dos corren en windows-latest).
-# Requisitos del entorno: Python 3.12, Node, Git Bash (bash) e Inno Setup (iscc; se instala con choco si falta).
+# Requisitos del entorno: Python (el de .python-version), Node, Git Bash (bash) e Inno Setup (iscc; se instala con choco si falta).
 # Uso, desde la raíz del repositorio:  pwsh packaging/windows/build.ps1 [-Tag v2.5.0]
 # Con -Tag comprueba que VERSION coincide con el tag. Salida (packaging\windows\Output):
 #   Checkpoint-Setup-<versión>.exe  y  Checkpoint-Setup-<versión>.exe.sha256  («<hash>  <nombre>», sin BOM).

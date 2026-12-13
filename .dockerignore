@@ -19,3 +19,9 @@ checkpoint-deck/tests
 checkpoint-client
 packaging
 .claude
+backend/tests
+frontend/test
+frontend/src/**/*.test.mjs
+docs
+/*.md
+.github
