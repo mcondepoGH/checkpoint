@@ -15,6 +15,7 @@ HELP_LINK_TOKEN = "token de un solo uso creado en el hub: vincula sin código (e
 HELP_LINK_NO_INSTALL = "vincula sin instalar el arranque automático"
 HELP_LINK_HUB = "dirección del hub, p. ej. http://192.168.1.10:8088"
 HELP_LINK_NAME = "nombre de este equipo en el hub (por defecto el del equipo; máximo 64 caracteres)"
+HELP_LINK_FORCE = "vuelve a vincular aunque este equipo ya esté vinculado"
 HELP_GAMES = "lista los juegos del hub para este equipo y su estado"
 HELP_GAMES_CHECK = "compara con el hub sin cambiar nada"
 HELP_SYNC = "sincroniza un juego (o todos con --all) con el hub"

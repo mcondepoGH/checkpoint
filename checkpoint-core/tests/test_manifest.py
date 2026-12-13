@@ -102,6 +102,18 @@ def test_progress_callback(tmp_path):
     assert seen[-1] == (2, 2)
 
 
+def test_progress_reaches_total_when_a_file_is_skipped(tmp_path, monkeypatch):
+    put(tmp_path, "a")
+    put(tmp_path, "b")
+    calls = []
+    # el último fichero deja de ser regular entre el listado y la lectura: se salta
+    monkeypatch.setattr(lm.stat, "S_ISREG", lambda mode: bool(calls.append(1)) or len(calls) < 2)
+    seen = []
+    out = lm.build_manifest(tmp_path, progress=lambda done, total: seen.append((done, total)))
+    assert [e["path"] for e in out] == ["a"]
+    assert seen[-1] == (2, 2)
+
+
 # ---- manifiesto del hub (DATOS NO CONFIABLES)
 def _e(path, size=1, sha="a" * 64, mtime=1):
     return {"path": path, "sha256": sha, "size": size, "mtime": mtime}

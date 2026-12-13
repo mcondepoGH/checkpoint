@@ -73,7 +73,7 @@ test('ui/Tabs: el teclado va en cada pestaña (no en el tablist) y mueve la sele
   assert.equal(picked.length, 3);
 });
 
-test('PublicKey Tabs (keytabs): onKeyDown en cada pestaña, tablist sin manejador, tabindex itinerante', { skip }, () => {
+test('KeyHelp Tabs (ui/Tabs): onKeyDown en cada pestaña, tablist sin manejador, tabindex itinerante', { skip }, () => {
   const { seen, html } = render(m.React.createElement(m.KeyHelp, { open: true, sys: 'Linux', pubKey: 'k' }));
   const lists = seen.filter((s) => s.props.role === 'tablist');
   assert.equal(lists.length, 2); // sistema y distribución

@@ -6,7 +6,7 @@ from typing import Iterable, Optional, Pattern
 DETAIL_MAX = 1500  # el detalle de un fallo se ve entero (saneado antes de recortar)
 
 # Claves de Checkpoint (ck_/ckd_...). Cada cliente suma sus propios patrones con `extra` (p. ej. el plugin, los steamid).
-_SENSITIVE = re.compile(r"\bckd?_[A-Za-z0-9_-]+")
+_SENSITIVE = re.compile(r"(?<![A-Za-z0-9])ckd?_[A-Za-z0-9_-]+")
 
 
 def redact(text: str, *secrets: Optional[str], extra: Iterable[Pattern] = ()) -> str:

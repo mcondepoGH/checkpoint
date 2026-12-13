@@ -300,6 +300,10 @@ def test_games_lists_tab_separated_and_needs_link(linked, run, home):
     assert run("games")[1].strip() == texts.SYNC_NO_GAMES
 
 
+def test_link_force_has_help(run):
+    assert texts.HELP_LINK_FORCE in " ".join(run("link", "--help")[1].split())
+
+
 def test_games_not_linked(home, run):
     code, out, err = run("games")
     assert code == 1 and out == "" and err.strip() == texts.ERR_NOT_LINKED
@@ -311,6 +315,14 @@ def test_games_check_compares_without_changing_anything(linked, run):
     assert code == 0 and texts.CHECK_UPLOAD.format(game="Mi Juego") in out
     assert not linked.files.get(GAME)
     assert not any(r[0] == "PUT" for r in linked.requests)
+
+
+@pytest.mark.parametrize("kinds", [(cli.CONFLICT, cli.ERROR), (cli.ERROR, cli.CONFLICT)])
+def test_games_check_error_wins_over_conflict(linked, run, monkeypatch, kinds):
+    linked.games.append({**linked.games[0], "id": "g2", "name": "Otro", "path": str(linked.save) + "2"})
+    por_juego = {"g1": kinds[0], "g2": kinds[1]}
+    monkeypatch.setattr(cli, "_report", lambda res, ctx, g: por_juego[g["id"]])
+    assert run("games", "--check")[0] == cli.ERROR
 
 
 # ---------------------------------------------------------------- conexión y compatibilidad

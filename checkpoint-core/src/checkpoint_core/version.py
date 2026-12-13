@@ -17,7 +17,7 @@ def parse_semver(v: Any) -> Optional[Tuple[Tuple[int, int, int], Optional[Tuple[
     """((mayor, menor, parche), pre-release|None), o None si no es un semver válido (sin prefijo `v`, sin ceros a la izquierda)."""
     if not isinstance(v, str) or not 0 < len(v) <= MAX_LEN:
         return None
-    m = _SEMVER.match(v)
+    m = _SEMVER.fullmatch(v)
     if not m:
         return None
     pre = tuple(m.group(4).split(".")) if m.group(4) else None

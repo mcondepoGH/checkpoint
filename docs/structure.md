@@ -39,7 +39,7 @@ backend/app/
 
 Notificaciones Web Push (`modules/notifications/`): `service.py` guarda los ajustes en `DATA_DIR/notifications.json` (0600: eventos, estado por juego, `last_result` y las suscripciones, cuyos `endpoint` y claves son secretos y nunca salen de la API; `public_state` devuelve `events`, `vapid_public_key`, `devices` y `last_result`), gestiona los dispositivos (`subscribe` idempotente por endpoint, máximo 20, `unsubscribe`), envía a todos en un hilo daemon sin propagar excepciones (borra las suscripciones que responden 404/410) y decide qué avisar en `notify_entry` (dedupe por juego: avisa al cambiar de estado y en la recuperación; `skipped` no cambia el estado; varios juegos, un solo mensaje). `webpush.py` guarda la clave VAPID P-256 en `DATA_DIR/vapid_private.pem` (0600, se crea en el primer uso) y envía con `pywebpush` (TTL 24 h, 10 s de espera; en logs solo el id de la suscripción). `texts.py` renderiza título y cuerpo es/en con el idioma del hub. `router.py` expone `GET`/`PUT /api/notifications` (eventos), `POST /api/notifications/subscriptions`, `DELETE /api/notifications/subscriptions/{id}` y `POST /api/notifications/test`, y los errores son `err.notify.*`. En el frontend, `public/sw.js` muestra la notificación (`push`) y enfoca la app al pulsarla (`notificationclick`), y `modules/notifications/lib/push.js` gestiona soporte, permiso y suscripción del navegador. El enganche con el historial es un listener: `shared/users/history.py` ofrece `add_listener` y avisa tras cada `append` sin romper la escritura; como `shared` no puede importar `modules`, el registro (`history.add_listener(notifications_service.notify_entry)`) se hace en `main.py`, que sí conoce todos los módulos (idempotente: varias apps en tests).
 
-Los tests reflejan el código: `backend/tests/core/`, `backend/tests/shared/<carpeta>/` y `backend/tests/modules/<módulo>/`.
+Los tests reflejan el código: `backend/tests/core/`, `backend/tests/shared/<carpeta>/` y `backend/tests/modules/<módulo>/`. En la raíz de `backend/tests/` quedan los que cruzan capas o no son de la app: `conftest.py` y `fakes.py` (fixtures y dobles comunes), la API entera (`test_api*.py`, `test_contract.py`, `test_no_login.py`, `test_lang.py`, `test_debug_logs.py`, `test_main_listeners.py`), el empaquetado (`test_linux_*.py`, `test_windows_*.py`) y las guardas del repositorio (`test_text_encoding.py`, `test_dev_agents.py`).
 
 ### Reglas de dependencia (backend)
 
@@ -93,24 +93,24 @@ frontend/src/
 ├── modules/
 │   ├── auth/                LoginPage
 │   ├── sync/                SyncPage; components ConflictDialog, HttpConflicts (conflicto/resolución de un juego solo http), WatchSummary, PlayingBars,
-│   │                        WatchBar, WatchStatus; hooks useWatches (consulta de vigilancia); lib httpConflict, watch
-│   ├── versions/            VersionsPage; components VersionList («Actual» del hub y versiones anteriores), VersionsLimit («Versiones guardadas» de General,
-│   │                        con su propio Guardar: solo `max_versions`); lib versionsWatch; api versions
+│   │                        WatchBar, WatchStatus; hooks useWatches (consulta de vigilancia); lib httpConflict, run, watch
+│   ├── versions/            VersionsPage; components DeleteVersionDialog, VersionList («Actual» del hub y versiones anteriores), VersionsLimit («Versiones guardadas» de General,
+│   │                        con su propio Guardar: solo `max_versions`); lib versionsWatch, deleteVersion, ifCurrent; api versions
 │   ├── library/             components LibraryPanel (dispositivos y juegos de Biblioteca), GameCard, DeviceCard (con rama http), DeviceKey, IdNote,
-│   │                        AddDeviceDialog (token de un solo uso), PairingRequests, SteamSuggestions, Orphans (datos sin dispositivo ni juego); hooks usePairing, useSteam;
-│   │                        lib pairing, addDevice, steam, devicekey, orphans; api pairing, steam
+│   │                        AddDeviceDialog (token de un solo uso), PairingRequests, SteamSuggestions, Orphans (datos sin dispositivo ni juego), TrashTable (papelera); hooks usePairing, useSteam;
+│   │                        lib pairing, addDevice, steam, devicekey, orphans, refreshOnShow, trashRemoved; api pairing, steam
 │   ├── launchers/           components LaunchersPanel, LauncherBlock, DeviceSelect, DeckPlugin; lib launchers, deviceSelectKeys, deck; api deck
 │   ├── sshkey/              components SshConnection (bloque «Conexión SSH»), KeyHelp (los 3 pasos y los comandos por sistema); lib keyhelpSteps
 │   ├── autosync/            components AutoSync, AutoSyncLog; lib runLog
-│   ├── notifications/       components NotificationsPanel (subpestaña Notificaciones de Ajustes: activar este dispositivo, eventos, lista de dispositivos y envío de prueba), lib push.js (soporte, permiso y suscripción Web Push); lib notifications (lógica pura del formulario)
+│   ├── notifications/       components PushPrompt, NotificationsPanel (subpestaña Notificaciones de Ajustes: activar este dispositivo, eventos, lista de dispositivos y envío de prueba), lib push.js (soporte, permiso y suscripción Web Push), device; lib notifications (lógica pura del formulario)
 │   ├── updates/             components UpdateCheck, UpdateDialog, UpdateBadge, Autostart; hooks useUpdateInstall; api system
 │   └── profile/             components ProfileMenu, ApiKeySection, Avatar, LanguageSelect; lib photo
 └── shared/
     ├── ui/<Nombre>/         componentes genéricos, cada uno en su carpeta con su SCSS (Button, Badge, Alert, Pill, Select, Checkbox, Switch, Tabs, CopyBox,
-    │                        Input, Icon, Modal, Field, EmptyState, AppIcon, ErrorBoundary, CrashToasts)
+    │                        Input, Icon, Modal, RemoveDialog, Field, EmptyState, AppIcon, ErrorBoundary, CrashToasts)
     ├── hooks/               useI18n, useConfigDraft
     ├── api/                 config, profile, session, orphans, updates, sync, notifications (un fichero por recurso; usan `lib/api.js`)
-    ├── lib/                 api (cliente y ApiError), i18n, errors, format, clipboard, tabs, names, updates, apikey, devicekind, draft (borrador de la
+    ├── lib/                 api (cliente y ApiError), i18n, errors, format, clipboard, storage, tabs, names, updates, apikey, devicekind, draft (borrador de la
     │                        config), poll, crash, crashtext, crashwatch
     ├── locales/             es.json, en.json e index.js
     └── assets/              imágenes (logo-icon.svg)
@@ -257,3 +257,12 @@ La fuente es única: ni `checkpoint-deck/` ni `checkpoint-client/` guardan una c
 Qué NO se unificó (sigue en cada lado a propósito): los motores de sincronización (asyncio en el plugin, síncrono en el cliente), todo lo de Steam, la vinculación y el HTTP (`checkpoint_hub`/`hub` y `checkpoint_client`/`hubclient`, que usan la red), los ajustes en disco (`save_settings` difiere: el cliente fuerza 0700 en su carpeta, el plugin no toca la de Decky) y la lectura de la versión propia del plugin (`checkpoint_version`: `plugin_dir` y `read_version`, que leen su `package.json`; el semver en sí, `parse_semver`/`compare`/`is_newer`, sí está en el core).
 
 Regla de pruebas: cada carpeta con código tiene su propio pytest y sus propias pruebas (`backend/`, `checkpoint-deck/`, `checkpoint-client/`, `checkpoint-core/`), y una prueba vive donde vive el código que prueba. Una regla del core se prueba en `checkpoint-core/tests/`, no otra vez en el plugin ni en el cliente; allí solo quedan las pruebas de integración (p. ej. la equivalencia del manifiesto con el `fingerprint` del hub real).
+
+## Imagen Docker (`Dockerfile`)
+
+Cuatro etapas; la última es la imagen final y copia de las otras solo lo que necesita.
+
+1. `web` (`node:26-alpine`): compila el frontend (React + SCSS) a `/web/dist`.
+2. `savemanifest` (`python:3.15-slim`): baja el manifiesto de Ludusavi de un commit fijo (`LUDUSAVI_MANIFEST_COMMIT`) y genera `save_manifest.json` con `checkpoint-deck/scripts/gen_save_manifest.py`; si falla, el build falla (`SKIP_SAVE_MANIFEST=1` lo salta a propósito).
+3. `deck` (`node:26-alpine`): construye con pnpm el plugin de la Deck y lo empaqueta con `package.sh` en `Checkpoint.zip`, con `checkpoint_core` y el manifiesto dentro.
+4. Runtime (`python:3.15-alpine`): instala `backend/requirements.txt` y copia `backend/app`, `checkpoint-core`, `VERSION`, el frontend (`/app/static`) y el zip (`/app/deck/Checkpoint.zip`); `docker-entrypoint.sh` prepara `/config`, `/keys` y `/data` y baja al usuario `checkpoint`.

@@ -1,7 +1,7 @@
 """Ajustes del cliente en `~/.config/checkpoint-client` (o `$XDG_CONFIG_HOME/checkpoint-client`).
 
-En esta fase la clave `ckd_` vive en `settings.json` con permisos 0600 (carpeta 0700); el llavero llegará aparte. La clave
-nunca se imprime ni se registra.
+`settings.json` (0600, carpeta 0700) guarda los metadatos de la vinculación; la clave `ckd_` va al llavero del sistema y
+solo se queda aquí si no hay llavero (ver `keystore`). La clave nunca se imprime ni se registra.
 """
 
 import json

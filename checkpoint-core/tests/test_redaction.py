@@ -38,3 +38,8 @@ def test_describe_error_shows_status_code_and_endpoint():
 def test_describe_error_applies_extra_patterns():
     steamid = re.compile(r"\b7656119\d{10}\b")
     assert "76561198000000000" not in describe_error(ValueError("id 76561198000000000"), extra=(steamid,))
+
+
+def test_redact_hides_key_glued_to_text_with_underscore():
+    assert "ckd_abc" not in redact("x_ckd_abc")
+    assert redact("check_game stack_trace back_up") == "check_game stack_trace back_up"

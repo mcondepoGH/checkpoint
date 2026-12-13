@@ -94,17 +94,6 @@
   background: linear-gradient(135deg, var(--primary), var(--accent-2));
   box-shadow: 0 0 12px -2px var(--glow);
 }
-.keyhelp .keytabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.5rem 0 0.75rem;
-  &.sub {
-    margin-top: 0;
-    padding-left: 0.75rem;
-    border-left: 2px solid var(--accent-2);
-  }
-}
 .keyhelp .keypanel {
   padding: 0.25rem 0 0;
 }
@@ -175,12 +164,6 @@
   }
   .keyhelp .keysub {
     padding: 0.6rem;
-  }
-  .keyhelp .keytabs.sub {
-    padding-left: 0.5rem;
-  }
-  .keyhelp .keytabs .tab {
-    min-height: v.$touch;
   }
   .keyhelp .codeblock {
     flex-direction: column;

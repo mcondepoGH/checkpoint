@@ -80,7 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     link = sub.add_parser("link", help=texts.HELP_LINK, description=texts.HELP_LINK)
     link.add_argument("hub", nargs="?", default=None, help=texts.HELP_LINK_HUB)
     link.add_argument("--name", default=None, help=texts.HELP_LINK_NAME)
-    link.add_argument("--force", action="store_true")
+    link.add_argument("--force", action="store_true", help=texts.HELP_LINK_FORCE)
     link.add_argument("--token", default=None, help=texts.HELP_LINK_TOKEN)
     link.add_argument("--no-install", action="store_true", help=texts.HELP_LINK_NO_INSTALL)
     sub.add_parser("unlink", help=texts.HELP_UNLINK, description=texts.HELP_UNLINK)
@@ -368,7 +368,7 @@ def cmd_games(a: argparse.Namespace) -> int:
     for g in games:
         if a.check:
             res = ctx.engine.check_game(g["id"], games)
-            code = max(code, _worst(_report(res, ctx, g), code))
+            code = _worst(_report(res, ctx, g), code)
         else:
             st = g.get("status")
             result = st.get("result") if isinstance(st, dict) and isinstance(st.get("result"), str) else "-"

@@ -15,9 +15,9 @@ Seguridad (la ruta y el manifiesto que da el hub son DATOS NO CONFIABLES):
   correcta). Si algo falla (o Ctrl+C), el original queda intacto y se limpia el temporal.
 - Límites: 512 MB por fichero y 50 000 ficheros (los del hub por defecto), comprobados ANTES de subir o bajar.
 
-Un juego abierto se detecta fuera: `is_running(juego)` es un gancho inyectable (por defecto siempre False; lo usará el
-vigilante). Con él en True, sincronizar a mano se rechaza con `game_running`. Comprobar el estado no lo necesita.
-Sin exclusión mutua entre procesos todavía (llegará con el vigilante).
+Un juego abierto se detecta fuera: `is_running(juego)` es un gancho inyectable (por defecto siempre False; la CLI le pasa
+el detector del vigilante). Con él en True, sincronizar a mano se rechaza con `game_running`. Comprobar el estado no lo
+necesita. La exclusión mutua entre procesos no está aquí: la toma la CLI (`locks.exclusive`) antes de llamar al motor.
 """
 
 import os

@@ -95,6 +95,8 @@ def build_manifest(
             with os.fdopen(fd, "rb") as f:
                 st0 = os.fstat(f.fileno())
                 if not stat.S_ISREG(st0.st_mode):
+                    if progress:
+                        progress(i + 1, len(files))
                     continue  # cambió a otra cosa entre el listado y la lectura
                 size = 0
                 for chunk in iter(lambda: f.read(BLOCK), b""):

@@ -184,3 +184,36 @@ test('clic en «Copiar»: cada card copia SOLO su comando exacto (sin los de al 
     m.i18n.setLocale('es');
   }
 });
+
+test(
+  'pestañas de ui/Tabs (clase uitabs): sistema y, en Linux, distro anidada; solo la activa seleccionada y su tabpanel enlazado',
+  { skip },
+  () => {
+    const count = (h, re) => (h.match(re) || []).length;
+    for (const [sys, distro, lists] of [
+      ['Windows', 'Debian / Ubuntu', 1],
+      ['Linux', 'Debian / Ubuntu', 2],
+      ['Linux', 'Arch Linux', 2],
+    ]) {
+      const { html } = panel({ sys, distro });
+      assert.equal(count(html, /class="uitabs"/g), lists, `${sys}/${distro} uitabs`);
+      assert.equal(count(html, /role="tablist"/g), lists);
+      assert.equal(count(html, /role="tabpanel"/g), lists);
+      assert.ok(!html.includes('keytabs'));
+      // pestaña activa: solo una por lista, con tabindex 0; el resto -1
+      assert.equal(count(html, /aria-selected="true"/g), lists);
+      assert.ok(html.includes(`class="uitab active"`) && html.includes(sys));
+      // cada tabpanel apunta a una pestaña existente (aria-labelledby) y cada pestaña a su panel (aria-controls)
+      // los ids y sus referencias (IDREF separados por espacios) no pueden contener espacios
+      for (const [, v] of html.matchAll(/\b(?:id|aria-controls|aria-labelledby)="([^"]*)"/g)) assert.ok(!/\s/.test(v), `espacio en «${v}»`);
+      for (const [, id] of html.matchAll(/role="tabpanel" id="([^"]+)" aria-labelledby="([^"]+)"/g))
+        assert.ok(html.includes(`aria-controls="${id}"`));
+      for (const [, lab] of html.matchAll(/role="tabpanel"[^>]*aria-labelledby="([^"]+)"/g)) assert.ok(html.includes(`id="${lab}"`));
+    }
+    const arch = panel({ sys: 'Linux', distro: 'Arch Linux' }).html;
+    assert.ok(
+      /<button[^>]*class="uitab active"[^>]*>Arch Linux</.test(arch) && /<button[^>]*class="uitab"[^>]*>Debian \/ Ubuntu</.test(arch),
+    );
+    assert.ok(!panel({ sys: 'Windows', distro: 'Debian / Ubuntu' }).html.includes('Arch Linux'));
+  },
+);
