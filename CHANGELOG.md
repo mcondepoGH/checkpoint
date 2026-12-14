@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.14.3-rc.2 (2026-12-14)
+
+Versión preliminar. El cliente sigue en 0.4.1 y el plugin de la Deck en 1.7.4.
+
+### Mejoras
+
+- La web del hub abre más rápido: Ajustes y Versiones se descargan solo al entrar en ellas (puede verse «Cargando…» un instante), y lo que se descarga al abrir baja de 455 538 B a 356 508 B.
+- Las pruebas automáticas vigilan también el tamaño de lo que se descarga al abrir la web, con su propio límite.
+
 ## 2.14.3-rc.1 (2026-12-14)
 
 Versión preliminar. El cliente sigue en 0.4.1 y el plugin de la Deck en 1.7.4.
