@@ -9,10 +9,12 @@ POLL, SETTLE, FIRST = 15, 10, 120
 
 
 class Fake:
-    """Reloj falso: `sleep` avanza el tiempo y cede el control. `states`: {segundo: bool | Exception} (el último vale hasta el siguiente)."""
+    """Reloj falso: `sleep` avanza el tiempo y cede el control. `states`: {segundo: bool | Exception} (el último vale hasta el siguiente);
+    `probe` los evalúa con un reloj propio por juego (nº de sondeo * POLL), no con `self.t`."""
 
     def __init__(self, states):
         self.t, self.states, self.checkpoints, self.notes = 0.0, sorted(states.items()), [], []
+        self.n = {}  # sondeos por juego: cada juego tiene su reloj
 
     def clock(self):
         return self.t
@@ -22,9 +24,10 @@ class Fake:
         await asyncio.sleep(0)
 
     def probe(self, game, device):
+        k = self.n[game] = self.n.get(game, -1) + 1  # reloj propio por juego: no depende del orden de los hilos
         cur = False
         for at, v in self.states:
-            if self.t >= at:
+            if k * POLL >= at:
                 cur = v
         if isinstance(cur, Exception):
             raise cur
