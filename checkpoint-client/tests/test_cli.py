@@ -92,12 +92,38 @@ def test_link_default_name_is_the_hostname(fakehub, home, run, monkeypatch):
     assert b'"name": "mi-portatil"' in fakehub.requests[0][3]
 
 
-def test_link_twice_needs_force(linked, run):
+def stale_key(hub):
+    settings.save_settings(
+        settings.config_dir(), {"hub_url": hub.url, "key": "ckd_old", "device": "pc-ab12", "device_name": "pc"}
+    )
+
+
+def test_link_twice_valid_key_is_ok_without_pairing(linked, run, installs):
+    for argv in (("link", linked.url), ("link",)):
+        code, out, err = run(*argv)
+        assert code == 0 and err == "" and out.strip() == texts.LINK_ALREADY_OK.format(device="pc-ab12")
+    assert [r[1] for r in linked.requests] == ["/api/games"] * 2 and installs.calls == 0
+
+
+def test_link_twice_rejected_key_links_again(linked, run):
     linked.script = [ACCEPTED]
-    code, out, err = run("link", linked.url)
+    stale_key(linked)
+    code, out, err = run("link", "--no-install")
+    assert code == 0 and texts.LINK_DONE.format(device="pc-ab12", where="fichero") in out
+    assert settings.load_settings(settings.config_dir())["key"] == KEY
+
+
+def test_link_twice_network_down_fails(linked, run):
+    url = linked.url
+    linked.stop()
+    code, out, err = run("link", url)
     assert code == 1 and out == "" and err.strip() == texts.LINK_ALREADY.format(device="pc-ab12")
-    assert len(linked.requests) == 0
-    assert run("link", linked.url, "--force")[0] == 0
+
+
+def test_link_twice_other_hub_fails(linked, run):
+    code, out, err = run("link", "http://127.0.0.1:9")
+    assert code == 1 and out == "" and err.strip() == texts.LINK_ALREADY.format(device="pc-ab12")
+    assert linked.requests == []
 
 
 def test_link_without_hub_uses_saved_one_or_fails(linked, home, run):
@@ -240,10 +266,16 @@ def test_link_token_install_failure_keeps_the_link(fakehub, home, run, installs)
     assert settings.load_settings(settings.config_dir())["key"] == KEY
 
 
-def test_link_token_already_linked_needs_force(linked, run, installs):
+def test_link_token_already_linked_valid_key_fails(linked, run, installs):
     code, _, err = run("link", linked.url, "--token", "t")
     assert code == 1 and texts.LINK_ALREADY.format(device="pc-ab12") in err
-    assert linked.requests == [] and installs.calls == 0
+    assert [r[1] for r in linked.requests] == ["/api/games"] and installs.calls == 0
+
+
+def test_link_token_already_linked_rejected_key_redeems(linked, run, installs):
+    stale_key(linked)
+    code, _, err = run("link", linked.url, "--token", "t")
+    assert code == 0 and settings.load_settings(settings.config_dir())["key"] == KEY and installs.calls == 1
 
 
 @pytest.mark.parametrize("answer", ["", "s", "S", "y", "Y"])

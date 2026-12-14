@@ -20,7 +20,7 @@ from checkpoint_core.redaction import redact
 from checkpoint_core.urls import HubUrlError, normalize_hub_url
 
 from . import PROTOCOL, __version__, hub, locks, keystore, settings, texts, update, watcher, windows_task
-from .hubclient import HubApiError
+from .hubclient import HubApiError, HubClient
 from .hub import HubNetworkError
 from .install import pipx, systemd, windows_setup
 from .sync import SyncEngine, hub_result
@@ -275,12 +275,26 @@ def cmd_link(a: argparse.Namespace) -> int:
     cfg = settings.config_dir()
     s = settings.load_settings(cfg)
     found = _find_link(cfg, s)
-    if found and not a.force:
-        raise _fail(texts.LINK_ALREADY.format(device=found[2] or ""))
     try:
         url = normalize_hub_url(a.hub if a.hub is not None else s.get("hub_url"))
     except HubUrlError:
         raise _fail(texts.LINK_BAD_URL, USAGE) from None
+    if found and not a.force:
+        already = texts.LINK_ALREADY.format(device=found[2] or "")
+        if a.hub is not None and url != found[0]:
+            raise _fail(already)
+        try:
+            HubClient(found[0], found[1], retries=0).get_games()
+        except HubApiError as e:
+            if e.status != 401:  # el hub devuelve 401 para clave inválida, revocada o dispositivo sin clave
+                raise _fail(already) from None
+        except HubNetworkError:
+            raise _fail(already) from None
+        else:
+            if a.token is not None:
+                raise _fail(already)
+            _out(texts.LINK_ALREADY_OK.format(device=found[2] or ""))  # `install` aparte da el arranque automático
+            return OK
     if a.token is not None and a.name is not None:
         raise _fail(texts.ERR_TOKEN_WITH_NAME, USAGE)
     try:

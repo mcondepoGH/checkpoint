@@ -1,5 +1,11 @@
 # Registro de cambios del cliente
 
+## Sin publicar
+
+### Arreglos
+
+- **`link` sobre un equipo ya vinculado:** si la clave guardada ya no vale en el hub, vincula de nuevo sin pedir `--force`; si vale, lo dice y termina sin error.
+
 ## 0.4.0 - 2026-12-13 (con el hub 2.14.0)
 
 Consolida las versiones preliminares 0.4.0-rc.1 y 0.4.0-rc.2: juegos de Steam y Lutris sin `process` en Linux y de Steam en Windows.

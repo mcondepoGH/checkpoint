@@ -55,6 +55,7 @@ LINK_TOKEN_INVALID = "El token no es válido, ya se usó o ha caducado. Genera o
 LINK_ASK_INSTALL = "¿Instalar el arranque automático? [S/n] "
 LINK_INSTALL_LATER = "Para instalar el arranque automático: checkpoint-client install"
 ERR_TOKEN_WITH_NAME = "--name no se puede usar con --token: el nombre del equipo lo fija el hub."
+LINK_ALREADY_OK = "Este equipo ya está vinculado a {device} y su clave sigue valiendo."
 LINK_ALREADY = "Este equipo ya está vinculado a {device}. Usa --force para vincular de nuevo."
 
 # ---------------------------------------------------------------- sincronización
