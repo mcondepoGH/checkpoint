@@ -240,8 +240,10 @@ class Watcher:
         if not self._loaded or now >= self._next_refresh:
             self._next_refresh = now + self._refresh_s
             self._loaded = self._load_games()
-        snap = self.detector.snapshot()
-        for g in self._watched():
+        watched = self._watched()
+        # La foto de procesos es lo caro: solo si algún juego la usa (by_appid lee el registro).
+        snap = self.detector.snapshot() if any(_has_process(g) or by_env(g) for g in watched) else []
+        for g in watched:
             running = self.detector.detects(g["id"], snap)
             was = g["id"] in self._open
             if running and not was:

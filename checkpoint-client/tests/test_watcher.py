@@ -770,3 +770,71 @@ def test_watcher_without_update_check_never_checks(env):
     w = env.make()
     w.start()
     w.tick()  # nada que comprobar y sin error
+
+
+# ---------------------------------------------------------------- foto de procesos solo si hace falta
+def count_snapshots(env):
+    return len(env.ps.asked)
+
+
+def test_no_snapshot_without_watchable_games_but_update_notice_and_retries_go_on(env):
+    env.hub.games.clear()
+    logs, chk, retried = [], FakeCheck(), []
+    w = env.make(log=logs.append, update_check=chk, spawn=lambda f: f())
+    w.start()
+    w._retry = lambda: retried.append(1)
+    w._pending = [{"id": "x", "name": "x"}]
+    for _ in range(3):
+        w.tick()
+        env.now += watcher.RETRY_S
+    assert count_snapshots(env) == 0
+    assert chk.calls == 1 and len(update_logs(logs)) == 1
+    assert len(retried) >= 2
+
+
+def test_no_snapshot_with_disabled_or_unwatchable_games(env):
+    env.hub.games[0]["enabled"] = False
+    env.hub.games.append({**env.hub.games[0], "id": "g2", "enabled": True, "process": None, "path": None})
+    w = env.make()
+    w.start()
+    for _ in range(3):
+        w.tick()
+    assert count_snapshots(env) == 0
+
+
+def test_no_snapshot_with_only_steam_appid_games_on_windows(env, monkeypatch):
+    state = _windows(monkeypatch, None)
+    steam_game(env)
+    w = env.make()
+    w.start()
+    w.tick()
+    state["appid"] = APPID
+    w.tick()
+    assert env.out[-1] == texts.WATCH_OPENED.format(game="Mi Juego")
+    assert count_snapshots(env) == 0
+
+
+def test_one_snapshot_per_tick_with_a_process_game_and_open_close_still_detected(env):
+    w = env.make()
+    w.start()
+    w.tick()
+    assert count_snapshots(env) == 1
+    env.ps.add(PROC)
+    w.tick()
+    assert count_snapshots(env) == 2
+    assert env.out[-1] == texts.WATCH_OPENED.format(game="Mi Juego")
+    env.ps.clear()
+    w.tick()
+    assert texts.WATCH_CLOSED.format(game="Mi Juego") in env.out
+
+
+def test_snapshot_resumes_when_a_process_game_arrives_after_the_refresh(env):
+    game = env.hub.games.pop()
+    w = env.make()
+    w.start()
+    w.tick()
+    assert count_snapshots(env) == 0
+    env.hub.games.append(game)
+    env.now += watcher.REFRESH_S
+    w.tick()
+    assert count_snapshots(env) == 1
