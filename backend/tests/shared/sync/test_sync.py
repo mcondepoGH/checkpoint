@@ -690,3 +690,25 @@ def test_scan_failure_without_process_does_not_abort(env):
     st = run_sync(cfg, "g", False, env.data, env.logs.append, tr)
     assert st.get("code") != "err.sync.process_check_failed", st
     assert st["result"] != "aborted", st
+
+
+def test_restore_copies_data_once(env, monkeypatch):
+    import shutil
+    import time
+
+    env.seed("old")
+    env.write(env.laptop_dir, "s.sav", "new", 2000)
+    env.sync()
+    ver = list_versions(env.data, "g")[0]["version"]
+    antes = set(_names(env))
+    calls = []
+    real = shutil.copytree
+    monkeypatch.setattr(shutil, "copytree", lambda *a, **k: (calls.append(a), real(*a, **k))[1])
+    t0 = time.time()
+    restore_version(CFG, "g", ver, "pc", env.data)
+    # copias: versión previa del hub + temporal; el swap mueve en vez de copiar
+    assert [Path(c[1]).name for c in calls].count("g.new") == 0 and len(calls) == 2
+    assert read(env.hub, "s.sav") == "old"
+    assert (env.hub / "s.sav").stat().st_mtime >= t0 - 1
+    assert len(set(_names(env)) - antes) == 1  # versión previa del hub guardada
+    assert not (env.data / "hub" / ".restore-g").exists()

@@ -7,6 +7,8 @@ from app.shared.config.models import Config, describe
 from app.shared.config.store import ConfigStore
 from app.core import updates
 from app.core.errors import ApiError
+from app.core import settings
+from app.shared.sync.engine import purge_logs
 from app.shared.sync.scheduler import Scheduler
 from app.modules.games.service import resolve_game_id
 from app.modules.orphans import service as orphans
@@ -36,6 +38,7 @@ class AppContext:
         )  # sugerencias de appid de Steam (memoria) y descartes (disco)
         self.scheduler.maintenance.append(self.steam.purge)  # sugerencias caducadas y descartes huérfanos
         self.scheduler.maintenance.append(self.purge_trash)  # papelera de datos sin dispositivo ni juego: lo caducado
+        self.scheduler.maintenance.append(lambda: purge_logs(settings.DATA_DIR))  # registros de sync de más de 30 días
 
     def purge_trash(self) -> int:
         return orphans.purge_expired()

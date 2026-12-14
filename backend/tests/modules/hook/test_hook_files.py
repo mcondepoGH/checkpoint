@@ -624,3 +624,57 @@ def test_download_size_comes_from_the_open_file_not_the_path(client):
     r = get_file(client, "s.sav")
     assert r.status_code == 200 and r.content == b"viejo"
     assert r.headers["content-length"] == "5"
+
+
+# ---- el commit confía en el sha verificado en el PUT (cada fichero se hashea una sola vez) ----
+def _count_file_hashes(monkeypatch):
+    """Cuenta las lecturas completas (`rb`) de ficheros del staging que no son metadatos: las que se hashean."""
+    n = {"files": 0}
+    real = open
+
+    def spy(file, mode="r", *a, **k):
+        if "b" in mode and "r" in mode and "staging" in str(file) and not str(file).endswith(".json"):
+            n["files"] += 1
+        return real(file, mode, *a, **k)
+
+    monkeypatch.setattr("builtins.open", spy)
+    return n
+
+
+def test_upload_hashes_each_file_once(client, monkeypatch):
+    n = _count_file_hashes(monkeypatch)
+    man = full_upload(client, {"a.sav": b"aaa", "b/c.dat": b"bbbb", "d.dat": b"d"})
+    assert commit(client, None, man).status_code == 200
+    assert n["files"] == 3
+
+
+def test_commit_modified_tree_file_is_rehashed_and_422(client):
+    man = full_upload(client, {"a.sav": b"abc"})
+    f = stage(client.env) / "tree" / "a.sav"
+    f.write_bytes(b"xyz")  # mismo tamaño, otro contenido, tras el PUT
+    os.utime(f, ns=(1, 1))
+    r = commit(client, None, man)
+    assert r.status_code == 422 and code(r) == "err.hook.set_mismatch"
+    assert not client.env.hub.exists()
+
+
+@pytest.mark.parametrize("junk", [None, b"{no es json", b"[]"])
+def test_commit_missing_or_corrupt_sidecar_is_rehashed(client, monkeypatch, junk):
+    man = full_upload(client, {"a.sav": b"abc"})
+    side = list((stage(client.env) / "verified").glob("*.json"))
+    assert len(side) == 1
+    if junk is None:
+        side[0].unlink()
+    else:
+        side[0].write_bytes(junk)
+    n = _count_file_hashes(monkeypatch)
+    assert commit(client, None, man).status_code == 200
+    assert n["files"] == 1  # se rehashea ese fichero
+
+
+def test_commit_modified_file_with_missing_sidecar_is_422(client):
+    man = full_upload(client, {"a.sav": b"abc"})
+    (stage(client.env) / "tree" / "a.sav").write_bytes(b"xyz")
+    for s in (stage(client.env) / "verified").glob("*.json"):
+        s.unlink()
+    assert code(commit(client, None, man)) == "err.hook.set_mismatch"

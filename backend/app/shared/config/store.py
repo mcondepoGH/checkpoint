@@ -1,6 +1,7 @@
 """Config en vivo: carga en memoria con detección de cambios externos, guardado con
 control de versión optimista, copias de seguridad, diff y serialización (ruamel conserva comentarios)."""
 
+import asyncio
 import hashlib
 import logging
 import io
@@ -14,6 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional
 
 import yaml
+from starlette.concurrency import run_in_threadpool
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
@@ -343,17 +345,18 @@ class ConfigStore:
         return (self.backup_dir / name).read_text(encoding="utf-8", errors="replace")
 
 
-def config_events_gen(
+async def config_events_gen(
     store: ConfigStore,
     interval: float = 1.0,
     keepalive: float = 15.0,
     max_ticks: Optional[int] = None,
-    sleep=time.sleep,
+    sleep=asyncio.sleep,
 ):
-    """SSE: emite `config` al conectar y cada vez que cambia la versión del fichero (edición externa incluida)."""
+    """SSE: emite `config` al conectar y cada vez que cambia la versión del fichero (edición externa incluida).
+    Async: la espera no retiene un hilo del threadpool; `snapshot` hace stat/lectura de disco y va en un hilo solo ese instante."""
     last, idle, ticks = None, 0.0, 0
     while max_ticks is None or ticks < max_ticks:
-        snap = store.snapshot()
+        snap = await run_in_threadpool(store.snapshot)
         if snap.version != last:
             last, idle = snap.version, 0.0
             yield "event: config\ndata: " + json.dumps({"version": snap.version, "error": snap.error}) + "\n\n"
@@ -361,5 +364,5 @@ def config_events_gen(
             idle = 0.0
             yield ": keepalive\n\n"
         ticks += 1
-        sleep(interval)
+        await sleep(interval)
         idle += interval

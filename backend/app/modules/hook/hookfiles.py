@@ -59,7 +59,7 @@ def dir_bytes(root: Path) -> int:
     root = Path(root)
     for p in root.rglob("*"):
         rel = p.relative_to(root).parts
-        if len(rel) == 3 and rel[1] == "parts" and rel[2].endswith(".json"):
+        if len(rel) == 3 and rel[1] in ("parts", "verified") and rel[2].endswith(".json"):
             continue
         try:
             if p.is_file() and not p.is_symlink():
@@ -194,6 +194,10 @@ def _part_paths(stage: Path, rel_norm: str) -> Tuple[Path, Path]:
     return stage / "parts" / f"{h}.part", stage / "parts" / f"{h}.json"
 
 
+def _verified_path(stage: Path, rel_norm: str) -> Path:
+    return stage / "verified" / f"{hashlib.sha256(rel_norm.encode()).hexdigest()}.json"
+
+
 def _drop(*paths: Path) -> None:
     for p in paths:
         p.unlink(missing_ok=True)
@@ -294,9 +298,49 @@ async def _receive(stage, rel, size, sha, offset, stream, max_bytes, game_root, 
     except OSError:  # un fichero donde ya hay una carpeta o al revés
         _drop(part, meta)
         raise ApiError(400, "err.hook.file_path_invalid") from None
+    _write_verified(stage, rel, sha, dest)
     _drop(meta)
     out["complete"] = True
     return out
+
+
+def _write_verified(stage: Path, rel: str, sha: str, dest: Path) -> None:
+    """Deja junto al fichero publicado el sha ya verificado y su stat, para que el commit no lo vuelva a leer. Si no
+    se puede escribir, el commit rehashea ese fichero."""
+    side = _verified_path(stage, rel)
+    tmp = side.with_suffix(".tmp")
+    try:
+        st = dest.stat()
+        side.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(
+            json.dumps({"path": rel, "sha256": sha, "size": st.st_size, "mtime_ns": st.st_mtime_ns}), encoding="utf-8"
+        )
+        os.replace(tmp, side)
+    except OSError:
+        _drop(tmp, side)
+
+
+def _trusted(stage: Path, rel: str, e: dict, st: os.stat_result) -> bool:
+    # shortcut: un cambio con mismo tamaño y mtime_ns (mtime grueso, os.utime) no se rehashea; solo el hub
+    # escribe en staging. Si eso cambia, comparar también st_ino/st_ctime_ns.
+    try:
+        v = json.loads(_verified_path(stage, rel).read_text(encoding="utf-8"))
+        return (v["path"], v["sha256"], v["size"], v["mtime_ns"]) == (rel, e["sha256"], st.st_size, st.st_mtime_ns)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def verify_tree(stage: Path, wanted: dict) -> bool:
+    """True si cada fichero de `stage/tree` tiene el sha256 del manifiesto. Se fía del sidecar que dejó el PUT si
+    sigue valiendo (misma ruta y sha, mismo tamaño y mtime); si no, rehashea ese fichero."""
+    tree = stage / "tree"
+    for rel, e in wanted.items():
+        p = tree / rel
+        if _trusted(stage, rel, e, p.stat()):
+            continue
+        if _sha_of(p) != e["sha256"]:
+            return False
+    return True
 
 
 # ---- commit ----

@@ -4,7 +4,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Iterable, List, Optional, Tuple
 
 
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -56,6 +56,21 @@ def fingerprint(root: Path) -> Fingerprint:
     if not entries:
         return Fingerprint(None, 0, 0)
     return Fingerprint(_combine(entries), mt, len(entries), size)
+
+
+def tree_stats(root: Path) -> Tuple[int, int]:
+    """(nº de ficheros, mtime máximo) de `root` solo con `stat`, sin leer contenido. Mismo recorrido y exclusiones
+    que `fingerprint` (ignora symlinks y no-ficheros); (0, 0) si está vacío o no es directorio."""
+    files = mt = 0
+    root = Path(root)
+    if not root.is_dir():
+        return 0, 0
+    for p in root.rglob("*"):
+        if p.is_symlink() or not p.is_file():
+            continue
+        files += 1
+        mt = max(mt, int(p.stat().st_mtime))
+    return files, mt
 
 
 def _manifest_rel(path) -> str:

@@ -830,7 +830,7 @@ class HookService:
                 missing = hookfiles.prepare_tree(tree, wanted)
                 if missing:
                     raise ApiError(422, "err.hook.upload_incomplete", missing=len(missing), paths=missing[:10])
-                if fingerprint(tree).hash != mfp.hash:
+                if not hookfiles.verify_tree(stage, wanted):
                     raise ApiError(422, "err.hook.set_mismatch")
                 hookfiles.apply_mtimes(tree, wanted)
                 version = write_winner_to_hub(data_dir, game, tree, {"hub": hub} if not hub_fp.empty else {})

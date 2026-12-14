@@ -1,9 +1,9 @@
 """Sync manual, ejecuciones (log en directo), estado por juego, vigilancias de cierre, y ajustes e historial del
 planificador (sync automática) para la UI."""
 
+import asyncio
 import json
 import logging
-import time
 
 from fastapi import Depends, Query, Request
 from fastapi.responses import StreamingResponse
@@ -99,7 +99,7 @@ def stream(run_id: str, ctx: AppContext = Depends(get_ctx)):
         "stream: run=%s juego=%s líneas ya disponibles=%d hecho=%s", run_id, run.game, len(run.lines), run.done
     )
 
-    def gen():
+    async def gen():
         i = 0
         while True:
             while i < len(run.lines):
@@ -109,7 +109,7 @@ def stream(run_id: str, ctx: AppContext = Depends(get_ctx)):
                 api_log.debug("stream: run=%s cerrado tras %d líneas", run_id, i)
                 yield f"event: done\ndata: {json.dumps(run.status)}\n\n"
                 return
-            time.sleep(0.3)
+            await asyncio.sleep(0.3)
 
     return StreamingResponse(
         gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}

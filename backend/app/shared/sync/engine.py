@@ -88,6 +88,23 @@ def _origin_id(cfg: Config, gid: str, ref):
         raise SyncAbort("err.sync.ref_invalid", cause=e.body()) from e
 
 
+def purge_logs(data_dir: Path, days: int = 30) -> int:
+    """Borra los `*.log` de `logs/<juego>/` con más de `days` días; no sigue symlinks. Devuelve cuántos borró."""
+    limite = time.time() - days * 86400
+    borrados = 0
+    for juego in (data_dir / "logs").glob("*"):
+        if juego.is_symlink() or not juego.is_dir():
+            continue
+        for f in juego.glob("*.log"):
+            try:
+                if not f.is_symlink() and f.is_file() and f.stat().st_mtime < limite:
+                    f.unlink()
+                    borrados += 1
+            except OSError:  # un fichero que falla no tumba el mantenimiento
+                pass
+    return borrados
+
+
 def run_sync(
     cfg: Config,
     game: str,
@@ -529,8 +546,7 @@ def restore_version(cfg: Config, game: str, version: str, source: str, data_dir:
         for p in tmp.rglob("*"):
             if p.is_file():
                 os.utime(p, (now, now))
-        _replace_dir(tmp, hub)
-        shutil.rmtree(tmp)
+        _replace_dir(tmp, hub, move=True)  # tmp se mueve: una sola copia de los datos
         prune_versions(data_dir, game, cfg.versions_limit(game), protect=new_version)
     src_name = cfg.devices[source].name if source in cfg.devices else source
     return error_body("err.sync.restored", version=version, source=src_name)

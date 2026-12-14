@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Union
 
-from app.shared.sync.fingerprint import fingerprint
+from app.shared.sync.fingerprint import tree_stats
 
 VERSION_RE = re.compile(
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}(-[0-9]+)?\Z"
@@ -38,12 +38,12 @@ def list_versions(data_dir: Path, game: str, names: Optional[Dict[str, str]] = N
                 sources = []
                 for s in sorted(d.iterdir()):
                     if s.is_dir():
-                        fp = fingerprint(s)
+                        files, mtime = tree_stats(s)
                         item = {
                             "source": s.name,
                             "name": names.get(s.name, s.name),
-                            "files": fp.files,
-                            "mtime": _fmt(fp.mtime),
+                            "files": files,
+                            "mtime": _fmt(mtime),
                         }
                         if marks and s.name != "hub" and s.name not in names:
                             item["unknown"] = True
@@ -155,15 +155,18 @@ def _new_version_dir(data_dir: Path, game: str, create: bool = True) -> Path:
     return d
 
 
-def _replace_dir(src: Path, dst: Path):
-    """Sustituye dst por copia de src de forma casi atómica."""
+def _replace_dir(src: Path, dst: Path, move: bool = False):
+    """Sustituye dst por copia de src de forma casi atómica. Con move=True mueve src (mismo sistema de ficheros)."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     new = dst.with_name(dst.name + ".new")
     old = dst.with_name(dst.name + ".old")
     for t in (new, old):
         if t.exists():
             shutil.rmtree(t)
-    shutil.copytree(src, new)
+    if move:
+        os.rename(src, new)
+    else:
+        shutil.copytree(src, new)
     if dst.exists():
         os.rename(dst, old)
     os.rename(new, dst)

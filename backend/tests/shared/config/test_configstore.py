@@ -1,3 +1,4 @@
+import asyncio
 import copy
 import os
 import stat
@@ -196,11 +197,19 @@ def test_live_reload_and_events(env):
     s1 = store.snapshot()
     assert store.snapshot() is s1  # en caché mientras no cambie
     ticks = []
-    gen = config_events_gen(store, interval=0, keepalive=0, max_ticks=3, sleep=lambda s: ticks.append(1))
-    first = next(gen)
-    assert first.startswith("event: config") and s1.version in first
-    settings.CONFIG_PATH.write_text(SEED.replace("10.0.0.1", "10.0.0.55"), encoding="utf-8")
-    rest = list(gen)
+
+    async def sleep(s):
+        ticks.append(1)
+
+    gen = config_events_gen(store, interval=0, keepalive=0, max_ticks=3, sleep=sleep)
+
+    async def run():
+        first = await gen.__anext__()
+        assert first.startswith("event: config") and s1.version in first
+        settings.CONFIG_PATH.write_text(SEED.replace("10.0.0.1", "10.0.0.55"), encoding="utf-8")
+        return [r async for r in gen]
+
+    rest = asyncio.run(run())
     assert any(r.startswith("event: config") for r in rest)  # el cambio externo se anuncia
     assert store.snapshot().cfg.devices["a"].host == "10.0.0.55"
 
