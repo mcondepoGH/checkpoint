@@ -14,10 +14,12 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
 import tempfile
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -26,6 +28,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from app.core import settings
 from app.shared.users.avatar import user_dir, user_id
 
+api_log = logging.getLogger("checkpoint.api")
 PREFIX = "ck_"
 DEVICE_PREFIX = "ckd_"  # key de dispositivo http: el prefijo dice al hub qué comprobar (`ck_` no casa con `ckd_`)
 DEVICE_DIR = "devices"  # dentro de la carpeta del usuario: <id-de-dispositivo>.enc
@@ -115,7 +118,9 @@ def _load(p: Path, subject: str, well_formed) -> Optional[str]:
 def _store(p: Path, subject: str, key: str) -> None:
     d = p.parent
     d.mkdir(parents=True, exist_ok=True)
+    t_enc = time.monotonic()
     blob = encrypt(key.encode("ascii"), hub_secret(), subject)
+    t0 = time.monotonic()
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".apikey-", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -124,6 +129,8 @@ def _store(p: Path, subject: str, key: str) -> None:
             os.fsync(f.fileno())
         os.chmod(tmp, 0o600)
         os.replace(tmp, p)
+        # diagnóstico de discos y CPU lentos (NAS)
+        api_log.debug("apikey: cifrado %d ms, escritura %d ms", (t0 - t_enc) * 1000, (time.monotonic() - t0) * 1000)
     except BaseException:
         if os.path.exists(tmp):
             os.unlink(tmp)

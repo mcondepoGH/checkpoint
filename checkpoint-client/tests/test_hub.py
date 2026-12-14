@@ -46,6 +46,21 @@ def test_request_json_network_error_has_no_url():
     assert "127.0.0.1" not in str(e.value)
 
 
+def test_poll_pairing_uses_long_timeout_and_others_the_default(monkeypatch):
+    seen = []
+
+    class Opener:
+        def open(self, req, timeout=None):
+            seen.append(timeout)
+            raise OSError("x")
+
+    monkeypatch.setattr(hub, "_OPENER", Opener())
+    for call in (lambda: hub.poll_pairing("http://h", "id", "s"), lambda: hub.create_pairing("http://h", "pc")):
+        with pytest.raises(hub.HubNetworkError):
+            call()
+    assert seen == [hub.POLL_TIMEOUT_S, hub.TIMEOUT_S] and hub.POLL_TIMEOUT_S == 30.0 and hub.TIMEOUT_S == 10.0
+
+
 # ---- vinculación
 def pair(fakehub, **kw):
     codes = []

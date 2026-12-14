@@ -4,6 +4,7 @@
 
 ### Arreglos
 
+- Vincular un equipo con un hub lento (p. ej. un NAS) ya no acaba en «La solicitud caducó»: si la respuesta con la clave tarda y el cliente repite la consulta, el hub le da la misma clave en vez de borrarla y devolver un error, y ya no deja dispositivos sin dueño ni crea uno nuevo por cada intento. Aceptar una solicitud tampoco bloquea ya las demás consultas mientras se guarda la configuración. Con el registro en nivel de depuración se anota cuánto tarda cada paso lento (copia de seguridad, guardado, cifrado de la clave).
 - El instalador de Windows deja ver el motivo cuando no se puede vincular con el hub (la consola espera a que se pulse Intro) y ya no pregunta por el arranque automático: lo instala él.
 
 ## 2.14.2-rc.1 (2026-12-14)

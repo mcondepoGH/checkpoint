@@ -51,15 +51,15 @@ class PairingCreated(BaseModel):
 
 class PairingStatus(BaseModel):
     status: str = Field(
-        description="`pending` (esperando al usuario), `accepted` (trae `device` y `key`; se entrega **una sola "
-        "vez**) o `rejected` (el usuario la rechazó; se entrega una vez).",
+        description="`pending` (esperando al usuario), `accepted` (trae `device` y `key`; la key se genera una "
+        "sola vez y los reintentos reciben la misma durante 60 s) o `rejected` (el usuario la rechazó; se entrega una vez).",
         examples=["accepted"],
     )
     expires_in: Optional[int] = Field(None, description="Solo con `pending`: segundos que quedan.")
     device: Optional[str] = Field(None, description="Solo con `accepted`: id interno del dispositivo `http`.")
     key: Optional[str] = Field(
         None,
-        description="Solo con `accepted`: la key de dispositivo `ckd_...`, **una sola vez**. Guárdala; si se pierde, "
+        description="Solo con `accepted`: la key de dispositivo `ckd_...`, generada **una sola vez** (los reintentos de los 60 s siguientes reciben la misma). Guárdala; si se pierde, "
         "hay que volver a vincular. Si el dispositivo ya existía, esta key sustituye a la anterior.",
     )
 
@@ -204,8 +204,9 @@ PAIRING_STATUS = dict(
     summary="Consultar el estado de la solicitud (y recoger la key)",
     description=(
         "El dispositivo consulta su solicitud con su secreto (cabecera `X-Pairing-Secret`). `pending`: sigue "
-        "esperando. `accepted`: devuelve el `device` y su key `ckd_...` **una sola vez** (se genera en este momento) "
-        "y la solicitud se borra; la siguiente consulta es `404`. `rejected`: se entrega una vez y se borra. Id "
+        "esperando. `accepted`: devuelve el `device` y su key `ckd_...`: se genera **una sola vez**, en la primera "
+        "consulta; si el dispositivo repite (p. ej. por un tiempo agotado) recibe la misma durante 60 s, y después la "
+        "solicitud se borra y la consulta es `404`. `rejected`: se entrega una vez y se borra. Id "
         "desconocido, caducada o secreto erróneo: el mismo `404`, y cada fallo cuenta para el bloqueo por IP."
         + _NOSTORE
     ),
@@ -216,7 +217,7 @@ PAIRING_STATUS = dict(
             ("pending", "Esperando al usuario", {"status": "pending", "expires_in": 540}),
             (
                 "accepted",
-                "Aceptada: key entregada una sola vez",
+                "Aceptada: key generada una sola vez",
                 {"status": "accepted", "device": "steam-deck-1a2b3c4d", "key": "ckd_" + "A" * 43},
             ),
             ("rejected", "Rechazada", {"status": "rejected"}),

@@ -23,6 +23,7 @@ DEVICE_NAME = "Linux"  # solo si el nombre del equipo no sirve como nombre visib
 POLL_S = 3.0  # cada cuánto se pregunta al hub mientras la solicitud está pendiente
 BACKOFF_MAX_S = 30.0  # espera máxima entre reintentos tras un error de red
 TIMEOUT_S = 10.0
+POLL_TIMEOUT_S = 30.0  # el sondeo de emparejamiento: al aceptar, el hub escribe en disco y en un NAS lento tarda
 MAX_BODY = 64 * 1024  # el hub responde JSON pequeño; no se lee más
 
 
@@ -71,7 +72,13 @@ class HubResponse:
 
 
 def request_json(
-    method: str, url: str, *, headers: Optional[Dict[str, str]] = None, body: Any = None, max_body: int = MAX_BODY
+    method: str,
+    url: str,
+    *,
+    headers: Optional[Dict[str, str]] = None,
+    body: Any = None,
+    max_body: int = MAX_BODY,
+    timeout: float = TIMEOUT_S,
 ) -> HubResponse:
     data = json.dumps(body).encode() if body is not None else None
     hdrs = {"Accept": "application/json", **(headers or {})}
@@ -79,7 +86,7 @@ def request_json(
         hdrs["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
     try:
-        with _OPENER.open(req, timeout=TIMEOUT_S) as r:
+        with _OPENER.open(req, timeout=timeout) as r:
             status, raw, hh = r.status, r.read(max_body + 1), r.headers
     except urllib.error.HTTPError as e:
         status, raw, hh = e.code, e.read(max_body + 1), e.headers
@@ -105,7 +112,12 @@ def create_pairing(hub: str, name: str) -> HubResponse:
 
 
 def poll_pairing(hub: str, request_id: str, secret: str) -> HubResponse:
-    return request_json("GET", f"{hub}/api/pairing/requests/{request_id}", headers={"X-Pairing-Secret": secret})
+    return request_json(
+        "GET",
+        f"{hub}/api/pairing/requests/{request_id}",
+        headers={"X-Pairing-Secret": secret},
+        timeout=POLL_TIMEOUT_S,
+    )
 
 
 def redeem_pairing(hub: str, token: str) -> HubResponse:

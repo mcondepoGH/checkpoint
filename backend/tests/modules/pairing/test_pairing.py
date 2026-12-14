@@ -286,21 +286,94 @@ def test_accept_creates_http_device_and_key_works(hub):
     )
 
 
-def test_key_is_delivered_once_then_request_is_gone(hub):
+def test_retry_gets_same_key_one_device_one_key(hub, monkeypatch):
+    """Un sondeo repetido (el cliente agotó el tiempo y reintenta) recibe la MISMA key: sin dispositivo ni key extra."""
+    calls = []
+    real = apikey.device_create
+    monkeypatch.setattr(apikey, "device_create", lambda u, d: calls.append(d) or real(u, d))
     req = new(hub)
-    accept(hub, req)
-    assert poll(hub, req).json()["key"]
-    r = poll(hub, req)
-    assert r.status_code == 404 and code(r) == "err.pairing.request_unknown"
+    dev = accept(hub, req).json()["device"]
+    a, b = poll(hub, req), poll(hub, req)
+    assert a.status_code == b.status_code == 200
+    assert a.json() == b.json() and a.json()["key"].startswith("ckd_") and a.json()["device"] == dev
+    assert calls == [dev]  # una sola key generada
+    cfg = yaml.safe_load((hub.tmp / "config" / "config.yaml").read_text(encoding="utf-8"))
+    assert sum(1 for d in cfg["devices"].values() if d["name"] == "Deck nueva") == 1
+    r = hub.anon.get("/api/games", headers={"Authorization": f"Bearer {b.json()['key']}"})
+    assert r.status_code == 200
     assert hub.session.get("/api/pairing/pending").json() == []
 
 
-def test_key_is_never_stored_in_pairing_memory(hub):
+def test_retry_after_grace_is_404(hub):
+    req = new(hub)
+    accept(hub, req)
+    assert poll(hub, req).status_code == 200
+    hub.clock[0] += pairing.GRACE_S - 1
+    assert poll(hub, req).status_code == 200
+    hub.clock[0] += 2
+    r = poll(hub, req)
+    assert r.status_code == 404 and code(r) == "err.pairing.request_unknown"
+
+
+def test_unpicked_accepted_request_expires_with_ttl(hub):
+    req = new(hub)
+    accept(hub, req)
+    hub.clock[0] += pairing.TTL_S + 1
+    assert poll(hub, req).status_code == 404
+
+
+def test_grace_never_extends_past_ttl(hub):
+    req = new(hub)
+    accept(hub, req)
+    hub.clock[0] += pairing.TTL_S - 5
+    assert poll(hub, req).status_code == 200
+    hub.clock[0] += 6
+    assert poll(hub, req).status_code == 404
+
+
+def test_wrong_secret_still_fails_after_delivery(hub):
+    req = new(hub)
+    accept(hub, req)
+    assert poll(hub, req).status_code == 200
+    r = poll(hub, req, secret="z" * 43)
+    assert r.status_code == 404 and code(r) == "err.pairing.request_unknown"
+
+
+def test_accept_does_not_hold_lock_during_slow_write(hub, monkeypatch):
+    ctx = hub.app.state.ctx
+    req = new(hub)
+    seen = []
+    real = ctx.pairing._ensure_device
+
+    def spy(*a):
+        seen.append(ctx.pairing._lock.locked())
+        return real(*a)
+
+    monkeypatch.setattr(ctx.pairing, "_ensure_device", spy)
+    assert accept(hub, req).status_code == 200
+    assert seen == [False]
+
+
+def test_failed_accept_leaves_request_pending(hub, monkeypatch):
+    ctx = hub.app.state.ctx
+    req = new(hub)
+    real = ctx.pairing._ensure_device
+    monkeypatch.setattr(ctx.pairing, "_ensure_device", lambda *a: (_ for _ in ()).throw(RuntimeError("disco")))
+    with pytest.raises(RuntimeError):
+        accept(hub, req)
+    monkeypatch.setattr(ctx.pairing, "_ensure_device", real)
+    assert accept(hub, req).status_code == 200
+
+
+def test_key_is_not_kept_in_pairing_memory_after_grace(hub):
     req = new(hub)
     accept(hub, req)
     ctx = hub.app.state.ctx
     key = poll(hub, req).json()["key"]
-    assert key not in repr(vars(ctx.pairing)) and req["secret"] not in repr(vars(ctx.pairing))
+    assert key in [r.key for r in ctx.pairing._reqs.values()]  # durante la gracia, para los reintentos
+    hub.clock[0] += pairing.GRACE_S + 1
+    ctx.pairing.purge()
+    assert not ctx.pairing._reqs
 
 
 def test_pending_status_before_accept(hub):
@@ -864,3 +937,21 @@ def test_token_never_stored_nor_logged(hub, caplog):
         assert t.token_hash == pairing._hash(tok["token"]) and t.token_hash != tok["token"]
         assert all(getattr(t, a) not in (tok["token"], key) for a in t.__slots__)
     assert tok["token"] not in bad.text and tok["token"] not in st.text
+
+
+def test_slow_steps_are_timed_in_debug_log(hub, caplog):
+    caplog.set_level(logging.DEBUG, logger="checkpoint.api")
+    req = new(hub)
+    accept(hub, req)
+    poll(hub, req)
+    text = caplog.text
+    for part in (
+        "accept espera del cerrojo",
+        "copia de seguridad",
+        "atomic_write",
+        "validate_config",
+        "mutate",
+        "apikey: cifrado",
+        "status _cfg()",
+    ):
+        assert part in text, part

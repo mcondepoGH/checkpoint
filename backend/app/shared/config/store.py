@@ -2,6 +2,7 @@
 control de versión optimista, copias de seguridad, diff y serialización (ruamel conserva comentarios)."""
 
 import hashlib
+import logging
 import io
 import os
 import re
@@ -28,6 +29,13 @@ from app.shared.config.models import (
     validate_config,
     yaml_error,
 )
+
+api_log = logging.getLogger("checkpoint.api")
+
+
+def _ms(t0: float) -> int:
+    return int((time.monotonic() - t0) * 1000)
+
 
 MAX_BACKUPS = 10
 BACKUP_PREFIX = "config.yaml.bak-"
@@ -211,10 +219,12 @@ class ConfigStore:
             except FileNotFoundError:
                 raw = b""
             text = raw.decode("utf-8", errors="replace")
+            t0 = time.monotonic()
             cfg, err = parse_text(text)
             if err is None and cfg is None:
                 cfg = Config()
             self._snap, self._sig = Snapshot(version_of(raw), text, cfg, err), sig
+            api_log.debug("config: lectura y parseo %d ms", _ms(t0))  # diagnóstico de discos/CPU lentos
             return self._snap
 
     def _fresh_version(self) -> str:
@@ -229,7 +239,10 @@ class ConfigStore:
             snap = self.snapshot()
             if snap.cfg is not None and snap.version == base_version and snap.cfg == cfg:
                 return {"changed": False, "backup": None, "version": snap.version}  # nada que escribir
-            return self._write(base_version, render_yaml(snap.text, cfg))
+            t0 = time.monotonic()
+            text = render_yaml(snap.text, cfg)
+            api_log.debug("config: render_yaml %d ms", _ms(t0))
+            return self._write(base_version, text)
 
     def update(
         self,
@@ -244,10 +257,14 @@ class ConfigStore:
             snap = self.snapshot()
             if snap.error:
                 raise ApiError(500, "err.main.config_file_invalid", cause=snap.error)
+            t0 = time.monotonic()
             data = mutate(snap.cfg)
+            api_log.debug("config: mutate %d ms", _ms(t0))
             if data is None:
                 return None
+            t0 = time.monotonic()
             cfg, errors = validate_config(data)
+            api_log.debug("config: validate_config %d ms", _ms(t0))
             if errors:
                 raise on_invalid(errors)
             try:
@@ -263,8 +280,11 @@ class ConfigStore:
             raise Conflict(self._fresh_version())
         if new_text == snap.text:
             return {"changed": False, "backup": None, "version": snap.version}
+        t0 = time.monotonic()
         backup = self._backup() if self.path.exists() else None
+        t1 = time.monotonic()
         atomic_write(self.path, new_text)
+        api_log.debug("config: copia de seguridad %d ms, atomic_write %d ms", (t1 - t0) * 1000, _ms(t1))
         return {"changed": True, "backup": backup, "version": self.snapshot().version}
 
     def restore(self, base_version: str, name: str) -> dict:

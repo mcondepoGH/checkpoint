@@ -4,6 +4,7 @@
 
 ### Arreglos
 
+- **Vinculación con un hub lento:** la consulta que espera la aceptación del usuario aguarda hasta 30 s (antes 10 s), así que un NAS lento ya no provoca «La solicitud caducó». El hub también entrega ahora la misma clave si la consulta se repite.
 - **Instalador de Windows:** si no se puede vincular, la consola de `link` se queda abierta hasta pulsar Intro para que se vea el motivo (nueva opción `link --pause-on-error`), y ya no pregunta por el arranque automático, que instala el propio instalador.
 
 ## 0.4.1-rc.1 - 2026-12-14 (con el hub 2.14.2-rc.1)

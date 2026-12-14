@@ -3,7 +3,11 @@
 Flujo: el dispositivo pide acceso SIN key (`create`) y recibe un código de 6 dígitos (para enseñárselo al usuario) y un
 secreto de solicitud (solo lo conoce él). El usuario, con sesión, compara el código y acepta (`accept`: crea el
 dispositivo `http` en config.yaml si no existe) o rechaza (`reject`). El dispositivo consulta (`status`) con su secreto
-y, aceptada, recibe UNA vez su key `ckd_` (se genera en ese momento, no antes) y la solicitud se borra.
+y, aceptada, recibe su key `ckd_`. La key se genera una sola vez, en la primera entrega (no antes), y se guarda en
+memoria en la solicitud: si el dispositivo reintenta (su petición agotó el tiempo con un disco lento), recibe la MISMA
+key mientras dure la gracia (`GRACE_S` tras la primera entrega, nunca más allá de la caducidad); luego la solicitud se
+borra y la key sale de la memoria. Nunca hay más de una key ni más de un dispositivo por solicitud. Las escrituras lentas
+(config, key) se hacen sin el cerrojo general.
 
 Alternativa sin código: el usuario, con sesión, crea un token de un solo uso con el nombre del dispositivo
 (`create_token`) y el equipo lo canjea (`redeem`) por su key `ckd_` (`checkpoint-client link <URL> --token <t>`).
@@ -37,6 +41,7 @@ from app.shared.users import apikey
 api_log = logging.getLogger("checkpoint.api")  # DEBUG: detalle por endpoint (sin secretos)
 
 TTL_S = 600  # caducidad de una solicitud: 10 minutos
+GRACE_S = 60  # tras la primera entrega, los reintentos con el secreto reciben la misma key este tiempo
 MAX_PENDING = 10  # solicitudes pendientes a la vez en todo el hub
 MAX_PENDING_PER_IP = 3  # ... y por IP
 MAX_REQUESTS_PER_IP = 5  # solicitudes que una IP puede crear por ventana (se cuentan aunque ya no estén pendientes)
@@ -47,14 +52,30 @@ _DUMMY = hashlib.sha256(b"pairing-dummy").digest()  # comparación señuelo: mis
 
 
 class _Req:
-    __slots__ = ("id", "name", "os", "agent", "code", "secret_hash", "ip", "expires", "state", "device", "tries")
+    __slots__ = (
+        "id",
+        "name",
+        "os",
+        "agent",
+        "code",
+        "secret_hash",
+        "ip",
+        "expires",
+        "state",
+        "device",
+        "tries",
+        "key",
+        "deliver",
+    )
 
     def __init__(self, id, name, os, agent, code, secret_hash, ip, expires):
         self.id, self.name, self.os, self.agent, self.code, self.secret_hash = id, name, os, agent, code, secret_hash
         self.ip, self.expires = ip, expires
-        self.state = "pending"  # pending | accepted | rejected
+        self.state = "pending"  # pending | accepting | accepted | rejected
         self.device: Optional[str] = None
         self.tries = 0
+        self.key: Optional[str] = None  # solo desde la primera entrega y hasta la gracia
+        self.deliver = threading.Lock()  # serializa las entregas de esta solicitud: una sola key
 
 
 class _Tok:
@@ -182,30 +203,49 @@ class PairingService:
 
     def status(self, rid: str, secret: Optional[str]) -> Optional[dict]:
         """Estado de la solicitud, o None si el id o el secreto no valen (el llamador responde un 404 uniforme y cuenta
-        el fallo). Con `accepted` entrega la key una sola vez y borra la solicitud; `rejected` también se borra."""
+        el fallo). `accepted` genera la key en la primera consulta y la guarda; las siguientes (reintentos) devuelven
+        la misma hasta `GRACE_S` después, cuando la solicitud se purga. `rejected` se entrega una vez y se borra."""
+        t_lock = time.monotonic()
         with self._lock:
+            api_log.debug("pairing: status espera del cerrojo %d ms", (time.monotonic() - t_lock) * 1000)
             self._purge()
             r = self._reqs.get(rid)
             given = _hash(secret if isinstance(secret, str) else "")
             ok = hmac.compare_digest(given, r.secret_hash if r else _DUMMY)
             if r is None or not ok:
                 return None
-            if r.state == "pending":
+            if r.state in ("pending", "accepting"):  # accepting: el usuario acaba de aceptar, aún se da de alta
                 return {"status": "pending", "expires_in": max(0, int(r.expires - self._clock() + 0.999))}
-            del self._reqs[rid]  # una sola entrega
             if r.state == "rejected":
+                del self._reqs[rid]
                 return {"status": "rejected"}
             device = r.device
-        # Fuera del lock de solicitudes: el disco. Si el dispositivo ya no es `http`, es como si no existiera.
-        try:
-            http_ids = [i for i, d in self._cfg().devices.items() if d.http]
-        except ApiError:
-            http_ids = []
-        if device not in http_ids:
-            return None
-        key = apikey.device_create(self._user, device)  # regenera si había: la anterior deja de valer aquí
-        api_log.debug("pairing: solicitud %s entregada dispositivo=%s", rid, device)
-        return {"status": "accepted", "device": device, "key": key}
+        # Fuera del cerrojo general: el disco. Solo `r.deliver` evita que dos sondeos generen dos keys.
+        with r.deliver:
+            if r.key is None:
+                t0 = time.monotonic()
+                # Si el dispositivo ya no es `http`, es como si no existiera.
+                t1 = time.monotonic()
+                try:
+                    http_ids = [i for i, d in self._cfg().devices.items() if d.http]
+                except ApiError:
+                    http_ids = []
+                api_log.debug("pairing: status _cfg() %d ms", (time.monotonic() - t1) * 1000)
+                if device not in http_ids:
+                    with self._lock:
+                        self._reqs.pop(rid, None)
+                    return None
+                key = apikey.device_create(self._user, device)  # regenera si había: la anterior deja de valer aquí
+                with self._lock:
+                    r.key = key
+                    r.expires = min(r.expires, self._clock() + GRACE_S)  # `_purge` la borra y suelta la key
+                api_log.debug(
+                    "pairing: solicitud %s entregada dispositivo=%s (%d ms)",
+                    rid,
+                    device,
+                    (time.monotonic() - t0) * 1000,
+                )
+            return {"status": "accepted", "device": device, "key": r.key}
 
     # ---- usuario (sesión) ----
     def pending(self) -> List[dict]:
@@ -281,7 +321,9 @@ class PairingService:
         return {"id": rid, "rejected": True}
 
     def accept(self, rid: str, code) -> dict:
+        t_lock = time.monotonic()
         with self._lock:
+            api_log.debug("pairing: accept espera del cerrojo %d ms", (time.monotonic() - t_lock) * 1000)
             self._purge()
             r = self._pending_req(rid)
             if not (isinstance(code, str) and hmac.compare_digest(code.encode(), r.code.encode())):
@@ -290,9 +332,23 @@ class PairingService:
                 if left == 0:
                     r.state = "rejected"  # demasiados intentos: la solicitud queda anulada
                 raise ApiError(400, "err.pairing.code_mismatch", remaining=left)
-            device, created = self._ensure_device(r.name, r.os, r.agent)
+            r.state = "accepting"  # reservada: nadie más la acepta ni la rechaza mientras se escribe la config
+        t0 = time.monotonic()
+        try:
+            device, created = self._ensure_device(r.name, r.os, r.agent)  # escritura lenta: sin el cerrojo general
+        except BaseException:
+            with self._lock:
+                r.state = "pending"  # sin dispositivo no se gasta la solicitud
+            raise
+        with self._lock:
             r.state, r.device = "accepted", device
-        api_log.debug("pairing: solicitud %s aceptada dispositivo=%s creado=%s", rid, device, created)
+        api_log.debug(
+            "pairing: solicitud %s aceptada dispositivo=%s creado=%s (%d ms)",
+            rid,
+            device,
+            created,
+            (time.monotonic() - t0) * 1000,
+        )
         return {"id": rid, "device": device, "name": self._cfg().devices[device].name, "created": created}
 
     def _ensure_device(self, name: str, os_: str, agent: Optional[str]):
