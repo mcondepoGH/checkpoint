@@ -1,5 +1,18 @@
 # Cambios
 
+## 2.14.3 (2026-12-14)
+
+Consolida las versiones preliminares 2.14.3-rc.1 y 2.14.3-rc.2. El cliente sigue en 0.4.1 y el plugin de la Deck en 1.7.4.
+
+### Mejoras
+
+- La web del hub abre más rápido: Ajustes y Versiones se descargan solo al entrar en ellas (puede verse «Cargando…» un instante), y lo que se descarga al abrir baja de 455 538 B a 356 508 B. Las pruebas automáticas vigilan también ese tamaño, con su propio límite.
+- El hub borra los registros de sincronización de más de 30 días: la carpeta de registros ya no crece sin límite.
+- Subir una partida desde un dispositivo es más rápido: el hub comprueba cada fichero una sola vez en lugar de volver a leerlos todos al terminar.
+- La pantalla de versiones carga más rápido: el hub usa el tamaño y la fecha de los ficheros en lugar de leerlos enteros.
+- Tener muchas pestañas abiertas con la página Sync ya no puede dejar al hub sin capacidad para atender otras peticiones.
+- Restaurar una versión copia los datos una sola vez en lugar de dos.
+
 ## 2.14.3-rc.2 (2026-12-14)
 
 Versión preliminar. El cliente sigue en 0.4.1 y el plugin de la Deck en 1.7.4.
