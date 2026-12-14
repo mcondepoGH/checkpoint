@@ -955,3 +955,113 @@ def test_slow_steps_are_timed_in_debug_log(hub, caplog):
         "status _cfg()",
     ):
         assert part in text, part
+
+
+# ---- concurrencia
+def _threads(*fns):
+    import threading
+
+    out = [None] * len(fns)
+
+    def run(i, f):
+        out[i] = f()
+
+    ts = [threading.Thread(target=run, args=(i, f)) for i, f in enumerate(fns)]
+    [t.start() for t in ts]
+    [t.join(30) for t in ts]
+    return out
+
+
+def test_concurrent_polls_get_one_key_and_one_device_create(hub, monkeypatch):
+    import time
+
+    calls = []
+    real = apikey.device_create
+
+    def slow(u, d):
+        calls.append(d)
+        time.sleep(0.5)
+        return real(u, d)
+
+    monkeypatch.setattr(apikey, "device_create", slow)
+    req = new(hub)
+    accept(hub, req)
+    clients = [TestClient(hub.app) for _ in range(3)]
+    res = _threads(*[lambda c=c: poll(hub, req, client=c) for c in clients])
+    assert [r.status_code for r in res] == [200, 200, 200]
+    assert len({r.json()["key"] for r in res}) == 1
+    assert len(calls) == 1
+
+
+def test_concurrent_double_accept_one_200_one_409(hub, monkeypatch):
+    import time
+
+    ctx = hub.app.state.ctx
+    real = ctx.pairing._ensure_device
+
+    def slow(*a):
+        time.sleep(0.5)
+        return real(*a)
+
+    monkeypatch.setattr(ctx.pairing, "_ensure_device", slow)
+    req = new(hub)
+    s2 = TestClient(hub.app)
+    assert s2.post("/api/login", json={"user": "admin", "password": PW}).status_code == 200
+    body = {"code": req["code"]}
+    res = _threads(
+        lambda: hub.session.post(f"/api/pairing/pending/{req['id']}/accept", json=body),
+        lambda: s2.post(f"/api/pairing/pending/{req['id']}/accept", json=body),
+    )
+    assert sorted(r.status_code for r in res) == [200, 409]
+    cfg = yaml.safe_load((hub.tmp / "config" / "config.yaml").read_text(encoding="utf-8"))
+    assert sum(1 for d in cfg["devices"].values() if d["name"] == "Deck nueva") == 1
+
+
+def test_accept_and_reject_concurrent_one_wins(hub, monkeypatch):
+    import time
+
+    ctx = hub.app.state.ctx
+    real = ctx.pairing._ensure_device
+    monkeypatch.setattr(ctx.pairing, "_ensure_device", lambda *a: (time.sleep(0.5), real(*a))[1])
+    req = new(hub)
+
+    def reject():
+        time.sleep(0.2)  # accept ya está escribiendo
+        return hub.session.post(f"/api/pairing/pending/{req['id']}/reject")
+
+    res = _threads(lambda: accept(hub, req), reject)
+    assert [r.status_code for r in res] == [200, 409]
+    assert poll(hub, req).json()["status"] == "accepted"
+
+
+def test_poll_during_accepting_is_pending(hub, monkeypatch):
+    import time
+
+    ctx = hub.app.state.ctx
+    real = ctx.pairing._ensure_device
+    monkeypatch.setattr(ctx.pairing, "_ensure_device", lambda *a: (time.sleep(0.6), real(*a))[1])
+    req = new(hub)
+
+    def mid_poll():
+        time.sleep(0.2)
+        return poll(hub, req)
+
+    res = _threads(lambda: accept(hub, req), mid_poll)
+    assert res[0].status_code == 200
+    assert res[1].status_code == 200 and res[1].json()["status"] == "pending"
+
+
+def test_accept_when_request_vanishes_during_write_is_404(hub, monkeypatch):
+    ctx = hub.app.state.ctx
+    real = ctx.pairing._ensure_device
+
+    def expire(*a):
+        out = real(*a)
+        hub.clock[0] += pairing.TTL_S + 1  # caduca mientras se escribía
+        ctx.pairing.purge()
+        return out
+
+    monkeypatch.setattr(ctx.pairing, "_ensure_device", expire)
+    req = new(hub)
+    r = accept(hub, req)
+    assert r.status_code == 404 and code(r) == "err.pairing.request_unknown"

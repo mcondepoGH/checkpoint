@@ -341,6 +341,11 @@ class PairingService:
                 r.state = "pending"  # sin dispositivo no se gasta la solicitud
             raise
         with self._lock:
+            if self._reqs.get(rid) is not r:
+                # Caducó o desapareció durante la escritura: no se promete nada sobre una solicitud muerta. Un
+                # dispositivo recién creado queda sin key; no se deshace (ver README del módulo/informe): editar la
+                # config aquí chocaría con ediciones del usuario y el dispositivo vacío se reutiliza al vincular.
+                raise ApiError(404, "err.pairing.request_unknown")
             r.state, r.device = "accepted", device
         api_log.debug(
             "pairing: solicitud %s aceptada dispositivo=%s creado=%s (%d ms)",

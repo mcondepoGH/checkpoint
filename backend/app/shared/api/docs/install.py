@@ -106,7 +106,7 @@ DESCRIPTION = (
     "key previa: pide acceso con su nombre y sistema operativo (`POST /api/pairing/requests`), recibe un código de 6 "
     "dígitos que enseña al usuario y un secreto que solo conoce él; el usuario, **con sesión web**, acepta en el hub "
     "solo si el código coincide (`/api/pairing/pending*`); el dispositivo consulta su solicitud con el secreto "
-    "(cabecera `X-Pairing-Secret`) y recibe **una sola vez** su key `ckd_...`. **Es el único endpoint sin credencial "
+    "(cabecera `X-Pairing-Secret`) y recibe su key `ckd_...` (se genera una sola vez; los reintentos de los 60 s siguientes reciben la misma). **Es el único endpoint sin credencial "
     "previa.** Mitigaciones: límite de solicitudes y de pendientes por IP, tope de 10 pendientes en el hub, caducidad "
     "de 10 min (solo en memoria), código y secreto aleatorios criptográficos (secreto de 32 bytes, comparación en "
     "tiempo constante), el código no recoge la key, `404` uniforme con secreto erróneo (cuenta para el bloqueo por "
