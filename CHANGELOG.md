@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.14.2 (2026-12-14)
+
+Consolida las versiones preliminares 2.14.2-rc.1 y 2.14.2-rc.2. Incluye el cliente 0.4.1. El plugin de la Deck sigue en 1.7.4.
+
+### Arreglos
+
+- Vincular un equipo con un hub lento (p. ej. un NAS) ya no acaba en «La solicitud caducó»: si la respuesta con la clave tarda y el cliente repite la consulta, el hub le da la misma clave, sin dejar dispositivos sin dueño. Aceptar una solicitud ya no bloquea las demás consultas mientras se guarda la configuración.
+- Cliente 0.4.1: `checkpoint-client link` sobre un equipo ya vinculado comprueba con el hub la clave guardada; si ya no vale, vincula de nuevo sin pedir `--force`, y si vale, lo dice y termina sin error.
+- Instalador de Windows: al reinstalar ya no avisa «No se pudo vincular con el hub» por una vinculación anterior; si no se puede vincular, la consola muestra el motivo y espera a que se pulse Intro, y ya no pregunta por el arranque automático.
+
 ## 2.14.2-rc.2 (2026-12-14)
 
 Versión preliminar. Incluye el cliente 0.4.1-rc.2. El plugin de la Deck sigue en 1.7.4.

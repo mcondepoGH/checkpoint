@@ -1,5 +1,15 @@
 # Registro de cambios del cliente
 
+## 0.4.1 - 2026-12-14 (con el hub 2.14.2)
+
+Consolida las versiones preliminares 0.4.1-rc.1 y 0.4.1-rc.2.
+
+### Arreglos
+
+- **`link` sobre un equipo ya vinculado:** si la clave guardada ya no vale en el hub, vincula de nuevo sin pedir `--force`; si vale, lo dice y termina sin error.
+- **Vinculación con un hub lento:** la consulta que espera la aceptación aguarda hasta 30 s (antes 10 s); un NAS lento ya no provoca «La solicitud caducó».
+- **Instalador de Windows:** si no se puede vincular, la consola de `link` se queda abierta hasta pulsar Intro (nueva opción `link --pause-on-error`), y ya no pregunta por el arranque automático.
+
 ## 0.4.1-rc.2 - 2026-12-14 (con el hub 2.14.2-rc.2)
 
 ### Arreglos
