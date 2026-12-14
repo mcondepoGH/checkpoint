@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Arreglos
+
+- El instalador de Windows deja ver el motivo cuando no se puede vincular con el hub (la consola espera a que se pulse Intro) y ya no pregunta por el arranque automático: lo instala él.
+
 ## 2.14.2-rc.1 (2026-12-14)
 
 Versión preliminar. Incluye el cliente 0.4.1-rc.1. El plugin de la Deck sigue en 1.7.4.

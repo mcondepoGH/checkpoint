@@ -1,5 +1,11 @@
 # Registro de cambios del cliente
 
+## Sin publicar
+
+### Arreglos
+
+- **Instalador de Windows:** si no se puede vincular, la consola de `link` se queda abierta hasta pulsar Intro para que se vea el motivo (nueva opción `link --pause-on-error`), y ya no pregunta por el arranque automático, que instala el propio instalador.
+
 ## 0.4.1-rc.1 - 2026-12-14 (con el hub 2.14.2-rc.1)
 
 ### Arreglos

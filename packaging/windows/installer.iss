@@ -218,7 +218,8 @@ begin
   end;
 end;
 
-{ Vincula (proceso largo e interactivo, con consola visible) y registra el arranque al iniciar sesión. `install` exige una
+{ Vincula (proceso largo e interactivo, con consola visible; --pause-on-error la deja abierta si falla para ver el motivo y
+  --no-install evita su pregunta del arranque, que se instala aquí) y registra el arranque al iniciar sesión. `install` exige una
   vinculación y sin lanzar el cliente no se sabe si el equipo ya estaba vinculado: solo se ejecuta tras un `link` con
   código 0. Con la casilla desmarcada, o si `link` falla o se cancela, no se registra nada y se deja el texto final por
   defecto (si falla se avisa con LinkFailed). Devuelve True solo si el cliente queda vinculado y con arranque. }
@@ -231,7 +232,7 @@ begin
   url := Trim(HubUrlEdit.Text);
   if (not LinkCheck.Checked) or (not ValidHubUrl(url)) then Exit;
   exe := ExpandConstant('{app}\checkpoint-client.exe');
-  if (not Exec(exe, 'link "' + url + '"', ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, rc)) or (rc <> 0) then
+  if (not Exec(exe, 'link --no-install --pause-on-error "' + url + '"', ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, rc)) or (rc <> 0) then
   begin
     MsgBox(CustomMessage('LinkFailed'), mbError, MB_OK);
     Exit;

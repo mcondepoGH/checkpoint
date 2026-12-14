@@ -1448,3 +1448,40 @@ def test_status_uses_the_cache_and_a_fresh_install_is_unlinked_safe(home, run, c
     check_stub({"state": "available", "latest": "9.9.9"})
     code, out, _ = run("status")  # sin vincular: sigue avisando y el código es el de siempre
     assert code == 1 and out.splitlines()[-1].endswith(texts.UPDATE_HINT)
+
+
+# ---------------------------------------------------------------- link --pause-on-error (instalador de Windows)
+def test_link_pause_on_error_waits_enter_with_tty(home, run, monkeypatch):
+    asked = tty(monkeypatch, True)
+    code, _, err = run("link", "http://127.0.0.1:1", "--pause-on-error")
+    assert code == 1 and err != "" and asked == [texts.PRESS_ENTER_TO_CLOSE]
+
+
+def test_link_pause_on_error_ctrl_c_also_pauses(fakehub, home, run, monkeypatch):
+    asked = tty(monkeypatch, True)
+
+    def boom(*a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(hub, "pair", boom)
+    assert run("link", fakehub.url, "--pause-on-error")[0] == 1
+    assert asked == [texts.PRESS_ENTER_TO_CLOSE]
+
+
+def test_link_pause_on_error_no_tty_does_not_wait(home, run, monkeypatch):
+    asked = tty(monkeypatch, False)
+    assert run("link", "http://127.0.0.1:1", "--pause-on-error")[0] == 1
+    assert asked == []
+
+
+def test_link_error_without_option_does_not_wait(home, run, monkeypatch):
+    asked = tty(monkeypatch, True)
+    assert run("link", "http://127.0.0.1:1")[0] == 1
+    assert asked == []
+
+
+def test_link_pause_on_error_success_does_not_wait(fakehub, home, run, monkeypatch):
+    asked = tty(monkeypatch, True)
+    fakehub.script = [ACCEPTED]
+    assert run("link", fakehub.url, "--no-install", "--pause-on-error")[0] == 0
+    assert asked == []  # ni la pausa ni «¿Instalar el arranque automático?»

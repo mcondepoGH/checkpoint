@@ -423,3 +423,10 @@ def test_el_path_del_cliente_no_se_duplica_al_reinstalar():
 def test_spec_empaqueta_checkpoint_core_en_el_hub():
     spec = (Path(__file__).resolve().parents[2] / "packaging/windows/checkpoint.spec").read_text(encoding="utf-8")
     assert '"checkpoint-core", "src"' in spec and 'collect_submodules("checkpoint_core")' in spec
+
+
+def test_link_client_pasa_no_install_y_pause_on_error():
+    link = re.search(r"^function LinkClient.*?^end;", ISS, re.S | re.M).group(0)
+    assert (
+        "--no-install" in link and "--pause-on-error" in link
+    )  # el motivo del fallo se ve y no pregunta por el arranque

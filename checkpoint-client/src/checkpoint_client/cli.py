@@ -82,6 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     link.add_argument("--name", default=None, help=texts.HELP_LINK_NAME)
     link.add_argument("--force", action="store_true", help=texts.HELP_LINK_FORCE)
     link.add_argument("--token", default=None, help=texts.HELP_LINK_TOKEN)
+    link.add_argument("--pause-on-error", action="store_true", help=texts.HELP_LINK_PAUSE_ON_ERROR)
     link.add_argument("--no-install", action="store_true", help=texts.HELP_LINK_NO_INSTALL)
     sub.add_parser("unlink", help=texts.HELP_UNLINK, description=texts.HELP_UNLINK)
     games = sub.add_parser("games", help=texts.HELP_GAMES, description=texts.HELP_GAMES)
@@ -803,6 +804,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         a = ap.parse_args(argv)
     except SystemExit as e:  # argparse: --help (0) o error de uso (2)
         return e.code if isinstance(e.code, int) else (OK if e.code is None else USAGE)
+    code = _run(a)
+    if code != OK and getattr(a, "pause_on_error", False) and sys.stdin.isatty():
+        try:  # la consola del instalador se cierra sola: se deja leer el error
+            input(texts.PRESS_ENTER_TO_CLOSE)
+        except (EOFError, KeyboardInterrupt):
+            pass
+    return code
+
+
+def _run(a: argparse.Namespace) -> int:
     try:
         return COMMANDS[a.cmd](a)
     except _Exit as e:
