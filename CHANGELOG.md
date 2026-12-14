@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.14.4-rc.2 (2026-12-14)
+
+Versión preliminar. El cliente pasa a 0.4.2-rc.1; el plugin de la Deck sigue en 1.7.5-rc.1.
+
+### Mejoras
+
+- El cliente de PC gasta menos en reposo: el vigilante ya no revisa los programas abiertos cada 2 s si ningún juego lo necesita (sin juegos que vigilar, o solo juegos de Steam en Windows, que se detectan por el registro).
+
 ## 2.14.4-rc.1 (2026-12-14)
 
 Versión preliminar. El cliente sigue en 0.4.1; el plugin de la Deck pasa a 1.7.5-rc.1.

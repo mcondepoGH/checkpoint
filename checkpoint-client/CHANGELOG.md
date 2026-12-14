@@ -1,5 +1,13 @@
 # Registro de cambios del cliente
 
+## 0.4.2-rc.1 - 2026-12-14 (con el hub 2.14.4-rc.2)
+
+Versión preliminar.
+
+### Mejoras
+
+- **Vigilante en reposo:** ya no revisa los programas abiertos cada 2 s si ningún juego vigilado lo necesita (sin juegos, o solo juegos de Steam en Windows, que se detectan por el registro).
+
 ## 0.4.1 - 2026-12-14 (con el hub 2.14.2)
 
 Consolida las versiones preliminares 0.4.1-rc.1 y 0.4.1-rc.2.
