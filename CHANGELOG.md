@@ -1,6 +1,8 @@
 # Cambios
 
-## Sin publicar
+## 2.14.2-rc.2 (2026-12-14)
+
+Versión preliminar. Incluye el cliente 0.4.1-rc.2. El plugin de la Deck sigue en 1.7.4.
 
 ### Arreglos
 

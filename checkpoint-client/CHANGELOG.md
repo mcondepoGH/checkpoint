@@ -1,6 +1,6 @@
 # Registro de cambios del cliente
 
-## Sin publicar
+## 0.4.1-rc.2 - 2026-12-14 (con el hub 2.14.2-rc.2)
 
 ### Arreglos
 
