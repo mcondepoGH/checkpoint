@@ -2,6 +2,15 @@
 
 ## Sin publicar
 
+## 1.7.5-rc.1 - 2026-12-14
+
+Versión preliminar.
+
+### Mejoras
+
+- Menos trabajo en segundo plano: el panel se actualiza con un solo reloj de 1 s (antes, uno por cada parte) y el seguimiento de «Sincronizar todo» usa el mismo.
+- La vigilancia de juegos de Lutris abiertos fuera de Steam (revisión de procesos cada 15 s) solo funciona si algún atajo de Steam abre un juego de Lutris; se vuelve a decidir cada vez que se escanea la biblioteca.
+
 ## 1.7.4 - 2026-12-13
 
 ### Cambios internos
