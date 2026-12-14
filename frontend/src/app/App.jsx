@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ApiError } from '#src/shared/lib/api.js';
 import { getConfig } from '#src/shared/api/config.js';
 import { getProfile } from '#src/shared/api/profile.js';
@@ -11,12 +11,14 @@ import { WatchSummary, useWatches, SyncPage as Sync } from '#src/modules/sync/in
 import { installedVersion, updatesApplicable } from '#src/shared/lib/updates.js';
 import { PushPrompt } from '#src/modules/notifications/index.js';
 import { LoginPage as Login } from '#src/modules/auth/index.js';
-import Settings from '#src/app/settings/SettingsPage.jsx';
-import { VersionsPage as Versions } from '#src/modules/versions/index.js';
 import { errText, initDefaultLang, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
 import { useTheme } from '#src/app/hooks/useTheme.js';
+
+// Ajustes y Versiones se descargan aparte, al entrar en ellas (fuera de la carga inicial).
+const Settings = lazy(() => import('#src/app/settings/SettingsPage.jsx'));
+const Versions = lazy(() => import('#src/modules/versions/index.js').then((m) => ({ default: m.VersionsPage })));
 
 // Pestañas: el id es estable; las etiquetas (completa y corta, para móvil) son claves `app.tab.<id>.full|short`.
 const TABS = ['sync', 'versions', 'settings'];
@@ -29,6 +31,7 @@ export default function App() {
   const [authed, setAuthed] = useState(null);
   const [noLogin, setNoLogin] = useState(false); // hub sin usuario ni contraseña (solo 127.0.0.1): aviso en Configuración > General y sin «Salir»
   const [tab, setTab] = useState('sync');
+  const [settingsSeen, setSettingsSeen] = useState(false); // Ajustes se monta en la primera visita y sigue montada (oculta) para conservar el borrador
   const [loaded, setLoaded] = useState({ version: '', config: { devices: {}, games: {} }, error: null });
   const [latest, setLatest] = useState(null); // última versión de config.yaml anunciada por el servidor (SSE)
   const [firstUse, setFirstUse] = useState(false); // sin dispositivos al entrar: Configuración abre en Biblioteca
@@ -38,6 +41,7 @@ export default function App() {
   const [showUpdate, setShowUpdate] = useState(false);
   const [profile, setProfile] = useState({ name: '', photo: null }); // nombre y foto (versión) del perfil; un fallo aquí nunca molesta
   const [theme, cycleTheme, effectiveTheme] = useTheme();
+  if (tab === 'settings' && !settingsSeen) setSettingsSeen(true);
   const config = loaded.config;
   const watch = useWatches(authed === true); // una sola consulta de vigilancia: cabecera y tarjetas de Sincronizar
 
@@ -140,6 +144,7 @@ export default function App() {
     }
   };
 
+  const loadingFallback = <div className="center muted">{t('common.loading')}</div>;
   if (authed === null) return <div className="center muted">{t('common.loading')}</div>;
   if (!authed) {
     return (
@@ -200,30 +205,38 @@ export default function App() {
           </Alert>
         )}
         <div hidden={tab !== 'settings'}>
-          <ErrorBoundary version={installedVersion(updates)}>
-            <Settings
-              visible={tab === 'settings'}
-              loaded={loaded}
-              stale={stale && dirty}
-              configError={loaded.error}
-              runtime={loaded.runtime}
-              platform={loaded.platform}
-              onApplied={(r) => {
-                setLoaded((l) => ({ ...l, version: r.version, config: r.config, error: null }));
-                setLatest(r.version);
-              }}
-              onReload={() => loadConfig()}
-              onDirty={setDirty}
-              updates={updates}
-              noLogin={noLogin}
-              onUpdates={setUpdates}
-              firstUse={firstUse}
-            />
-          </ErrorBoundary>
+          {settingsSeen && (
+            <ErrorBoundary version={installedVersion(updates)}>
+              <Suspense fallback={loadingFallback}>
+                <Settings
+                  visible={tab === 'settings'}
+                  loaded={loaded}
+                  stale={stale && dirty}
+                  configError={loaded.error}
+                  runtime={loaded.runtime}
+                  platform={loaded.platform}
+                  onApplied={(r) => {
+                    setLoaded((l) => ({ ...l, version: r.version, config: r.config, error: null }));
+                    setLatest(r.version);
+                  }}
+                  onReload={() => loadConfig()}
+                  onDirty={setDirty}
+                  updates={updates}
+                  noLogin={noLogin}
+                  onUpdates={setUpdates}
+                  firstUse={firstUse}
+                />
+              </Suspense>
+            </ErrorBoundary>
+          )}
         </div>
         <ErrorBoundary resetKey={tab} version={installedVersion(updates)}>
           {tab === 'sync' && <Sync config={config} watch={watch} onGoSettings={() => setTab('settings')} />}
-          {tab === 'versions' && <Versions config={config} onGoSettings={() => setTab('settings')} />}
+          {tab === 'versions' && (
+            <Suspense fallback={loadingFallback}>
+              <Versions config={config} onGoSettings={() => setTab('settings')} />
+            </Suspense>
+          )}
         </ErrorBoundary>
       </main>
       {installedVersion(updates) && <footer className="app-footer muted">Checkpoint {installedVersion(updates)}</footer>}
