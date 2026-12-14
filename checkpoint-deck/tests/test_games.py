@@ -621,3 +621,53 @@ def test_lutris_browse_start_vanishing_is_dropped(home, monkeypatch):
     monkeypatch.setattr(lu, "find_saves", vanish)
     out = cg.suggest_shortcut(home, 2389644016)
     assert out["browse_start"] == str(pfx)  # el ancestro que sí existe
+
+
+# ---- has_lutris_shortcut: lee cada shortcuts.vdf una sola vez
+def _lutris_vdf(*launch_opts):
+    import struct
+
+    body = b""
+    for n, (appid, lo) in enumerate(launch_opts):
+        e = b"\x02appid\x00" + struct.pack("<I", appid) + b"\x01AppName\x00X\x00" + b"\x01LaunchOptions\x00" + lo.encode() + b"\x00"
+        body += b"\x00" + str(n).encode() + b"\x00" + e + b"\x08"
+    return b"\x00shortcuts\x00" + body + b"\x08\x08"
+
+
+def _put_vdf(home, user, data):
+    (home / ".local/share/Steam/steamapps").mkdir(parents=True, exist_ok=True)
+    cfg = home / ".local/share/Steam/userdata" / user / "config"
+    cfg.mkdir(parents=True)
+    (cfg / "shortcuts.vdf").write_bytes(data)
+
+
+def test_has_lutris_shortcut_without_shortcuts(home):
+    assert cg.has_lutris_shortcut(home, [1]) is False
+    assert cg.has_lutris_shortcut(home, []) is False
+
+
+def test_has_lutris_shortcut_empty_launch_options(home):
+    _put_vdf(home, "111", _lutris_vdf((1, "")))
+    assert cg.has_lutris_shortcut(home, [1]) is False
+
+
+def test_has_lutris_shortcut_non_lutris(home):
+    _put_vdf(home, "111", _lutris_vdf((1, "--fullscreen")))
+    assert cg.has_lutris_shortcut(home, [1]) is False
+
+
+def test_has_lutris_shortcut_in_second_user(home):
+    _put_vdf(home, "111", _lutris_vdf((1, "--x")))
+    _put_vdf(home, "222", _lutris_vdf((2, "run net.lutris.Lutris lutris:rungameid/7")))
+    assert cg.has_lutris_shortcut(home, [1, 2]) is True
+
+
+def test_has_lutris_shortcut_parses_each_file_once(home, monkeypatch):
+    import checkpoint_shortcuts as sc
+
+    _put_vdf(home, "111", _lutris_vdf((1, "--x"), (2, "--y"), (3, "--z")))
+    calls = []
+    real = sc.parse_shortcuts
+    monkeypatch.setattr(sc, "parse_shortcuts", lambda raw: calls.append(1) or real(raw))
+    assert cg.has_lutris_shortcut(home, [1, 2, 3]) is False
+    assert len(calls) == 1

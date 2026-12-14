@@ -507,6 +507,7 @@ def test_procwatch_event_dropped_when_plugin_outdated(fake_decky, scripthub, tmp
 
 def test_unload_stops_procwatch(fake_decky, tmp_path, monkeypatch):
     p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch, with_key=False)
+    lutris_world(tmp_path)  # procwatch solo arranca con un atajo de Lutris
 
     async def go():
         await p._main()
@@ -515,3 +516,110 @@ def test_unload_stops_procwatch(fake_decky, tmp_path, monkeypatch):
         return task
 
     assert asyncio.run(go()).done()
+
+
+# ---- procwatch solo en marcha si hay atajos de Lutris en Steam
+def procwatch_running(p):
+    t = p.procwatch._task
+    return t is not None and not t.done()
+
+
+async def wait_procwatch(p, running):
+    for _ in range(200):
+        if procwatch_running(p) == running:
+            return True
+        await asyncio.sleep(0.01)
+    return False
+
+
+def test_procwatch_not_started_without_lutris_shortcut(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch, with_key=False)
+    lutris_world(tmp_path, with_shortcut=False)
+
+    async def go():
+        await p._main()
+        r = procwatch_running(p)
+        await p._unload()  # no falla aunque nunca arrancara
+        return r
+
+    assert asyncio.run(go()) is False
+
+
+def test_procwatch_started_with_lutris_shortcut(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch, with_key=False)
+    lutris_world(tmp_path)
+
+    async def go():
+        await p._main()
+        r = procwatch_running(p)
+        await p._unload()
+        return r, procwatch_running(p)
+
+    assert asyncio.run(go()) == (True, False)
+
+
+def test_procwatch_follows_rescans(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch, with_key=False)
+    lutris_world(tmp_path)
+    vdf = tmp_path / "deckhome/.local/share/Steam/userdata/111/config/shortcuts.vdf"
+    saved = vdf.read_bytes()
+
+    async def go():
+        await p._main()
+        first = procwatch_running(p)
+        vdf.unlink()
+        await asyncio.to_thread(p._scan)
+        stopped = await wait_procwatch(p, False)
+        vdf.write_bytes(saved)
+        await asyncio.to_thread(p._scan)
+        restarted = await wait_procwatch(p, True)
+        await p._unload()
+        return first, stopped, restarted
+
+    assert asyncio.run(go()) == (True, True, True)
+
+
+def test_procwatch_scan_failure_does_not_break_load(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch, with_key=False)
+    lutris_world(tmp_path)
+    import checkpoint_steam
+
+    def boom(*a, **k):
+        raise OSError("disco roto")
+
+    monkeypatch.setattr(checkpoint_steam, "scan_games", boom)
+
+    async def go():
+        await p._main()
+        r = procwatch_running(p)
+        await p._unload()
+        return r
+
+    assert asyncio.run(go()) is False
+
+
+def test_procwatch_remove_then_add_shortcut_in_same_tick_keeps_it_running(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch, with_key=False)
+    lutris_world(tmp_path)
+
+    async def go():
+        await p._main()
+        first = procwatch_running(p)
+        p._has_lutris = False
+        p._sync_procwatch()  # quitar el atajo...
+        p._has_lutris = True
+        p._sync_procwatch()  # ...y volver a ponerlo antes de que el bucle ceda
+        await asyncio.sleep(0.05)
+        r = procwatch_running(p)
+        await p._unload()
+        return first, r
+
+    assert asyncio.run(go()) == (True, True)
+
+
+def test_scan_without_loop_does_not_fail(fake_decky, tmp_path, monkeypatch):
+    p = make_plugin(fake_decky, "http://127.0.0.1:9", tmp_path, monkeypatch, with_key=False)
+    lutris_world(tmp_path)
+    p.pairing = type("P", (), {"key": lambda self: None})()
+    assert p._loop is None and p._closing is False
+    p._scan()  # sin bucle: no programa nada

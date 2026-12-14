@@ -197,6 +197,16 @@ def lutris_shortcut_appid(home: Path, row_id: int, shortcut_appids: Sequence[int
     return None
 
 
+def has_lutris_shortcut(home: Path, shortcut_appids: Sequence[int]) -> bool:
+    """Si algún atajo de Steam (de `shortcut_appids`) tiene `LaunchOptions` de Lutris (`lutris:rungameid/<id>`). Solo lectura."""
+    wanted = set(shortcut_appids)
+    return any(
+        sh.appid in wanted and checkpoint_lutris.parse_game_id(sh.launch_options or "") is not None
+        for root in checkpoint_steam.find_steam_roots(Path(home))
+        for sh in checkpoint_shortcuts.iter_root_shortcuts(root)
+    )
+
+
 def describe_failure(e: Exception) -> Dict[str, Any]:
     """Fallo de una llamada al hub como dict para la interfaz: `{ok: False, error, error_params, error_detail}`."""
     detail = describe_error(e)

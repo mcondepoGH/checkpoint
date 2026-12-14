@@ -219,3 +219,27 @@ def test_run_and_close(root, clock):
 
     w = asyncio.run(go())
     assert got == ["open"] and w._task.done()
+
+
+def test_stop_is_sync_and_start_after_stop_creates_new_task(root, clock):
+    async def go():
+        w = pw.ProcWatch(on_event=None, proc_root=root, clock=clock, interval=0.01)
+        assert not w.running
+        w.start()
+        first = w._task
+        assert w.running
+        w.stop()
+        assert not w.running and w._task is None
+        w.start()  # sin ceder al bucle entre stop y start: la tarea nueva sobrevive
+        await asyncio.sleep(0.03)
+        alive = w.running and w._task is not first
+        await w.close()
+        return first.cancelled() or first.done(), alive, w.running
+
+    assert asyncio.run(go()) == (True, True, False)
+
+
+def test_stop_without_start_is_harmless(root, clock):
+    w = pw.ProcWatch(on_event=None, proc_root=root, clock=clock)
+    w.stop()
+    assert not w.running

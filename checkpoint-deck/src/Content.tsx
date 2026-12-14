@@ -6,6 +6,7 @@ import { CrashNotices } from "./components/CrashNotices";
 import { BannerList, TabBar, showToast } from "./components/ui";
 import { capture } from "./events/capture";
 import { trackPairing } from "./state/pairing";
+import { subscribe } from "./state/tick";
 import { runningApps, setShared, shared, useShared } from "./state/shared";
 import { cancelAll, startAll, useSync, waitIdle } from "./state/sync";
 import { GamesTab } from "./tabs/GamesTab";
@@ -54,8 +55,7 @@ export function Content() {
   // El panel consulta el estado cada segundo mientras está abierto (la vinculación avanza en main.py)
   useEffect(() => {
     refresh().catch(capture("estado de la vinculación"));
-    const t = setInterval(() => refresh().catch(capture("estado de la vinculación")), 1000);
-    return () => clearInterval(t);
+    return subscribe(() => refresh().catch(capture("estado de la vinculación")));
   }, [refresh]);
 
   useEffect(() => {

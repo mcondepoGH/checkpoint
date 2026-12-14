@@ -29,7 +29,7 @@ from checkpoint_hub import (
 )
 from checkpoint_auto import AutoRunner, AutoSync, Notices
 from checkpoint_client import refresh_library as hub_refresh_library
-from checkpoint_games import GameTools, check_folder, lutris_shortcut_appid, suggest_path, suggest_shortcut, verify_applied
+from checkpoint_games import GameTools, check_folder, has_lutris_shortcut, lutris_shortcut_appid, suggest_path, suggest_shortcut, verify_applied
 from checkpoint_jobs import Jobs
 from checkpoint_lutris_api import LutrisSteamLookup
 from checkpoint_procwatch import ProcWatch
@@ -51,6 +51,8 @@ DIAG_MAX_PER_WINDOW = 20  # líneas de eventos crudos distintos permitidas por v
 
 class Plugin:
     pairing: Pairing
+    _loop: Optional["asyncio.AbstractEventLoop"] = None  # bucle de eventos del plugin (lo fija `_main`)
+    _closing = False  # `_unload` en curso: procwatch ya no se arranca
     _compat: Optional[str] = None  # última compatibilidad vista en un ping: `plugin_outdated` bloquea la sincronización
 
     def _log(self, msg: str) -> None:
@@ -61,6 +63,7 @@ class Plugin:
         self.pairing = Pairing(decky.DECKY_PLUGIN_SETTINGS_DIR, log=self._log)
         self._installed: List[Any] = []  # (appid, nombre) de la última búsqueda en Steam (juegos y atajos)
         self._offered: Dict[int, Set[str]] = {}  # appid -> carpetas que `suggest_game` ofreció (existían al ofrecerlas)
+        self._has_lutris = False  # hay algún atajo de Steam con LaunchOptions de Lutris
         self._shortcut_ids: Set[int] = set()  # cuáles de esos appids son atajos de Steam
         self.saves = SaveSuggester(  # manifiesto propio de rutas de guardado
             decky.DECKY_PLUGIN_SETTINGS_DIR,
@@ -91,13 +94,19 @@ class Plugin:
         )
         self.auto_runner = AutoRunner(self.auto, log=self._log)
         self.auto_runner.start()
-        # Modo escritorio: Steam no avisa, así que se vigilan los juegos de Lutris por /proc
+        # Modo escritorio: Steam no avisa, así que se vigilan los juegos de Lutris por /proc. Solo si hay algún atajo
+        # de Lutris en Steam: `_scan` (en hilo) calcula `_has_lutris` y `_sync_procwatch` (en el bucle) arranca o para.
         self.procwatch = ProcWatch(self._procwatch_event, log=self._log)
-        self.procwatch.start()
+        self._loop = asyncio.get_running_loop()
+        try:
+            await asyncio.to_thread(self._scan)
+        except Exception as e:  # sin escaneo, procwatch se queda parado y el plugin carga igual
+            self._log(f"procwatch: no se pudo escanear Steam ({type(e).__name__}); parado")
         decky.logger.info("Checkpoint: plugin iniciado")
 
     async def _unload(self) -> None:
         # Cancela la vinculación en curso: sin tareas colgadas tras descargar el plugin
+        self._closing = True
         await self.procwatch.close()
         await self.auto_runner.close()
         await self.jobs.close()
@@ -207,7 +216,24 @@ class Plugin:
 
     def _scan(self):
         self._installed, self._shortcut_ids = checkpoint_steam.scan_games(log=self._log)
+        self._has_lutris = has_lutris_shortcut(Path.home(), sorted(self._shortcut_ids))
+        if self._loop is not None:  # corre en un hilo: start/stop de procwatch se aplican en el bucle de eventos
+            try:
+                self._loop.call_soon_threadsafe(self._sync_procwatch)
+            except RuntimeError:  # bucle ya cerrado
+                pass
         return self._installed
+
+    def _sync_procwatch(self) -> None:
+        """En el bucle de eventos: arranca o para procwatch según `_has_lutris`, y deja una línea de log si cambia."""
+        if self._closing or self._has_lutris == self.procwatch.running:
+            return
+        if self._has_lutris:
+            self.procwatch.start()
+            self._log("procwatch: en marcha (hay atajos de Lutris)")
+        else:
+            self.procwatch.stop()
+            self._log("procwatch: parado (sin atajos de Lutris)")
 
     def _scan_and_send(self):
         return hub_refresh_library(self.pairing.hub_url, self.pairing.key(), self._scan, log=self._log)

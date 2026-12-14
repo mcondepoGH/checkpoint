@@ -123,9 +123,19 @@ class ProcWatch:
                 self._log(f"procwatch: fallo en el barrido ({type(e).__name__})")
             await asyncio.sleep(self._interval)
 
+    @property
+    def running(self) -> bool:
+        return self._task is not None and not self._task.done()
+
     def start(self) -> None:
-        if self._task is None or self._task.done():
+        if not self.running:
             self._task = asyncio.get_running_loop().create_task(self._run())
+
+    def stop(self) -> None:
+        """Para el vigilante sin esperar: un `start()` posterior crea una tarea nueva (sin carrera con la cancelación)."""
+        if self._task is not None:
+            self._task.cancel()
+            self._task = None
 
     async def close(self) -> None:
         t = self._task

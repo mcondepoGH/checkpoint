@@ -14,7 +14,7 @@ import os
 import struct
 import zlib
 from pathlib import Path
-from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
+from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 MAX_GAMES = 5000  # igual que `MAX_GAMES` del hub
 MAX_NAME = 200  # igual que `MAX_NAME` del hub
@@ -167,14 +167,14 @@ def scan_shortcuts(
     return list(seen.items())
 
 
-def find_launch_options(root: Path, appid: int) -> Optional[str]:
-    """`LaunchOptions` del atajo con ese `appid` en cualquiera de los usuarios de una raíz de Steam (None si no hay
-    atajo con ese número; "" si no trae opciones). Solo lectura; un fichero ilegible o corrupto se salta."""
+def iter_root_shortcuts(root: Path) -> Iterator[Shortcut]:
+    """Atajos de todos los usuarios de una raíz de Steam, parseando cada `shortcuts.vdf` una sola vez. Solo lectura;
+    un fichero ilegible o corrupto se salta."""
     userdata = Path(root) / "userdata"
     try:
         users = sorted(x for x in os.listdir(userdata) if x.isascii() and x.isdigit())
     except OSError:
-        return None
+        return
     for u in users:
         raw = _read(userdata / u / "config" / "shortcuts.vdf")
         if raw is None:
@@ -183,7 +183,13 @@ def find_launch_options(root: Path, appid: int) -> Optional[str]:
             items = parse_shortcuts(raw)
         except ShortcutsError:
             continue
-        for sh in items:
-            if sh.appid == appid:
-                return sh.launch_options
+        yield from items
+
+
+def find_launch_options(root: Path, appid: int) -> Optional[str]:
+    """`LaunchOptions` del atajo con ese `appid` en cualquiera de los usuarios de una raíz de Steam (None si no hay
+    atajo con ese número; "" si no trae opciones). Solo lectura; un fichero ilegible o corrupto se salta."""
+    for sh in iter_root_shortcuts(root):
+        if sh.appid == appid:
+            return sh.launch_options
     return None

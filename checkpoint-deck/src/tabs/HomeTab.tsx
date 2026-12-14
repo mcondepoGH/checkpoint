@@ -6,6 +6,7 @@ import { Bar, LongText, MUTED, RunList, StatusBadge, WRAP } from "../components/
 import { getLastNotice } from "../events/autosync";
 import { capture } from "../events/capture";
 import { setShared } from "../state/shared";
+import { subscribe } from "../state/tick";
 import { FIRST_CHECKING, FIRST_TEXT, FIRST_TITLE, HOME_CONNECTION, HOME_HUB, HOME_LAST_SYNC, HOME_NEVER_SYNCED, HOME_PENDING_NONE, HOME_SEE_SUGGESTIONS, HOME_UNCONF_HELP, HOME_UNCONF_TITLE, SYNC_ALL, SYNC_CANCEL, SYNC_PER_GAME, SYNC_PROGRESS_TITLE, SYNC_REST, VER_CHECKING, lastNoticeText, pendingParts } from "../texts";
 import { describe, describePing, progressText } from "../utils/describe";
 import { canSyncRest, conflictGames, countStates, errorGames, homeStatus, latestSync, progressRows, syncBlockReason, whenText } from "../utils/panel";
@@ -72,8 +73,7 @@ export function HomeTab({ ctx, form }: { ctx: Ctx; form: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(getLastNotice());
   useEffect(() => {
-    const t = setInterval(() => setNotice(getLastNotice()), 1000);
-    return () => clearInterval(t);
+    return subscribe(() => setNotice(getLastNotice()));
   }, []);
   const check = async () => {
     setBusy(true);

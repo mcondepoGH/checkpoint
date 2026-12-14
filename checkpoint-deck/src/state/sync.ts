@@ -7,12 +7,13 @@ import { capture } from "../events/capture";
 import { BANNER, HOME_STATUS, SYNC_CANCELLED_TOAST, SYNC_CUT_TOAST, summaryToast } from "../texts";
 import { Level, summaryLevel, tally } from "../utils/panel";
 import { setShared } from "./shared";
+import { subscribe } from "./tick";
 
 // ---- «Sincronizar todo»: resultado al terminar (toast y banner), aunque el panel esté cerrado ----
-let runWatch: ReturnType<typeof setInterval> | null = null;
+let runWatch: (() => void) | null = null;
 let userCancelled = false;
 export function stopRunWatch(): void {
-  if (runWatch) clearInterval(runWatch);
+  if (runWatch) runWatch();
   runWatch = null;
 }
 function finishRun(s: SyncState): void {
@@ -42,7 +43,7 @@ function finishRun(s: SyncState): void {
 }
 function watchRun(): void {
   if (runWatch) return;
-  runWatch = setInterval(() => {
+  runWatch = subscribe(() => {
     getSyncState()
       .then((s) => {
         if (s.running) return;
@@ -50,7 +51,7 @@ function watchRun(): void {
         finishRun(s);
       })
       .catch(capture("seguimiento de la sincronización"));
-  }, 1000);
+  });
 }
 const LEVEL_KIND: Record<Level, ToastKind> = { ok: "ok", info: "info", warn: "warn", error: "error" };
 /** Lanza `sync_all` (también «los demás juegos»: el backend deja el juego abierto como «game_running», que no cuenta como error). */
@@ -91,8 +92,7 @@ export function useSync(enabled: boolean): [SyncState | null, (s: SyncState) => 
       }
     };
     poll().catch(capture("estado de los juegos"));
-    const t = setInterval(() => poll().catch(capture("estado de los juegos")), 1000);
-    return () => clearInterval(t);
+    return subscribe(() => poll().catch(capture("estado de los juegos")));
   }, [enabled]);
   return [sync, setSync, mounted];
 }
