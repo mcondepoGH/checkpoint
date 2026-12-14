@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 2.14.2-rc.1 (2026-12-14)
+
+Versión preliminar. Incluye el cliente 0.4.1-rc.1. El plugin de la Deck sigue en 1.7.4.
+
+### Arreglos
+
+- Cliente 0.4.1-rc.1: `checkpoint-client link` sobre un equipo ya vinculado comprueba con el hub la clave guardada. Si el hub la rechaza (clave revocada o regenerada, o dispositivo borrado o sin clave), vincula de nuevo sin pedir `--force`; si vale, lo dice y termina sin error. Al reinstalar en Windows con la casilla de vincular marcada, el instalador ya no avisa «No se pudo vincular con el hub» por una vinculación anterior.
+
 ## 2.14.1 (2026-12-13)
 
 Incluye el plugin de la Deck 1.7.4. El cliente sigue en 0.4.0.
