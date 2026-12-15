@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 1.7.6-rc.1 - 2026-12-15
+
+Versión preliminar.
+
+### Correcciones
+
+- Los textos del panel ya no parten palabras por cualquier letra (salía «f icheros» o «sug eridas»); solo se cortan direcciones y rutas que no caben.
+
 ## 1.7.5 - 2026-12-15
 
 Consolida la versión preliminar 1.7.5-rc.1.

@@ -1,5 +1,17 @@
 # Cambios
 
+## 2.14.5-rc.1 (2026-12-15)
+
+Versión preliminar. El cliente sigue en 0.4.2; el plugin de la Deck pasa a 1.7.6-rc.1.
+
+### Correcciones
+
+- Plugin de la Deck: los textos del panel ya no parten palabras por cualquier letra (salía «f icheros» o «sug eridas»); solo se cortan direcciones y rutas que no caben.
+
+### Desarrollo
+
+- Banco de pruebas visual del panel de la Deck: se ve en el navegador del PC con datos inventados y situaciones preparadas, sin Deck. Solo para desarrollo: no entra en la imagen ni en el plugin.
+
 ## 2.14.4 (2026-12-15)
 
 Consolida las versiones preliminares 2.14.4-rc.1 y 2.14.4-rc.2. El cliente pasa a 0.4.2 y el plugin de la Deck a 1.7.5.
