@@ -30,7 +30,7 @@ Commits en español, uno por punto lógico, sin líneas de atribución, sin push
 1. Haz squash local de la rama (permiso permanente para squash local).
 2. PARADA 2: popup «¿saco rc?».
 3. Si acepta: skills `checkpoint-release` y `repo-warden:release-flow` (rc, `tag-check.sh`, orden de commit, tag y push según ellas).
-4. Tras el rc, mueve la tarjeta a To test con pasos de prueba concretos (skill `repo-warden:warden-tasks-management`).
+4. Tras el rc, mueve la tarjeta a To test según «Al pasar a To test» de `repo-warden:warden-tasks-management`.
 
 ## e) Publicación final
 

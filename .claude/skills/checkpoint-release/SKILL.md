@@ -40,6 +40,8 @@ En `checkpoint-deck/`: `pytest -q` (sin `--basetemp` en `/dev/shm`), `for f in t
 
 ## Tras publicar
 
-1. CI del commit: `ci-status.sh mcondepoGH/checkpoint <sha> 45`, de `repo-warden:release-flow` (`${CLAUDE_PLUGIN_ROOT}/skills/release-flow/scripts/ci-status.sh`; si la variable no existe, búscalo con `find / -name ci-status.sh -path '*release-flow*'`).
-2. Limpieza de ramas con `branch-report.sh` (misma carpeta `scripts/`).
-3. Tablero: skill `repo-warden:warden-tasks-management`.
+CI, limpieza de ramas y tablero: según `repo-warden:release-flow`. Lo propio de Checkpoint:
+
+- Repositorio `mcondepoGH/checkpoint`, tope de 45 min.
+- `ci-status.sh` con `--expect-branches main,vX.Y.Z`. Si la rc no va a main: `--expect-branches vX.Y.Z-rc.N` (o la rama que empujaste).
+- Ruta del script: `${CLAUDE_PLUGIN_ROOT}/skills/release-flow/scripts/ci-status.sh`. Si esa variable no está, la versión más reciente en caché: `ls -d ~/.claude/plugins/cache/repo-warden/repo-warden/*/skills/release-flow/scripts/ci-status.sh | sort -V | tail -1`.
