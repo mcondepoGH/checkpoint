@@ -1,5 +1,20 @@
 # Cambios
 
+## 2.14.5-rc.2 (2026-12-15)
+
+Versión preliminar. El cliente sigue en 0.4.2; el plugin de la Deck pasa a 1.7.6-rc.2.
+
+### Mejoras
+
+- Plugin de la Deck: tamaños de letra coherentes en todo el panel (título, subtítulo, texto, ayuda, etiqueta y código), con solo dos grosores.
+- Plugin de la Deck: el contador de las pestañas va junto a su nombre, y las pestañas bloqueadas se leen bien y llevan un candado con «Disponible al vincular la Deck».
+- Plugin de la Deck: el error de un juego sale una sola vez, en su tarjeta, y la última sincronización ocupa una línea.
+- Plugin de la Deck: el código de emparejamiento cabe en una línea.
+
+### Correcciones
+
+- Plugin de la Deck: «Probar conexión» ya no se queda en «Comprobando…» si la prueba falla.
+
 ## 2.14.5-rc.1 (2026-12-15)
 
 Versión preliminar. El cliente sigue en 0.4.2; el plugin de la Deck pasa a 1.7.6-rc.1.

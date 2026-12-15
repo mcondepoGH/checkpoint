@@ -2,6 +2,21 @@
 
 ## Sin publicar
 
+## 1.7.6-rc.2 - 2026-12-15
+
+Versión preliminar.
+
+### Mejoras
+
+- Tamaños de letra coherentes en todo el panel (título, subtítulo, texto, ayuda, etiqueta y código), con solo dos grosores.
+- El contador de las pestañas va junto a su nombre; las pestañas bloqueadas se leen bien y llevan un candado con «Disponible al vincular la Deck».
+- El error de un juego sale una sola vez, en su tarjeta (si la pliegas, vuelve el aviso general), y la última sincronización ocupa una línea.
+- El código de emparejamiento cabe en una línea.
+
+### Correcciones
+
+- «Probar conexión» ya no se queda en «Comprobando…» si la prueba falla.
+
 ## 1.7.6-rc.1 - 2026-12-15
 
 Versión preliminar.
