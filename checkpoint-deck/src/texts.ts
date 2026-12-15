@@ -427,6 +427,7 @@ export const TAB_ORDER: TabId[] = ["home", "games", "sugg", "pend", "set", "ver"
 export const TAB_DOT_ATTENTION = "requiere atención";
 export const TAB_DOT_UPDATE = "actualización disponible";
 export const tabDotCount = (n: number): string => (n === 1 ? "1 pendiente" : `${n} pendientes`);
+export const LOCKED_TAB_LABEL = "Disponible al vincular la Deck";
 export const TABS_HINT = "L1 / R1 cambian de sección";
 
 // Estado del dispositivo (insignia con forma, color y texto; la forma no depende del color)
@@ -495,7 +496,8 @@ export const NEED_LINK = "Primero vincula la Deck con el hub.";
 export const SYNC_ALL = "Sincronizar todo";
 export const SYNC_REST = "Sincronizar los demás juegos";
 export const SYNC_PROGRESS_TITLE = "Sincronizando";
-export const SYNC_CANCEL = "Cancelar";
+export const CANCEL = "Cancelar";
+export const SYNC_CANCEL = CANCEL;
 export const SYNC_PER_GAME = "Por juego";
 export const SYNC_ROW = { done_up: "✓ subido", done_down: "✓ bajado", done_ok: "✓ al día", run: "… en curso", wait: "· en espera", fail: "✕ error", conflict: "! conflicto", skip: "· abierto: se sincroniza al cerrar", left: "· sin sincronizar" } as const;
 export const SYNC_BLOCKED = {
@@ -579,7 +581,6 @@ export const LINKED_TOAST = "Deck vinculada con el hub correctamente";
 
 // «Juegos en el hub» (tarjetas)
 export const GAME_FOLDER = "Carpeta configurada";
-export const GAME_LAST_SYNC = (when: string): string => `Última sincronización: ${when}`;
 export const GAME_OPEN_HINT = "Se sincroniza solo al cerrar el juego.";
 export const GAME_DETAIL = "Ver detalle";
 export const GAME_BACK = "Volver";
@@ -668,6 +669,7 @@ export const VER_AVAILABLE = "Disponible";
 export const VER_PLUGIN = "Versión del plugin";
 export const VER_CHECK = "Buscar actualizaciones";
 export const VER_CHECKING = "Comprobando…";
+export const CONN_CHECK = "Probar conexión";
 export const VER_HOW = "Cómo actualizar";
 export const VER_NOT_SELF = "El plugin no se instala solo: lo hace Decky con «Instalar plugin desde URL».";
 export const VER_AUTO_TOAST = (latest: string): string => fit("Hay una versión nueva: ", latest);

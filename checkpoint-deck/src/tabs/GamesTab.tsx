@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { ButtonItem, ConfirmModal, DialogButton, Field, PanelSection, PanelSectionRow, ToggleField, showModal } from "@decky/ui";
+import { ButtonItem, DialogButton, Field, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 import { changeGamePath, folderInfo, gameDetail, getGamePaths, getSyncState, ignoreSuggestion, listGames, refreshLibrary, resolveConflict, setGameEnabled, suggestChanges, syncGame } from "../api/callables";
 import { ChangedItem, GameDetailData, GameRow } from "../api/types";
-import { MONO, MUTED, StatusBadge, TONE_COLOR, WRAP, showToast } from "../components/ui";
+import { RunCard, SyncBlock } from "../components/SyncCards";
+import { BadgeField, Callout, LINE, Note, MUTED, PathRow, SPACE, StatusBadge, TYPE, WRAP, confirm, showToast } from "../components/ui";
 import { capture, pickerListeners } from "../events/capture";
-import { CHANGED_IGNORE, CHANGED_TITLE, CHANGED_USE, CHANGE_FOLDER, CHANGE_FOLDER_HELP, CHANGE_UNDO, CHECK_HELP, CHECK_LABEL, DETAIL_ERROR, DETAIL_FOLDER_MISSING, DETAIL_HISTORY_NOTE, DETAIL_LAST_COPY, DETAIL_LOADING, DETAIL_NO_COPY, DETAIL_SIZE, FOLDER_CHANGED_TOAST, FOLDER_RESTORED_TOAST, GAMES_INTRO, GAME_BACK, GAME_DETAIL, GAME_ENABLED, GAME_ENABLED_HELP, GAME_FOLDER, GAME_LAST_SYNC, GAME_OPEN_HINT, NewFolderInfo, OPEN_NOW, PICKER_FAIL_DETAIL, RESOLVE_DEVICE_LABEL, RESOLVE_HELP, RESOLVE_HUB_LABEL, SEARCH_HELP, SEARCH_LABEL, SYNC_ALL, TOGGLE_HELP, changeConfirm, changeError, filesText, formatDate, formatSize, gameError, newFolderInfoOf, resolveConfirm, syncError } from "../texts";
+import { CHANGED_IGNORE, CHANGED_TITLE, CHANGED_USE, CHANGE_FOLDER, CHANGE_FOLDER_HELP, CHANGE_UNDO, CHECK_HELP, CHECK_LABEL, DETAIL_ERROR, DETAIL_FOLDER_MISSING, DETAIL_HISTORY_NOTE, DETAIL_LAST_COPY, DETAIL_LOADING, DETAIL_NO_COPY, DETAIL_SIZE, FOLDER_CHANGED_TOAST, FOLDER_RESTORED_TOAST, GAMES_INTRO, GAME_BACK, GAME_DETAIL, GAME_ENABLED, GAME_ENABLED_HELP, GAME_FOLDER, GAME_OPEN_HINT, NewFolderInfo, OPEN_NOW, PICKER_FAIL_DETAIL, RESOLVE_DEVICE_LABEL, RESOLVE_HELP, RESOLVE_HUB_LABEL, SEARCH_HELP, SEARCH_LABEL, SYNC_ALL, TOGGLE_HELP, changeConfirm, changeError, filesText, formatDate, formatSize, gameError, newFolderInfoOf, resolveConfirm, syncError } from "../texts";
 import { browseFolder } from "../utils/browse";
 import { gameText, lastText } from "../utils/describe";
-import { FolderChanges, changeFolderBlock, gameBadge, gameExpanded, syncBlockReason, whenText } from "../utils/panel";
-import { RunCard, SyncBlock } from "./HomeTab";
+import { FolderChanges, canSync, changeFolderBlock, errorOnCard, gameBadge, gameExpanded, syncBlockReason, whenText } from "../utils/panel";
 import { Ctx } from "./ctx";
 
 // ---- Juegos ----
@@ -56,17 +56,9 @@ async function applyFolder(g: { id: string; name: string }, path: string, opts: 
 /** Modal de confirmación del cambio de carpeta; al aceptar se aplica. `info`: lo que se sabe de la carpeta nueva (sugerida, o medida con `folder_info`). */
 function askFolder(g: { id: string; name: string }, current: string | null, next: string, fromSuggestion: boolean, info?: NewFolderInfo): void {
   const c = changeConfirm(g.name, current, next, info);
-  showModal(
-    <ConfirmModal
-      strTitle={c.title}
-      strDescription={c.description}
-      strOKButtonText={c.ok}
-      strCancelButtonText="Cancelar"
-      onOK={() => {
-        applyFolder(g, next, { fromSuggestion }).catch(capture("cambiar la carpeta del juego"));
-      }}
-    />,
-  );
+  confirm(c, () => {
+    applyFolder(g, next, { fromSuggestion }).catch(capture("cambiar la carpeta del juego"));
+  });
 }
 const suggestedInfo = (c: ChangedItem): NewFolderInfo | undefined => (typeof c.files === "number" ? { size: c.size, files: c.files, mtime: c.mtime } : undefined);
 
@@ -120,26 +112,22 @@ function GameDetail({ ctx, g, changed, current, onBack, onIgnore, toggle }: { ct
   };
   const badge = gameBadge(g.state, g.enabled);
   const f = d?.folder;
-  const can = !busy && g.enabled && ctx.playing !== g.name && !syncBlockReason({ ...ctx.gate, playing: null }) && ["unknown", "up_to_date", "upload", "download", "error"].includes(g.state);
+  const can = canSync(g, busy, ctx.playing, ctx.gate);
   return (
     <>
       <PanelSection title={g.name}>
-        <PanelSectionRow>
-          <Field label={badge.label} description={g.enabled ? gameText(g) : "Desactivado"} focusable>
-            <StatusBadge badge={badge} />
-          </Field>
-        </PanelSectionRow>
+        <BadgeField badge={badge} description={g.enabled ? gameText(g) : "Desactivado"} />
         <PanelSectionRow>
           <ToggleField label={GAME_ENABLED} description={GAME_ENABLED_HELP} checked={g.enabled} disabled={busy} onChange={(on: boolean) => toggle(g, on)} />
         </PanelSectionRow>
       </PanelSection>
       <PanelSection title={GAME_FOLDER}>
         <PanelSectionRow>
-          <div style={MONO}>{d?.path ?? "—"}</div>
+          <PathRow path={d?.path ?? "—"} />
         </PanelSectionRow>
-        {!d && !failed && <PanelSectionRow>{DETAIL_LOADING}</PanelSectionRow>}
-        {failed && <PanelSectionRow>{DETAIL_ERROR}</PanelSectionRow>}
-        {d && f && !f.exists && <PanelSectionRow>{DETAIL_FOLDER_MISSING}</PanelSectionRow>}
+        {!d && !failed && <Note kind="status">{DETAIL_LOADING}</Note>}
+        {failed && <Note kind="error">{DETAIL_ERROR}</Note>}
+        {d && f && !f.exists && <Note kind="info">{DETAIL_FOLDER_MISSING}</Note>}
         {f?.exists && (
           <PanelSectionRow>
             <Field label={DETAIL_SIZE} focusable>
@@ -168,11 +156,10 @@ function GameDetail({ ctx, g, changed, current, onBack, onIgnore, toggle }: { ct
       {changed && (
         <PanelSection>
           <PanelSectionRow>
-            <div style={{ ...WRAP, borderLeft: `4px solid ${TONE_COLOR.info}`, paddingLeft: 8 }}>
-              <b>{CHANGED_TITLE}</b>
-              <div style={MONO}>{changed.path}</div>
+            <Callout tone="info" title={CHANGED_TITLE}>
+              <PathRow path={changed.path} />
               <div style={MUTED}>{`${formatSize(changed.size)} · ${filesText(changed.files)} · ${formatDate(changed.mtime)}`}</div>
-            </div>
+            </Callout>
           </PanelSectionRow>
           <PanelSectionRow>
             <ButtonItem layout="below" disabled={block.disabled} description={block.hint ?? undefined} onClick={() => askFolder(g, here, changed.path, true, suggestedInfo(changed))}>
@@ -205,14 +192,10 @@ function GameDetail({ ctx, g, changed, current, onBack, onIgnore, toggle }: { ct
           </PanelSectionRow>
         )}
         {pickerFailed && (
-          <PanelSectionRow>
-            <div role="alert" style={WRAP}>{PICKER_FAIL_DETAIL}</div>
-          </PanelSectionRow>
+          <Note kind="error">{PICKER_FAIL_DETAIL}</Note>
         )}
         {folders.errorOf(g.id) && (
-          <PanelSectionRow>
-            <div role="alert" style={WRAP}>{folders.errorOf(g.id)}</div>
-          </PanelSectionRow>
+          <Note kind="error">{folders.errorOf(g.id)}</Note>
         )}
         <PanelSectionRow>
           <ButtonItem layout="below" onClick={onBack}>
@@ -239,6 +222,8 @@ export function GamesTab({ ctx }: { ctx: Ctx }) {
   });
   const [, setTick] = useState(0); // repinta al plegar o desplegar (el estado vive en `gameOpen`)
   const busy = sync.running;
+  // El error general que es el de un juego ya sale en la tarjeta de ese juego: no se repite en la fila general
+  const onCard = errorOnCard(sync.games, sync.error, sync.error_params, (g) => gameExpanded(g, gameOpen.get(g.id)));
 
   // Carpetas configuradas (se piden aparte: el estado de la tarea no lleva rutas) y carpetas distintas sugeridas
   const ids = sync.games.map((g) => g.id).join(",");
@@ -302,28 +287,19 @@ export function GamesTab({ ctx }: { ctx: Ctx }) {
   // Conflicto de datos: pide confirmar (el cambio sobrescribe un lado) y entonces resuelve y sincroniza al momento
   const askResolve = (g: GameRow, winner: "hub" | "device") => {
     const c = resolveConfirm(winner, g.name);
-    showModal(
-      <ConfirmModal
-        strTitle={c.title}
-        strDescription={c.description}
-        strOKButtonText={c.ok}
-        strCancelButtonText="Cancelar"
-        onOK={() => {
-          ctx.run(() => resolveConflict(g.id, winner))();
-        }}
-      />,
-    );
+    confirm(c, () => {
+      ctx.run(() => resolveConflict(g.id, winner))();
+    });
   };
 
   const open = detail ? sync.games.find((g) => g.id === detail) : undefined;
   if (open) return <GameDetail ctx={ctx} g={open} changed={changes[open.id]} current={paths[open.id] ?? null} onBack={() => setDetail(null)} onIgnore={ignore} toggle={toggle} />;
 
   // Con un juego abierto solo ese no se sincroniza a mano (se sincroniza solo al cerrarlo); el resto sí
-  const canSync = (g: GameRow) => !busy && g.enabled && ctx.playing !== g.name && !syncBlockReason({ ...ctx.gate, playing: null }) && ["unknown", "up_to_date", "upload", "download", "error"].includes(g.state);
   return (
     <>
       <PanelSection title="Juegos en el hub">
-        <PanelSectionRow>{GAMES_INTRO}</PanelSectionRow>
+        <Note kind="info">{GAMES_INTRO}</Note>
       </PanelSection>
       {busy ? <RunCard ctx={ctx} /> : <SyncBlock ctx={ctx} />}
       <PanelSection>
@@ -333,13 +309,13 @@ export function GamesTab({ ctx }: { ctx: Ctx }) {
           </ButtonItem>
         </PanelSectionRow>
         {sync.summary && sync.kind === "refresh" && (
-          <PanelSectionRow>
+          <Note kind="info">
             Encontrados {sync.summary.found} juegos en la Deck. Asociados ahora: {sync.summary.associated}. Ya estaban asociados: {sync.summary.unchanged}. Pendientes de aceptar en el hub:{" "}
             {sync.summary.suggested}. Sin coincidencia en el hub: {sync.summary.ignored}.
-          </PanelSectionRow>
+          </Note>
         )}
-        {!busy && sync.error && <PanelSectionRow>{syncError(sync.error, sync.error_params)}</PanelSectionRow>}
-        {!busy && sync.error && sync.error_detail && <PanelSectionRow>Detalle: {sync.error_detail}</PanelSectionRow>}
+        {!busy && sync.error && !onCard && <Note kind="error">{syncError(sync.error, sync.error_params)}</Note>}
+        {!busy && sync.error && sync.error_detail && <Note kind="error">Detalle: {sync.error_detail}</Note>}
         <PanelSectionRow>
           <ButtonItem layout="below" disabled={busy || !ctx.online} onClick={ctx.run(listGames)} description={CHECK_HELP}>
             {CHECK_LABEL}
@@ -348,10 +324,10 @@ export function GamesTab({ ctx }: { ctx: Ctx }) {
       </PanelSection>
       <PanelSection>
         {sync.games.length === 0 && !busy && !sync.error && (
-          <PanelSectionRow>Ningún juego de esta Deck en el hub. Busca juegos de Steam: podrás configurar aquí los que falten.</PanelSectionRow>
+          <Note kind="info">Ningún juego de esta Deck en el hub. Busca juegos de Steam: podrás configurar aquí los que falten.</Note>
         )}
-        {sync.games.length > 0 && <PanelSectionRow>{TOGGLE_HELP}</PanelSectionRow>}
-        {toggleError && <PanelSectionRow>{toggleError}</PanelSectionRow>}
+        {sync.games.length > 0 && <Note kind="info">{TOGGLE_HELP}</Note>}
+        {toggleError && <Note kind="error">{toggleError}</Note>}
       </PanelSection>
       {sync.games.map((g) => {
         const badge = gameBadge(g.state, g.enabled);
@@ -360,20 +336,21 @@ export function GamesTab({ ctx }: { ctx: Ctx }) {
         const openNow = ctx.playing === g.name;
         const expanded = gameExpanded(g, gameOpen.get(g.id));
         const block = changeFolderBlock({ playing: openNow, busy });
+        const last = lastText(g, g.last_at ? whenText(g.last_at) : undefined);
         return (
           <PanelSection key={g.id}>
             {/* Cabecera: solo nombre + estado (+ «Abierto ahora»). Es un botón (foco de mando, A / toque) que pliega o despliega la tarjeta. */}
-            <div style={{ borderBottom: "1px solid #ffffff22", paddingBottom: 6, marginBottom: 6 }}>
+            <div style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: SPACE.md, marginBottom: SPACE.md }}>
               <DialogButton
                 aria-expanded={expanded}
                 onClick={() => {
                   gameOpen.set(g.id, !expanded);
                   setTick((n) => n + 1);
                 }}
-                style={{ width: "100%", height: "auto", minHeight: 52, padding: "8px 12px", display: "flex", alignItems: "center", gap: 8, textAlign: "left" }}
+                style={{ width: "100%", height: "auto", minHeight: 52, padding: `${SPACE.md}px 12px`, display: "flex", alignItems: "center", gap: SPACE.md, textAlign: "left" }}
               >
-                <span style={{ ...WRAP, flex: "1 1 120px", minWidth: 0, fontWeight: 600, lineHeight: 1.3 }}>{g.name}</span>
-                <span style={{ display: "flex", flex: "0 1 auto", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 6, rowGap: 6 }}>
+                <span style={{ ...WRAP, flex: "1 1 120px", minWidth: 0, ...TYPE.subtitle, lineHeight: 1.3 }}>{g.name}</span>
+                <span style={{ display: "flex", flex: "0 1 auto", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: SPACE.md }}>
                   {openNow && <StatusBadge badge={{ tone: "info", label: OPEN_NOW }} />}
                   <StatusBadge badge={badge} />
                 </span>
@@ -393,21 +370,13 @@ export function GamesTab({ ctx }: { ctx: Ctx }) {
                 </PanelSectionRow>
                 {path && (
                   <PanelSectionRow>
-                    <div style={{ width: "100%" }}>
-                      <div style={MUTED}>{GAME_FOLDER}</div>
-                      <div style={MONO}>{path}</div>
-                    </div>
+                    <PathRow label={GAME_FOLDER} path={path} />
                   </PanelSectionRow>
                 )}
-                {lastText(g) && <PanelSectionRow>{lastText(g)}</PanelSectionRow>}
-                {g.last_at && (
-                  <PanelSectionRow>
-                    <div style={MUTED}>{GAME_LAST_SYNC(whenText(g.last_at))}</div>
-                  </PanelSectionRow>
-                )}
+                {last && <Note kind="info">{last}</Note>}
                 {g.enabled && g.state === "conflict" && (
                   <>
-                    <PanelSectionRow>{RESOLVE_HELP}</PanelSectionRow>
+                    <Note kind="info">{RESOLVE_HELP}</Note>
                     {(["hub", "device"] as const).map((w) => (
                       <PanelSectionRow key={w}>
                         <ButtonItem layout="below" disabled={busy} onClick={() => askResolve(g, w)}>
@@ -420,10 +389,9 @@ export function GamesTab({ ctx }: { ctx: Ctx }) {
                 {ch && (
                   <>
                     <PanelSectionRow>
-                      <div style={{ ...WRAP, borderLeft: `4px solid ${TONE_COLOR.info}`, paddingLeft: 8 }}>
-                        <b>{CHANGED_TITLE}</b>
-                        <div style={MONO}>{ch.path}</div>
-                      </div>
+                      <Callout tone="info" title={CHANGED_TITLE}>
+                        <PathRow path={ch.path} />
+                      </Callout>
                     </PanelSectionRow>
                     <PanelSectionRow>
                       <ButtonItem layout="below" disabled={block.disabled} description={block.hint ?? undefined} onClick={() => askFolder(g, path ?? null, ch.path, true, suggestedInfo(ch))}>
@@ -436,18 +404,16 @@ export function GamesTab({ ctx }: { ctx: Ctx }) {
                       </ButtonItem>
                     </PanelSectionRow>
                     {folders.errorOf(g.id) && (
-                      <PanelSectionRow>
-                        <div role="alert" style={WRAP}>{folders.errorOf(g.id)}</div>
-                      </PanelSectionRow>
+                      <Note kind="error">{folders.errorOf(g.id)}</Note>
                     )}
                   </>
                 )}
                 <PanelSectionRow>
-                  <ButtonItem layout="below" disabled={!canSync(g) || g.state === "conflict"} onClick={ctx.run(() => syncGame(g.id))}>
+                  <ButtonItem layout="below" disabled={!canSync(g, busy, ctx.playing, ctx.gate) || g.state === "conflict"} onClick={ctx.run(() => syncGame(g.id))}>
                     Sincronizar
                   </ButtonItem>
                 </PanelSectionRow>
-                {openNow && <PanelSectionRow>{GAME_OPEN_HINT}</PanelSectionRow>}
+                {openNow && <Note kind="info">{GAME_OPEN_HINT}</Note>}
                 <PanelSectionRow>
                   <ButtonItem layout="below" onClick={() => setDetail(g.id)}>
                     {GAME_DETAIL}

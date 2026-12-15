@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { toaster } from "@decky/api";
 import { reportError } from "../api/callables";
+import { showToast } from "../components/ui";
 import { CrashItem, CrashWatch, startCrashWatch } from "./crashwatch";
 
 // ---- captura de fallos (mismo patrón que el hub: crashwatch + avisos con detalles saneados) ----
@@ -22,7 +22,7 @@ export function startCapture(): void {
     // Al log de Decky; si el propio envío falla no se reporta (evita el bucle)
     onReport: (it) => {
       reportError(it.details).catch(() => undefined);
-      toaster.toast({ title: "Checkpoint: fallo detectado", body: "Mira «Fallos detectados» en Inicio" });
+      showToast("error", "Mira «Fallos detectados» en Inicio", "Checkpoint: fallo detectado");
     },
   });
 }

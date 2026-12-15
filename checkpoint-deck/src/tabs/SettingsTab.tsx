@@ -1,8 +1,18 @@
-import { ButtonItem, Field, PanelSection, PanelSectionRow, TextField, ToggleField } from "@decky/ui";
+import { ButtonItem, Field, PanelSection, PanelSectionRow, ToggleField } from "@decky/ui";
 import { State } from "../api/types";
+import { ConnectionCheck } from "../components/ConnectionCheck";
+import { Note, TYPE, ValidatedField } from "../components/ui";
 import { SAVES_LOOKUP_HELP, SAVES_LOOKUP_LABEL, SAVES_TITLE, SHOW_UNCONFIGURED_HELP, SHOW_UNCONFIGURED_LABEL } from "../texts";
 import { NAME_HELP, describe, mmss } from "../utils/describe";
 import { Ctx } from "./ctx";
+
+function LinkStatusRow({ state }: { state: State }) {
+  return (
+    <PanelSectionRow>
+      <Field label="Estado">{describe(state)}</Field>
+    </PanelSectionRow>
+  );
+}
 
 // ---- Ajustes ----
 export function SettingsTab(p: {
@@ -40,16 +50,10 @@ export function SettingsTab(p: {
         </PanelSectionRow>
       </PanelSection>
       <PanelSection title="Hub">
-        <PanelSectionRow>
-          <TextField label="Dirección del hub" description="Por ejemplo http://192.168.1.10:8088" value={p.url} disabled={waiting} onChange={(e) => p.setUrl(e.target.value)} />
-        </PanelSectionRow>
-        {p.urlError && <PanelSectionRow>{p.urlError}</PanelSectionRow>}
+        <ValidatedField label="Dirección del hub" description="Por ejemplo http://192.168.1.10:8088" value={p.url} disabled={waiting} onChange={p.setUrl} error={p.urlError} />
       </PanelSection>
       <PanelSection title="Este dispositivo">
-        <PanelSectionRow>
-          <TextField label="Nombre de este dispositivo" description={NAME_HELP} value={p.name} disabled={waiting} onChange={(e) => p.setName(e.target.value)} />
-        </PanelSectionRow>
-        {p.nameError && <PanelSectionRow>{p.nameError}</PanelSectionRow>}
+        <ValidatedField label="Nombre de este dispositivo" description={NAME_HELP} value={p.name} disabled={waiting} onChange={p.setName} error={p.nameError} />
         {!waiting && p.name !== state.device_name && (
           <PanelSectionRow>
             <ButtonItem layout="below" disabled={p.busy} onClick={p.saveName}>
@@ -58,15 +62,13 @@ export function SettingsTab(p: {
           </PanelSectionRow>
         )}
         {linked && state.name_changed && (
-          <PanelSectionRow>
+          <Note kind="info">
             Has cambiado el nombre, pero el nombre de este dispositivo en el hub se cambia desde el hub: no se renombra solo. La clave sigue valiendo.
-          </PanelSectionRow>
+          </Note>
         )}
       </PanelSection>
       <PanelSection title="Vinculación">
-        <PanelSectionRow>
-          <Field label="Estado">{describe(state)}</Field>
-        </PanelSectionRow>
+        <LinkStatusRow state={state} />
         {!waiting && (
           <PanelSectionRow>
             <ButtonItem layout="below" disabled={p.busy} onClick={p.link}>
@@ -76,18 +78,13 @@ export function SettingsTab(p: {
         )}
         {linked && (
           <>
-            <PanelSectionRow>
-              <ButtonItem layout="below" disabled={p.busy} onClick={p.check}>
-                Probar conexión
-              </ButtonItem>
-            </PanelSectionRow>
-            {p.ping && <PanelSectionRow>{p.ping}</PanelSectionRow>}
+            <ConnectionCheck check={p.check} ping={p.ping} disabled={p.busy} />
             <PanelSectionRow>
               <ButtonItem layout="below" disabled={p.busy} onClick={p.askUnlink}>
                 Desvincular
               </ButtonItem>
             </PanelSectionRow>
-            <PanelSectionRow>Desvincular solo borra la clave de esta Deck. La revocación real se hace en el hub (Dispositivos).</PanelSectionRow>
+            <Note kind="help">Desvincular solo borra la clave de esta Deck. La revocación real se hace en el hub (Dispositivos).</Note>
           </>
         )}
       </PanelSection>
@@ -112,19 +109,11 @@ export function PairingForm(p: {
   const waiting = state.status === "waiting";
   return (
     <PanelSection title={waiting ? "Vinculación" : "Vincular con el hub"}>
-      <PanelSectionRow>
-        <Field label="Estado">{describe(state)}</Field>
-      </PanelSectionRow>
+      <LinkStatusRow state={state} />
       {!waiting && (
         <>
-          <PanelSectionRow>
-            <TextField label="Dirección del hub" description="Por ejemplo http://192.168.1.10:8088" value={p.url} onChange={(e) => p.setUrl(e.target.value)} />
-          </PanelSectionRow>
-          {p.urlError && <PanelSectionRow>{p.urlError}</PanelSectionRow>}
-          <PanelSectionRow>
-            <TextField label="Nombre de este dispositivo" description={NAME_HELP} value={p.name} onChange={(e) => p.setName(e.target.value)} />
-          </PanelSectionRow>
-          {p.nameError && <PanelSectionRow>{p.nameError}</PanelSectionRow>}
+          <ValidatedField label="Dirección del hub" description="Por ejemplo http://192.168.1.10:8088" value={p.url} onChange={p.setUrl} error={p.urlError} />
+          <ValidatedField label="Nombre de este dispositivo" description={NAME_HELP} value={p.name} onChange={p.setName} error={p.nameError} />
           <PanelSectionRow>
             <ButtonItem layout="below" disabled={p.busy} onClick={p.link}>
               Vincular con el hub
@@ -137,7 +126,7 @@ export function PairingForm(p: {
           <PanelSectionRow>
             <div style={{ textAlign: "center" }}>
               <div>Comprueba que este código coincide con el del hub y acepta allí:</div>
-              <div style={{ fontSize: "3em", fontWeight: "bold", letterSpacing: "0.15em" }}>{state.code}</div>
+              <div style={{ ...TYPE.code, letterSpacing: "0.15em", whiteSpace: "nowrap" }}>{state.code}</div>
               <div>Caduca en {mmss(state.seconds_left ?? 0)}</div>
               {state.retrying && <div>Sin conexión con el hub, reintentando…</div>}
             </div>

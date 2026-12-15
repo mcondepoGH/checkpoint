@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { ButtonItem, ConfirmModal, DialogButton, Field, PanelSection, PanelSectionRow, TextField, ToggleField, showModal } from "@decky/ui";
-import { toaster } from "@decky/api";
+import { ButtonItem, DialogButton, Field, PanelSection, PanelSectionRow, TextField, ToggleField } from "@decky/ui";
+import { HelpButtonRow, Note, confirm, showToast } from "../components/ui";
 import { FaCog } from "react-icons/fa";
 import { applySaveSuggestion, configureGame, getPrefs, getSyncState, resolveSaveTarget, setPref, suggestGame, suggestSaves } from "../api/callables";
 import { SaveApplied, SaveResult, SaveTarget, Suggestion, SyncState } from "../api/types";
@@ -62,7 +62,7 @@ function UnconfiguredGame({ appid, name, source, disabled, onDone, onClose }: { 
         setError(gameError(r) + (r.error_detail ? ` (${r.error_detail})` : ""));
         return;
       }
-      if (r.game?.joined) toaster.toast({ title: "Checkpoint", body: JOINED_TOAST });
+      if (r.game?.joined) showToast("ok", JOINED_TOAST);
       onDone(await getSyncState()); // el juego pasa a la lista de «Juegos en el hub»
       drafts.delete(appid);
     } catch (e) {
@@ -131,7 +131,7 @@ function UnconfiguredGame({ appid, name, source, disabled, onDone, onClose }: { 
               {BROWSE_LABEL}
             </ButtonItem>
           </PanelSectionRow>
-          {pickerFailed && <PanelSectionRow>{PICKER_FAIL}</PanelSectionRow>}
+          {pickerFailed && <Note kind="error">{PICKER_FAIL}</Note>}
           {others.length > 1 && (
             <PanelSectionRow>
               <ButtonItem
@@ -150,7 +150,7 @@ function UnconfiguredGame({ appid, name, source, disabled, onDone, onClose }: { 
           <PanelSectionRow>
             <Field label="Juego de Steam / plataforma">{`${appid} · Steam Deck (Linux)`}</Field>
           </PanelSectionRow>
-          {error && <PanelSectionRow>{error}</PanelSectionRow>}
+          {error && <Note kind="error">{error}</Note>}
           <PanelSectionRow>
             <ButtonItem layout="below" disabled={busy || disabled || !gname.trim() || !path.trim()} onClick={save}>
               Guardar en el hub
@@ -170,7 +170,7 @@ function UnconfiguredGame({ appid, name, source, disabled, onDone, onClose }: { 
           </PanelSectionRow>
         </>
       )}
-      {!open && error && <PanelSectionRow>{error}</PanelSectionRow>}
+      {!open && error && <Note kind="error">{error}</Note>}
     </div>
   );
 }
@@ -266,7 +266,7 @@ export function SaveSuggestions({ sync, setSync, editing, openForm, closeForm }:
         setCardErr((e) => ({ ...e, [k]: gameError(c) + (c.error_detail ? ` (${c.error_detail})` : "") }));
         return;
       }
-      if (c.game?.joined) toaster.toast({ title: "Checkpoint", body: JOINED_TOAST });
+      if (c.game?.joined) showToast("ok", JOINED_TOAST);
       drafts.delete(r.appid);
       setAdded((a) => withKey(a, k));
       setSync(await getSyncState());
@@ -280,17 +280,9 @@ export function SaveSuggestions({ sync, setSync, editing, openForm, closeForm }:
 
   const confirmAdd = (g: SaveGame, k: string, path: string) => {
     const c = saveConfirm(g.name, path);
-    showModal(
-      <ConfirmModal
-        strTitle={c.title}
-        strDescription={c.description}
-        strOKButtonText={c.ok}
-        strCancelButtonText="Cancelar"
-        onOK={() => {
-          addToHub(g, k, path).catch(capture("añadir la carpeta sugerida al hub"));
-        }}
-      />,
-    );
+    confirm(c, () => {
+      addToHub(g, k, path).catch(capture("añadir la carpeta sugerida al hub"));
+    });
   };
 
   // Dudosa («Revisar y añadir», con la carpeta) o manual (sin carpeta): abre «Configurar» en la tarjeta; no guarda nada.
@@ -361,9 +353,9 @@ export function SaveSuggestions({ sync, setSync, editing, openForm, closeForm }:
             <Field label={best.path} description={savePathDetail(best)} focusable />
           </PanelSectionRow>
         )}
-        {!done && kind === "doubtful" && <PanelSectionRow>{SAVES_DOUBTFUL_GAME}</PanelSectionRow>}
-        {!done && kind === "not_found" && <PanelSectionRow>{SAVES_NOT_FOUND_GAME}</PanelSectionRow>}
-        {cardErr[k] && <PanelSectionRow>{cardErr[k]}</PanelSectionRow>}
+        {!done && kind === "doubtful" && <Note kind="info">{SAVES_DOUBTFUL_GAME}</Note>}
+        {!done && kind === "not_found" && <Note kind="info">{SAVES_NOT_FOUND_GAME}</Note>}
+        {cardErr[k] && <Note kind="error">{cardErr[k]}</Note>}
         {!done && editingHere && formFor(formAppid, () => setAdded((a) => withKey(a, k)))}
         {!done && !editingHere && (
           <>
@@ -417,19 +409,19 @@ export function SaveSuggestions({ sync, setSync, editing, openForm, closeForm }:
 
   return (
     <PanelSection title={SAVES_TITLE}>
-      <PanelSectionRow>{SAVES_INTRO}</PanelSectionRow>
+      <Note kind="info">{SAVES_INTRO}</Note>
       <PanelSectionRow>
         <ButtonItem layout="below" disabled={busy} onClick={suggest}>
           {res ? SAVES_AGAIN : SAVES_BUTTON}
         </ButtonItem>
       </PanelSectionRow>
-      {busy && <PanelSectionRow>{SAVES_LOADING}</PanelSectionRow>}
-      {error && <PanelSectionRow>{error}</PanelSectionRow>}
-      {note && <PanelSectionRow>{note}</PanelSectionRow>}
-      {res && !res.ok && res.error === "no_manifest" && <PanelSectionRow>{saveError("no_manifest")}</PanelSectionRow>}
-      {res?.ok && (res.lookups_pending ?? 0) > 0 && <PanelSectionRow>{lookupsPendingText(res.lookups_pending ?? 0)}</PanelSectionRow>}
-      {res?.ok && games.length === 0 && <PanelSectionRow>{SAVES_EMPTY}</PanelSectionRow>}
-      {res?.ok && games.length > 0 && <PanelSectionRow>{savesSummary(games.length)}</PanelSectionRow>}
+      {busy && <Note kind="status">{SAVES_LOADING}</Note>}
+      {error && <Note kind="error">{error}</Note>}
+      {note && <Note kind="info">{note}</Note>}
+      {res && !res.ok && res.error === "no_manifest" && <Note kind="error">{saveError("no_manifest")}</Note>}
+      {res?.ok && (res.lookups_pending ?? 0) > 0 && <Note kind="info">{lookupsPendingText(res.lookups_pending ?? 0)}</Note>}
+      {res?.ok && games.length === 0 && <Note kind="info">{SAVES_EMPTY}</Note>}
+      {res?.ok && games.length > 0 && <Note kind="info">{savesSummary(games.length)}</Note>}
       {games.map(card)}
       {orphan.map((a) => formFor(a))}
       <PanelSectionRow>
@@ -437,7 +429,7 @@ export function SaveSuggestions({ sync, setSync, editing, openForm, closeForm }:
           {manualAll ? SAVES_MANUAL_ALL_HIDE : SAVES_MANUAL_ALL}
         </ButtonItem>
       </PanelSectionRow>
-      {manualAll && pickable.length === 0 && <PanelSectionRow>{SAVES_MANUAL_EMPTY}</PanelSectionRow>}
+      {manualAll && pickable.length === 0 && <Note kind="info">{SAVES_MANUAL_EMPTY}</Note>}
       {manualAll &&
         pickable.map((u) => (
           <PanelSectionRow key={u.appid}>
@@ -473,21 +465,12 @@ export function PendTab({ ctx, showUnconfigured, onShow, editing }: { ctx: Ctx; 
   const view = unconfiguredView(showUnconfigured, sync.unconfigured.length);
   return (
     <PanelSection title={PEND_TITLE}>
-      {view.hiddenNote && (
-        <>
-          <PanelSectionRow>{view.hiddenNote}</PanelSectionRow>
-          <PanelSectionRow>
-            <ButtonItem layout="below" description={PEND_HIDDEN_HELP} onClick={onShow}>
-              {PEND_SHOW_LIST}
-            </ButtonItem>
-          </PanelSectionRow>
-        </>
-      )}
-      {!view.showList && !view.hiddenNote && <PanelSectionRow>{PEND_NONE}</PanelSectionRow>}
+      {view.hiddenNote && <HelpButtonRow help={view.hiddenNote} label={PEND_SHOW_LIST} description={PEND_HIDDEN_HELP} onClick={onShow} />}
+      {!view.showList && !view.hiddenNote && <Note kind="info">{PEND_NONE}</Note>}
       {view.showList && (
         <>
-          <PanelSectionRow>{UNCONFIGURED_HELP}</PanelSectionRow>
-          {sync.unconfigured.some((u) => u.source === "shortcut") && <PanelSectionRow>{SHORTCUT_HELP}</PanelSectionRow>}
+          <Note kind="info">{UNCONFIGURED_HELP}</Note>
+          {sync.unconfigured.some((u) => u.source === "shortcut") && <Note kind="info">{SHORTCUT_HELP}</Note>}
           {list.map((u) => (
             <div key={u.appid}>
               <UnconfiguredGame appid={u.appid} name={u.name} source={u.source} disabled={sync.running} onDone={setSync} />

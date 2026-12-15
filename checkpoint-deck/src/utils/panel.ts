@@ -12,7 +12,10 @@ import {
   TabId,
   Tone,
   tabDotCount,
+  syncError,
 } from "../texts";
+import { GameRow, SyncState } from "../api/types";
+import { gameText } from "./describe";
 
 export interface Badge {
   tone: Tone;
@@ -78,6 +81,16 @@ export function countStates(games: GameLike[]): Counts {
 }
 export const conflictGames = <T extends GameLike>(games: T[]): T[] => games.filter((g) => g.enabled && g.state === "conflict");
 export const errorGames = <T extends GameLike>(games: T[]): T[] => games.filter((g) => g.enabled && g.state === "error");
+
+/** El error general es el de un juego cuya tarjeta está desplegada: ya sale ahí y no se repite en la fila general. */
+export function errorOnCard(
+  games: GameRow[],
+  error: string | null | undefined,
+  params: SyncState["error_params"],
+  isExpanded: (g: GameRow) => boolean,
+): boolean {
+  return !!error && errorGames(games).some((g) => isExpanded(g) && gameText(g) === syncError(error, params));
+}
 
 /** Juego del hub que está abierto ahora (por appid de Steam), o null. */
 export function playingGame<T extends GameLike>(running: ReadonlySet<number>, games: T[]): T | null {
@@ -187,6 +200,11 @@ export function canSyncRest(g: SyncGate): boolean {
   return g.link === "linked" && !g.running && !g.outdated && g.online && g.playing !== null;
 }
 
+/** Sincronizar un juego a mano: sin tarea en marcha, activado, no abierto y en un estado que se pueda sincronizar. */
+export function canSync(g: { name: string; enabled: boolean; state: string }, busy: boolean, playing: string | null, gate: SyncGate): boolean {
+  return !busy && g.enabled && playing !== g.name && !syncBlockReason({ ...gate, playing: null }) && ["unknown", "up_to_date", "upload", "download", "error"].includes(g.state);
+}
+
 // ---- primera sincronización de un dispositivo recién vinculado ----
 /** Qué se bajaría y qué se subiría, a partir de los estados tras «Comprobar cambios pendientes». */
 export function firstPlan(games: GameLike[]): FirstPlan {
@@ -251,7 +269,8 @@ export function banners(i: BannerInput): Banner[] {
   if (!i.online) out.push({ id: "offline", tone: "warn", title: BANNER.offlineTitle, text: `${i.connectionText} ${BANNER.offlineText}`, action: { label: BANNER.ping, kind: "ping" } });
   if (i.playing) out.push({ id: "playing", tone: "info", title: BANNER.playingTitle(i.playing), text: BANNER.playingText });
   if (i.conflict) out.push({ id: "conflict", tone: "warn", title: BANNER.conflictTitle(i.conflict), text: BANNER.conflictText, action: { label: BANNER.resolve, kind: "go_games" } });
-  if (i.failed) out.push({ id: "failed", tone: "err", title: BANNER.failedTitle, text: i.failedText, action: { label: BANNER.retry, kind: "retry" } });
+  // En Juegos el error ya sale en la tarjeta del juego (abierta por defecto): solo se repite en las demás pestañas
+  if (i.failed && i.tab !== "games") out.push({ id: "failed", tone: "err", title: BANNER.failedTitle, text: i.failedText, action: { label: BANNER.retry, kind: "retry" } });
   if (i.firstSync && !i.running && i.online && !s) out.push({ id: "first", tone: "info", title: BANNER.newDeviceTitle, text: BANNER.newDeviceText, action: { label: "Sincronizar todo", kind: "sync_all" } });
   if (i.update) out.push({ id: "update", tone: "info", title: BANNER.updateTitle(i.update.latest), text: BANNER.updateText(i.update.current), action: { label: BANNER.howToUpdate, kind: "go_ver" } });
   return out.slice(0, MAX_BANNERS);

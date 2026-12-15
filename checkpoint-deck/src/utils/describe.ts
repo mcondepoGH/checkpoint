@@ -88,12 +88,14 @@ export function gameText(g: GameRow): string {
   return g.state === "error" ? syncError(g.code ?? "hub_error", g.params as { wait_s?: number }) : GAME_STATES[g.state];
 }
 
-export function lastText(g: GameRow): string | null {
-  if (!g.last) return null;
+/** Última sincronización en una línea; `when` es el tiempo ya formateado (sin él no hay coma colgante). */
+export function lastText(g: GameRow, when?: string): string | null {
+  if (g.last?.state !== "uploaded" && g.last?.state !== "downloaded") return when ? `Última sincronización: ${when}.` : null;
   const n = g.last.files !== undefined ? ` (${filesText(g.last.files)})` : "";
-  if (g.last.state === "uploaded") return `Última sincronización: subido${n}.`;
+  const t = when ? `, ${when}` : "";
+  if (g.last.state === "uploaded") return `Última sincronización: subido${n}${t}.`;
   if (g.last.state === "downloaded")
-    return `Última sincronización: bajado${n}. Tu carpeta anterior quedó como copia de seguridad.`;
+    return `Última sincronización: bajado${n}${t}. Tu carpeta anterior quedó como copia de seguridad.`;
   return null;
 }
 

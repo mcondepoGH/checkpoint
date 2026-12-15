@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ButtonItem, Field, Focusable, PanelSection, PanelSectionRow } from "@decky/ui";
 import { checkUpdate } from "../api/callables";
-import { MUTED, TONE_COLOR, WRAP } from "../components/ui";
+import { Callout, InfoRow, Note, MUTED, PathRow, SPACE, TYPE, WRAP } from "../components/ui";
 import { capture } from "../events/capture";
 import { applyUpdate } from "../state/update";
 import { COPY_BUTTON, COPY_FAIL, COPY_OK, UPDATE_STEPS, UpdateInfo, VER_AVAILABLE, VER_CHECK, VER_CHECKING, VER_HOW, VER_INSTALLED, VER_NOT_SELF, VER_PLUGIN, VER_TITLE, describeCompat, describeUpdate, pluginUrl } from "../texts";
@@ -44,16 +44,10 @@ export function VersionTab({ ctx }: { ctx: Ctx }) {
     <PanelSection title={VER_TITLE}>
       {avail ? (
         <PanelSectionRow>
-          <Focusable style={{ display: "flex", gap: 16, alignItems: "center", justifyContent: "center", width: "100%" }}>
-            <div style={{ textAlign: "center" }}>
-              <div style={MUTED}>{VER_INSTALLED}</div>
-              <b style={{ fontFamily: "monospace" }}>{info?.current ?? sh.version ?? "?"}</b>
-            </div>
+          <Focusable style={{ display: "flex", gap: SPACE.lg, alignItems: "center", justifyContent: "center", width: "100%" }}>
+            <InfoRow stacked title={VER_INSTALLED} value={info?.current ?? sh.version ?? "?"} />
             <span aria-hidden="true">→</span>
-            <div style={{ textAlign: "center" }}>
-              <div style={MUTED}>{VER_AVAILABLE}</div>
-              <b style={{ fontFamily: "monospace", color: TONE_COLOR.info }}>{info?.latest}</b>
-            </div>
+            <InfoRow stacked title={VER_AVAILABLE} value={info?.latest} tone="info" />
           </Focusable>
         </PanelSectionRow>
       ) : (
@@ -69,37 +63,29 @@ export function VersionTab({ ctx }: { ctx: Ctx }) {
         </ButtonItem>
       </PanelSectionRow>
       {(text ?? (info ? describeUpdate(info) : null)) && (
-        <PanelSectionRow>
-          <div role="status" style={WRAP}>{text ?? describeUpdate(info as UpdateInfo)}</div>
-        </PanelSectionRow>
+        <Note kind="status">{text ?? describeUpdate(info as UpdateInfo)}</Note>
       )}
       {ctx.outdated && !avail && (
         <PanelSectionRow>
-          <div style={{ ...WRAP, color: TONE_COLOR.err }}>{describeCompat("plugin_outdated")}</div>
+          <Callout tone="err">{describeCompat("plugin_outdated")}</Callout>
         </PanelSectionRow>
       )}
       {(offer || ctx.outdated) && info?.hub_url && (
         <>
           <PanelSectionRow>
-            <div style={{ ...WRAP, fontWeight: 700 }}>{VER_HOW}</div>
+            <div style={{ ...WRAP, ...TYPE.title }}>{VER_HOW}</div>
           </PanelSectionRow>
+          <Note kind="info">{UPDATE_STEPS[0]}</Note>
+          <Note kind="info">{UPDATE_STEPS[1]}</Note>
           <PanelSectionRow>
-            <div style={WRAP}>{UPDATE_STEPS[0]}</div>
-          </PanelSectionRow>
-          <PanelSectionRow>
-            <div style={WRAP}>{UPDATE_STEPS[1]}</div>
-          </PanelSectionRow>
-          <PanelSectionRow>
-            <div style={{ ...WRAP, fontFamily: "monospace", userSelect: "all" }}>{pluginUrl(info.hub_url)}</div>
+            <PathRow path={pluginUrl(info.hub_url)} />
           </PanelSectionRow>
           <PanelSectionRow>
             <ButtonItem layout="below" description={copied === null ? undefined : copied ? COPY_OK : COPY_FAIL} onClick={() => copy(pluginUrl(info.hub_url!))}>
               {COPY_BUTTON}
             </ButtonItem>
           </PanelSectionRow>
-          <PanelSectionRow>
-            <div style={WRAP}>{UPDATE_STEPS[2]}</div>
-          </PanelSectionRow>
+          <Note kind="info">{UPDATE_STEPS[2]}</Note>
           <PanelSectionRow>
             <div style={MUTED}>{VER_NOT_SELF}</div>
           </PanelSectionRow>

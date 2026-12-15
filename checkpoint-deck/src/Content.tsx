@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConfirmModal, Focusable, GamepadButton, PanelSection, PanelSectionRow, showModal } from "@decky/ui";
-import { cancelPairing, getCompat, getPrefs, getState, getVersion, listGames, setDeviceName, setHubUrl, setPref, startPairing, syncGame, testConnection, unlink } from "./api/callables";
+import { Focusable, GamepadButton, PanelSection } from "@decky/ui";
+import { cancelPairing, getCompat, getPrefs, getState, getVersion, listGames, setDeviceName, setHubUrl, setPref, startPairing, syncGame, unlink } from "./api/callables";
 import { EMPTY_SYNC, State, SyncState } from "./api/types";
+import { useConnectionCheck } from "./components/ConnectionCheck";
 import { CrashNotices } from "./components/CrashNotices";
-import { BannerList, TabBar, showToast } from "./components/ui";
+import { BannerList, Note, TabBar, confirm, showToast } from "./components/ui";
 import { capture } from "./events/capture";
 import { trackPairing } from "./state/pairing";
 import { subscribe } from "./state/tick";
@@ -15,7 +16,7 @@ import { PendTab, SaveSuggestions } from "./tabs/PendTab";
 import { PairingForm, SettingsTab } from "./tabs/SettingsTab";
 import { VersionTab } from "./tabs/VersionTab";
 import { Ctx } from "./tabs/ctx";
-import { TabId, UNLINK_CONFIRM, UNLINK_TOAST, VER_CHECKING, describeCompat, firstConfirm } from "./texts";
+import { TabId, UNLINK_CONFIRM, UNLINK_TOAST, describeCompat, firstConfirm } from "./texts";
 import { NAME_ERRORS, URL_ERRORS, describePing, gameText } from "./utils/describe";
 import { drafts } from "./utils/drafts";
 import { Banner, SyncGate, TabInput, banners, conflictGames, errorGames, firstPlan, hasUpdate, playingGame, stepTab, tabDisabled, tabDot } from "./utils/panel";
@@ -25,7 +26,7 @@ export function Content() {
   const [state, setState] = useState<State | null>(null);
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
-  const [ping, setPing] = useState<string | null>(null);
+  const conn = useConnectionCheck();
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
@@ -113,7 +114,7 @@ export function Content() {
     setBusy(true);
     setUrlError(null);
     setNameError(null);
-    setPing(null);
+    conn.reset();
     try {
       const n = await setDeviceName(name);
       if (!n.ok) {
@@ -153,39 +154,19 @@ export function Content() {
     }
   };
 
-  const check = async () => {
-    setBusy(true);
-    setPing(VER_CHECKING);
-    try {
-      const p = await testConnection();
-      setPing(describePing(p));
-      setShared({ ...(p.result === "connection" ? { online: false } : p.result === "ok" ? { online: true } : {}), ...(p.compat ? { compat: p.compat } : {}) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   // Desvincular borra la clave: pide confirmar antes
   const askUnlink = () => {
-    showModal(
-      <ConfirmModal
-        strTitle={UNLINK_CONFIRM.title}
-        strDescription={UNLINK_CONFIRM.description}
-        strOKButtonText={UNLINK_CONFIRM.ok}
-        strCancelButtonText="Cancelar"
-        onOK={() => {
-          setPing(null);
-          unlink()
-            .then((s) => {
-              setState(s);
-              setSync(EMPTY_SYNC);
-              setShared({ tab: "home", summary: null, firstSync: false });
-              showToast("warn", UNLINK_TOAST);
-            })
-            .catch(capture("desvincular"));
-        }}
-      />,
-    );
+    confirm(UNLINK_CONFIRM, () => {
+      conn.reset();
+      unlink()
+        .then((s) => {
+          setState(s);
+          setSync(EMPTY_SYNC);
+          setShared({ tab: "home", summary: null, firstSync: false });
+          showToast("warn", UNLINK_TOAST);
+        })
+        .catch(capture("desvincular"));
+    });
   };
 
   const playingName = playingGame(running, sync.games)?.name ?? null;
@@ -212,17 +193,9 @@ export function Content() {
         setSync(s);
         if (s.error) return;
         const c = firstConfirm(firstPlan(s.games));
-        showModal(
-          <ConfirmModal
-            strTitle={c.title}
-            strDescription={c.description}
-            strOKButtonText={c.ok}
-            strCancelButtonText="Cancelar"
-            onOK={() => {
-              startAll().then(setSync).catch(capture("sincronizar todo"));
-            }}
-          />,
-        );
+        confirm(c, () => {
+          startAll().then(setSync).catch(capture("sincronizar todo"));
+        });
       } finally {
         if (mounted.current) setPreparing(false);
       }
@@ -234,7 +207,7 @@ export function Content() {
       <>
         <CrashNotices />
         <PanelSection title="Checkpoint">
-          <PanelSectionRow>Cargando…</PanelSectionRow>
+          <Note kind="status">Cargando…</Note>
         </PanelSection>
       </>
     );
@@ -289,7 +262,7 @@ export function Content() {
       case "sync_all":
         return syncAllClick();
       case "ping":
-        return check();
+        return conn.check();
       case "retry":
         // Reintentar tras un corte repite «Sincronizar todo»; tras un error de un juego, comprueba de nuevo
         if (sh.summary?.interrupted) return ctx.syncAllClick();
@@ -310,7 +283,7 @@ export function Content() {
   };
 
   const form = (
-    <PairingForm state={state} url={url} setUrl={setUrl} urlError={urlError} name={name} setName={setName} nameError={nameError} busy={busy} link={link} cancel={() => cancelPairing().then(setState).catch(capture("cancelar la vinculación"))} />
+    <PairingForm state={state} url={url} setUrl={setUrl} urlError={urlError} name={name} setName={setName} nameError={nameError} busy={busy || conn.busy} link={link} cancel={() => cancelPairing().then(setState).catch(capture("cancelar la vinculación"))} />
   );
   const settings = (
     <SettingsTab
@@ -321,15 +294,15 @@ export function Content() {
       name={name}
       setName={setName}
       nameError={nameError}
-      busy={busy}
+      busy={busy || conn.busy}
       saveName={saveName}
       showUnconfigured={showUnconfigured}
       changeShowUnconfigured={changePref("show_unconfigured", setShowUnconfigured)}
       lookup={lookup}
       changeLookup={changePref("lutris_lookup", setLookup)}
       link={link}
-      check={check}
-      ping={ping}
+      check={conn.check}
+      ping={conn.ping}
       askUnlink={askUnlink}
     />
   );

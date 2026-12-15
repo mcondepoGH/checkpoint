@@ -142,6 +142,20 @@ test('syncBlockReason y canSyncRest', { skip }, async () => {
   assert.equal(canSyncRest(g({ playing: 'Hades', running: true })), false);
 });
 
+test('canSync: juego sincronizable a mano', { skip }, async () => {
+  const { canSync } = await load('utils/panel.ts');
+  const gate = (o) => ({ link: 'linked', online: true, outdated: false, playing: null, running: false, ...o });
+  const g = (o) => ({ name: 'Hades', enabled: true, state: 'up_to_date', ...o });
+  assert.equal(canSync(g(), false, null, gate()), true);
+  for (const state of ['unknown', 'upload', 'download', 'error']) assert.equal(canSync(g({ state }), false, null, gate()), true, state);
+  assert.equal(canSync(g({ state: 'conflict' }), false, null, gate()), false);
+  assert.equal(canSync(g(), true, null, gate()), false, 'tarea en marcha');
+  assert.equal(canSync(g({ enabled: false }), false, null, gate()), false, 'desactivado');
+  assert.equal(canSync(g(), false, 'Hades', gate({ playing: 'Hades' })), false, 'abierto');
+  assert.equal(canSync(g(), false, 'Otro', gate({ playing: 'Otro' })), true, 'otro juego abierto: este sí');
+  assert.equal(canSync(g(), false, null, gate({ online: false })), false, 'sin conexión');
+});
+
 test('firstPlan y firstConfirm: lo que baja, sube, se salta y queda en conflicto', { skip }, async () => {
   const { firstPlan } = await load('utils/panel.ts');
   const { firstConfirm } = await load('texts.ts');
@@ -193,7 +207,7 @@ test('banners: sincronización cortada ofrece reintentar o probar la conexión; 
   assert.deepEqual(banners(B({ summary: T({ err: 1 }) })), []);
   // los problemas siguen fijos por su propio aviso, sin duplicar el toast de éxito
   assert.deepEqual(banners(B({ summary: T({ conf: 1 }), conflict: 'Cuphead' })).map((x) => x.id), ['conflict']);
-  assert.deepEqual(banners(B({ summary: T({ err: 1 }), failed: true })).map((x) => x.id), ['failed']);
+  assert.deepEqual(banners(B({ tab: 'home', summary: T({ err: 1 }), failed: true })).map((x) => x.id), ['failed']);
   const { BANNER } = await load('texts.ts');
   assert.equal(BANNER.doneTitle, undefined);
 });
@@ -395,4 +409,35 @@ test('FolderChanges: avisa «changed» al aplicar o deshacer y «error» al fall
   f.clearError('a'); // ya limpio: no avisa
   f.undone('a');
   assert.deepEqual(seen, ['changed', 'error', 'error', 'changed']);
+});
+
+test('banners: el error de un juego no se repite arriba en Juegos (ya sale en su tarjeta) y sí en las demás pestañas', { skip }, async () => {
+  const { banners } = await load('utils/panel.ts');
+  assert.deepEqual(banners(B({ tab: 'games', failed: true })).map((x) => x.id), []);
+  assert.deepEqual(banners(B({ tab: 'home', failed: true })).map((x) => x.id), ['failed']);
+  // los avisos generales siguen arriba también en Juegos
+  assert.deepEqual(banners(B({ tab: 'games', failed: true, online: false })).map((x) => x.id), ['offline']);
+});
+
+test('lastText: una sola línea con el tiempo; sin fecha, sin coma colgante', { skip }, async () => {
+  const { lastText } = await load('utils/describe.ts');
+  const up = { last: { state: 'uploaded', files: 3 } };
+  const down = { last: { state: 'downloaded', files: 3 } };
+  assert.equal(lastText(up, 'hace 5 min'), 'Última sincronización: subido (3 ficheros), hace 5 min.');
+  assert.equal(lastText(down, 'hace 5 min'), 'Última sincronización: bajado (3 ficheros), hace 5 min. Tu carpeta anterior quedó como copia de seguridad.');
+  assert.equal(lastText(up), 'Última sincronización: subido (3 ficheros).');
+  assert.equal(lastText(down), 'Última sincronización: bajado (3 ficheros). Tu carpeta anterior quedó como copia de seguridad.');
+  assert.equal(lastText({ last: { state: 'uploaded' } }, 'hace 5 min'), 'Última sincronización: subido, hace 5 min.');
+  assert.equal(lastText({}, 'hace 5 min'), 'Última sincronización: hace 5 min.');
+  assert.equal(lastText({ last: null }, 'hace 5 min'), 'Última sincronización: hace 5 min.');
+  assert.equal(lastText({ last: { state: 'conflict' } }, 'hace 5 min'), 'Última sincronización: hace 5 min.');
+  assert.equal(lastText({ last: null }), null);
+});
+
+test('errorOnCard: el error general solo se oculta si la tarjeta del juego en error está desplegada', { skip }, async () => {
+  const { errorOnCard } = await load('utils/panel.ts');
+  const games = [{ id: 'a', enabled: true, state: 'error', code: 'hub_error' }];
+  assert.equal(errorOnCard(games, 'hub_error', undefined, () => true), true);
+  assert.equal(errorOnCard(games, 'hub_error', undefined, () => false), false);
+  assert.equal(errorOnCard(games, null, undefined, () => true), false);
 });
