@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.14.4 (2026-12-15)
+
+Consolida las versiones preliminares 2.14.4-rc.1 y 2.14.4-rc.2. El cliente pasa a 0.4.2 y el plugin de la Deck a 1.7.5.
+
+### Mejoras
+
+- El plugin de la Deck gasta menos batería: con el panel abierto se actualiza con un solo reloj en lugar de varios, y la vigilancia de juegos de Lutris abiertos en modo escritorio solo funciona si hay algún juego de Lutris añadido a Steam.
+- El cliente de PC gasta menos en reposo: el vigilante ya no revisa los programas abiertos cada 2 s si ningún juego lo necesita (sin juegos que vigilar, o solo juegos de Steam en Windows, que se detectan por el registro).
+
 ## 2.14.4-rc.2 (2026-12-14)
 
 Versión preliminar. El cliente pasa a 0.4.2-rc.1; el plugin de la Deck sigue en 1.7.5-rc.1.
