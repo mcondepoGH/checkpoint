@@ -32,6 +32,27 @@ python -m pytest -n 0 --cov=app --cov-fail-under=90                       # cobe
 - En `checkpoint-deck/` no uses `--basetemp=/dev/shm/...`: el plugin rechaza rutas bajo `/dev` y fallan unos 125 tests; deja el directorio temporal por defecto (`pytest -q`: 44 s a 28 s en el NAS con `-n 2`, mismos aprobados; en serie, `-n 0`).
 - Cada carpeta con código tiene su propio `pytest`: `backend/`, `checkpoint-deck/`, `checkpoint-client/` y `checkpoint-core/` (el código puro común al plugin y al cliente; sus reglas se prueban allí una sola vez, ver `structure.md`). En `checkpoint-core/` y `checkpoint-client/`: `pip install -e '.[dev]'` y `pytest`; `ruff check . && ruff format --check .`.
 
+### Banco visual del panel de la Deck
+
+Solo desarrollo (`.dockerignore` excluye `checkpoint-deck/dev`; no va en el ZIP). Monta `checkpoint-deck/src/Content.tsx` (nunca `index.tsx`) en un marco de 310 px con imitaciones de `@decky/ui` y `@decky/api` y datos inventados. Sirve para ver el panel sin Deck; no sustituye la prueba en la Deck.
+
+Requisitos: Node y las dependencias instaladas en `frontend/` (`npm ci`: de ahí salen esbuild, react y react-dom) y en `checkpoint-deck/` (`pnpm install`: de ahí sale react-icons).
+
+Levantarlo para probar, desde la raíz del repositorio:
+
+```bash
+node --no-liftoff checkpoint-deck/dev/preview/serve.mjs     # http://localhost:5180 (PORT=5181 cambia el puerto)
+```
+
+1. Abre en el navegador la URL que imprime (`http://localhost:5180/?estado=vinculado`).
+2. Cambia `?estado=` en la dirección para ver cada situación: `sin-vincular`, `vinculado` (por defecto), `sincronizando`, `error`, `conflicto`. Los pendientes de Inicio cambian cada pocos segundos; los botones responden con datos inventados (no tocan disco ni red).
+3. Tras cambiar código de `checkpoint-deck/src/`, recarga la página: recompila en cada carga.
+4. Para pararlo, Ctrl+C.
+
+Solo escucha en `127.0.0.1`. Si corre en otra máquina o en un contenedor, ábrelo con un túnel: `ssh -L 5180:localhost:5180 <usuario>@<máquina>` y luego `http://localhost:5180` en tu navegador. `--no-liftoff` evita el `SIGILL` de Node en CPUs sin AVX2 (ver más abajo); en otras CPUs no hace falta.
+
+Capturas con el MCP de Playwright: `browser_navigate` a la URL (p. ej. `http://localhost:5180/?estado=conflicto`), `browser_resize` a unos 340 x 800, `browser_take_screenshot` y `browser_console_messages` (debe salir sin errores). Es una imitación: no reproduce el foco de mando ni el aspecto exacto de Decky. Test: `node --no-liftoff --test checkpoint-deck/tests/preview.test.mjs`.
+
 ### Hook contra el ZIP del plugin de la Deck
 
 `.claude/hooks/deck-zip-guard.js` (hook `PreToolUse` de Bash, sin dependencias) bloquea con exit 2 construir el ZIP de `checkpoint-deck`: `package.sh`, `npm|pnpm|yarn run zip` y `npm run package` (también con `cd checkpoint-deck &&`, `--prefix` o `-C`). El ZIP lo genera solo la etapa `deck` del Dockerfile. No bloquea `rollup -c`, `npm run build`, `pytest` ni leer `package.sh`. Pruebas: `node --test .claude/hooks/deck-zip-guard.test.mjs`.

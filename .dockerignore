@@ -16,6 +16,7 @@ checkpoint-deck/node_modules
 checkpoint-deck/dist
 checkpoint-deck/out
 checkpoint-deck/tests
+checkpoint-deck/dev
 checkpoint-client
 packaging
 .claude

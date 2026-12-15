@@ -13,7 +13,7 @@ export const TONE_COLOR: Record<Tone, string> = { ok: "#52c98f", info: "#6cb8ff"
 const TONE_BG: Record<Tone, string> = { ok: "#52c98f22", info: "#6cb8ff22", warn: "#f2bd4b22", err: "#ff9d9422", nf: "#93a1b222" };
 
 // Texto que se parte en varias líneas (direcciones y rutas largas) en vez de cortarse
-export const WRAP = { whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-all" } as const;
+export const WRAP = { whiteSpace: "normal", overflowWrap: "anywhere" } as const;
 export const MONO = { ...WRAP, fontFamily: "monospace", fontSize: "0.85em" } as const;
 export const MUTED = { ...WRAP, opacity: 0.75, fontSize: "0.9em" } as const;
 

@@ -103,3 +103,5 @@ npm run format:check
 ```
 
 Cliente y core (`checkpoint-client/`, `checkpoint-core/`): `pytest` y `ruff check . && ruff format --check .`. Plugin de la Deck: ver `checkpoint-release`; su ZIP nunca se construye.
+
+Pruebas visuales del panel del plugin de la Deck: usa el banco `node --no-liftoff checkpoint-deck/dev/preview/serve.mjs` (sin Steam ni Deck; `?estado=` elige la situación), ver `docs/development.md`.
