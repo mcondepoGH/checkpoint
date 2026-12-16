@@ -34,9 +34,13 @@ Un solo commit, mensaje `Sube a vX.Y.Z (plugin de la Deck A.B.C)` (con cliente: 
 - La imagen (GHCR) y la Release se publican solo al subir el tag. Con sufijo (`-rc.N`, `-beta.N`) es pre-release y la imagen lleva `:beta` en vez de `:latest`.
 - NUNCA construyas el ZIP del plugin (`package.sh`, `npm|pnpm run zip`): lo genera la etapa `deck` del Dockerfile y el hook `deck-zip-guard.js` lo bloquea.
 
+## CI de la rama antes de merge y tag
+
+Toda versión (rc incluida): empuja la rama de trabajo (con orden del usuario) y espera `ci-status.sh --expect-branches <rama> <repo> <sha> 45` en verde ANTES del merge a main y del tag; solo el CI lleva la matriz con Windows (backend y cliente). Si falla, el arreglo va en la rama y main queda intacto. Los tests nuevos del cliente que dependen de la plataforma (rutas como `~/.config`) llevan `skipif(sys.platform == "win32")`.
+
 ## Antes del commit de versión (si cambió el plugin)
 
-En `checkpoint-deck/`: `pytest -q` (sin `--basetemp` en `/dev/shm`), `for f in tests/*.test.mjs; do node --test "$f"; done` (necesita `../frontend/node_modules/esbuild`; si falta, `npm ci` en `frontend/`), `npx tsc --noEmit` y `npx rollup -c`. En el hub: `npm test` en `frontend/` (comprueba que las versiones coinciden).
+En `checkpoint-deck/`: `../backend/.venv/bin/python -m pytest -q` (el `pytest` del sistema no tiene xdist y falla con `-n`; no recortes la salida con `tail` sin mirar el código de salida; sin `--basetemp` en `/dev/shm`), `for f in tests/*.test.mjs; do node --test "$f"; done` (necesita `../frontend/node_modules/esbuild`; si falta, `npm ci` en `frontend/`), `npx tsc --noEmit` y `npx rollup -c`. En el hub: `npm test` en `frontend/` (comprueba que las versiones coinciden).
 
 ## Tras publicar
 

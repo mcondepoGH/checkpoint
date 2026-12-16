@@ -11,7 +11,8 @@ Referencia: `docs/development.md` (pruebas, lint, «Compilar y probar la web en 
 
 - Los datos de prueba van SIEMPRE en un directorio temporal NUEVO (`mktemp -d` bajo el scratchpad de la sesión). Nunca uses `/workspace/config` ni `/workspace/data`.
 - La CPU no tiene AVX2: el build y los tests del frontend necesitan el binding WASM de rolldown (ver más abajo).
-- Al acabar: para uvicorn y no dejes nada fuera del directorio temporal.
+- Al acabar: para uvicorn (ver «Backend nativo») y no dejes nada fuera del directorio temporal.
+- Versión de Python: la de `.python-version` en la raíz (la de la imagen y CI). Antes de dar una suite por buena, compara `backend/.venv/bin/python -V` con ella; si no coincide, recrea el venv con `uv venv -p "$(cat ../.python-version)" .venv` desde `backend/` o dilo en el informe (un venv más antiguo puede pasar en local y fallar en CI por cambios de la stdlib).
 
 ## Backend nativo
 
@@ -25,7 +26,7 @@ export CHECKPOINT_USER=test CHECKPOINT_PASSWORD=test-pass-1234
 python -m uvicorn app.main:app_factory --factory --host 127.0.0.1 --port 8088
 ```
 
-Lánzalo en segundo plano y sondea `GET /api/session` antes de seguir. El login es `POST /api/login` con `{"user", "password"}` (cookie de sesión).
+Lánzalo con `run_in_background` de Bash y sondea `GET /api/session` antes de seguir. Para pararlo: TaskStop con el id de esa tarea, y comprueba que ya no responde (`curl -sf -m 2 http://127.0.0.1:8088/api/session` debe fallar). No hay `pkill` ni `pgrep`, y un `grep` o `case` sobre la línea de órdenes de los procesos casa también con el propio shell que lo ejecuta: matarías tu shell. El login es `POST /api/login` con `{"user", "password"}` (cookie de sesión).
 
 ## Frontend
 
