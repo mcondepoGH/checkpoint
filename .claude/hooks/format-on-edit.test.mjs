@@ -95,3 +95,14 @@ test('entradas raras no rompen: JSON inválido, sin ruta, fichero inexistente', 
   assert.equal(spawnSync('node', [HOOK], { input: '{"tool_input":{}}', encoding: 'utf8' }).status, 0);
   assert.equal(e.run(path.join(e.base, 'backend/no-existe.py')).status, 0);
 });
+
+test('frontend: solo formatea lo que cubre el script format de frontend/package.json', (t) => {
+  const e = entorno(t);
+  fake(path.join(e.base, 'frontend/node_modules/.bin/prettier'), e.registro);
+  for (const rel of ['frontend/package.json', 'frontend/package-lock.json', 'frontend/src/data.json', 'frontend/test/a.js', 'frontend/scripts/b.js', 'frontend/other.mjs'])
+    assert.equal(e.run(e.write(rel)).status, 0);
+  assert.equal(e.llamadas().length, 0);
+  for (const rel of ['frontend/src/x.jsx', 'frontend/test/a.mjs', 'frontend/scripts/b.mjs', 'frontend/eslint.config.js', 'frontend/vite.config.js'])
+    e.run(e.write(rel));
+  assert.equal(e.llamadas().length, 5);
+});

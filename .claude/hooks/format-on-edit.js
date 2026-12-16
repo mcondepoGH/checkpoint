@@ -9,7 +9,9 @@ const path = require('node:path');
 
 const TIMEOUT_MS = 15000;
 const PY_DIRS = ['backend', 'checkpoint-client', 'checkpoint-core'];
-const FRONT_EXT = /\.(js|jsx|mjs|scss|css|json)$/;
+// Alcance de Prettier en frontend: copia del script `format` de frontend/package.json (si cambia allí, cambiar aquí).
+// Rutas relativas a frontend/: src/**/*.{js,jsx,mjs,scss}, test/**/*.mjs, scripts/**/*.mjs, vite.config.js, eslint.config.js
+const FRONT_ALCANCE = [/^src\/.+\.(js|jsx|mjs|scss)$/, /^(test|scripts)\/.+\.mjs$/, /^(vite|eslint)\.config\.js$/];
 
 // Devuelve { raiz, resto } para el último segmento de la ruta absoluta que sea uno de `dirs`, o null.
 function componente(file, dirs) {
@@ -44,13 +46,13 @@ function formatear(file) {
     if (c && !c.resto.includes('node_modules') && enPath('ruff')) ejecutar('ruff', ['format', file], c.raiz);
     return;
   }
-  if (FRONT_EXT.test(file)) {
-    const c = componente(file, ['frontend']);
-    if (!c || c.resto.includes('node_modules')) return;
-    if (c.resto.join('/').startsWith('src/shared/locales/')) return; // Prettier los excluye (.prettierignore)
-    const prettier = path.join(c.raiz, 'node_modules', '.bin', 'prettier');
-    if (existsSync(prettier)) ejecutar(prettier, ['--write', file], c.raiz);
-  }
+  const c = componente(file, ['frontend']);
+  if (!c || c.resto.includes('node_modules')) return;
+  const rel = c.resto.join('/');
+  if (!FRONT_ALCANCE.some((re) => re.test(rel))) return;
+  if (rel.startsWith('src/shared/locales/')) return; // Prettier los excluye (.prettierignore)
+  const prettier = path.join(c.raiz, 'node_modules', '.bin', 'prettier');
+  if (existsSync(prettier)) ejecutar(prettier, ['--write', file], c.raiz);
 }
 
 let datos = '';
