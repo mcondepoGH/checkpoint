@@ -86,13 +86,14 @@ Tras `opened`, el hub **vigila el proceso del juego en ese dispositivo** (el `pr
 
 Un sondeo fallido aislado no se registra (se trata como dispositivo sin respuesta, ver arriba). Una vigilancia reemplazada por un nuevo `opened`, o cancelada al apagar el hub, tampoco deja entrada. Las vigilancias no se persisten: si el hub se reinicia se pierden y lo cubre el cron.
 
-Tiempos configurables con variables de entorno (en segundos):
+Los tiempos se cambian en **Ajustes → General → Vigilancia de cierre** y valen desde el próximo lanzamiento de un juego (una vigilancia en curso sigue con los de antes). Lo guardado en el panel manda; un campo vacío usa la variable de entorno y, sin ella, el valor de fábrica:
 
-| Variable | Por defecto | Qué es |
-|---|---|---|
-| `CHECKPOINT_HOOK_POLL` | `15` | Cada cuánto se sondea el proceso |
-| `CHECKPOINT_HOOK_SETTLE` | `10` | Espera tras dejar de verlo, antes del checkpoint |
-| `CHECKPOINT_HOOK_FIRST_SEEN` | `120` | Tiempo máximo para verlo abierto por primera vez |
+| Ajuste del panel | Variable | Por defecto | Rango | Qué es |
+|---|---|---|---|---|
+| Intervalo de sondeo (s) | `CHECKPOINT_HOOK_POLL` | `15` | 5–300 s | Cada cuánto se sondea el proceso |
+| Espera antes del checkpoint (s) | `CHECKPOINT_HOOK_SETTLE` | `10` | 0–300 s | Espera tras dejar de verlo, antes del checkpoint |
+| Espera si nunca se ve el juego (min) | `CHECKPOINT_HOOK_FIRST_SEEN` (en segundos) | `120` | 1–30 min | Tiempo máximo para verlo abierto por primera vez |
+| Sondeos fallidos antes del cierre | `CHECKPOINT_HOOK_MISSES` | `1` | 1–10 | Sondeos seguidos en que el dispositivo no responde (SSH caído) antes de dar el juego por cerrado; si responde y el juego no está, se cierra al momento |
 
 Limitaciones:
 

@@ -22,6 +22,27 @@ def _log_note(kind: str, game: str, device: str, detail: str = ""):
     )
 
 
+def watch_defaults() -> dict:
+    """Tiempos sin lo guardado en la config: variable de entorno o valor de fábrica."""
+    return {
+        "poll": settings.HOOK_POLL,
+        "settle": settings.HOOK_SETTLE,
+        "first_seen": settings.HOOK_FIRST_SEEN,
+        "misses": settings.HOOK_MISSES,
+    }
+
+
+def effective_watch(cfg) -> dict:
+    """Tiempos efectivos: valor guardado en la config > variable de entorno > valor de fábrica."""
+    saved = {
+        "poll": cfg.watch_poll,
+        "settle": cfg.watch_settle,
+        "first_seen": cfg.watch_first_seen,
+        "misses": cfg.watch_misses,
+    }
+    return {k: saved[k] if saved[k] is not None else v for k, v in watch_defaults().items()}
+
+
 class Watch:
     def __init__(self, game: str, device: str, poll: float = 0.0):
         # `since`: inicio del estado actual; `last_poll`: último sondeo completado (latido); `poll`: intervalo en segundos.
@@ -42,30 +63,36 @@ class Watcher:
         poll: Optional[float] = None,
         settle: Optional[float] = None,
         first_seen: Optional[float] = None,
+        misses: Optional[int] = None,
         note: Callable = _log_note,
     ):
         """`probe(game, device)` -> ¿proceso abierto? (bloqueante; lanza si el dispositivo no responde).
         `checkpoint(game, device)` corre una vez al detectar el cierre. Tiempos: por defecto, los de settings (leídos al armar)."""
         self.probe, self.checkpoint, self.clock, self.sleep, self.note = probe, checkpoint, clock, sleep, note
-        self._times = (poll, settle, first_seen)
+        self._times = (poll, settle, first_seen, misses)
         self.tasks: Dict[str, asyncio.Task] = {}
         self.watches: Dict[str, Watch] = {}
 
-    def arm(self, game: str, device: str):
-        """Arma (o reemplaza) la vigilancia del juego. Debe llamarse con el event loop en marcha."""
+    def arm(self, game: str, device: str, times: Optional[tuple] = None):
+        """Arma (o reemplaza) la vigilancia del juego. Debe llamarse con el event loop en marcha.
+        `times` = (poll, settle, first_seen, misses) de esta vigilancia; sin él, los del constructor o los de settings."""
         if game in self.tasks:
             log.debug("armar: juego=%s dispositivo=%s reemplaza una vigilancia previa", game, device)
         self._drop(game)
-        poll, settle, first = (
-            v if v is not None else d
-            for v, d in zip(self._times, (settings.HOOK_POLL, settings.HOOK_SETTLE, settings.HOOK_FIRST_SEEN))
-        )
+        defaults = (settings.HOOK_POLL, settings.HOOK_SETTLE, settings.HOOK_FIRST_SEEN, settings.HOOK_MISSES)
+        poll, settle, first, misses = (v if v is not None else d for v, d in zip(times or self._times, defaults))
         log.debug(
-            "armar: juego=%s dispositivo=%s poll=%gs settle=%gs first_seen=%gs", game, device, poll, settle, first
+            "armar: juego=%s dispositivo=%s poll=%gs settle=%gs first_seen=%gs misses=%d",
+            game,
+            device,
+            poll,
+            settle,
+            first,
+            misses,
         )
         w = Watch(game, device, poll)
         self.watches[game] = w
-        self.tasks[game] = asyncio.create_task(self._run(w, poll, settle, first))
+        self.tasks[game] = asyncio.create_task(self._run(w, poll, settle, first, misses))
 
     def _drop(self, game: str):
         t = self.tasks.pop(game, None)
@@ -103,16 +130,16 @@ class Watcher:
             self.note("probe_error", w.game, w.device, type(e).__name__)
             return None
 
-    async def _run(self, w: Watch, poll: float, settle: float, first_seen: float):
+    async def _run(self, w: Watch, poll: float, settle: float, first_seen: float, misses: int = 1):
         me = asyncio.current_task()
         try:
-            start, seen = self.clock(), False
+            start, seen, failed = self.clock(), False, 0
             while True:
                 r = await self._seen(w)
                 w.last_poll = utcnow()
                 log.debug("sondeo: juego=%s dispositivo=%s resultado=%s estado=%s", w.game, w.device, r, w.state)
                 if r:
-                    seen = True
+                    seen, failed = True, 0
                     if w.state != RUNNING:
                         w.set(RUNNING)
                         log.debug(
@@ -121,6 +148,10 @@ class Watcher:
                             w.device,
                             iso(w.since),
                         )
+                elif seen and r is None and failed + 1 < misses:
+                    # Solo cuenta como fallo el sondeo que lanza (SSH caído): un corte suelto no da el juego por cerrado.
+                    failed += 1
+                    log.debug("juego=%s dispositivo=%s: sondeo fallido %d/%d", w.game, w.device, failed, misses)
                 elif seen:  # visto y ya no (o el dispositivo no responde: suspensión, SSH caído): cierre
                     w.set(SETTLING)
                     log.debug("juego=%s dispositivo=%s: running -> settling (espera %gs)", w.game, w.device, settle)

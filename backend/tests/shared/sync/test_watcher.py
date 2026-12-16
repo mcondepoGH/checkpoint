@@ -239,3 +239,36 @@ def test_last_poll_advances_each_probe_even_on_transport_error():
 
     run(go())
     assert len(seen) >= 2 and seen == sorted(seen) and seen[-1] >= seen[0]
+
+
+def _misses_run(seq, misses):
+    """Sondeos en POLL, POLL*2…: `seq` da el resultado de cada uno (True/False/Exception); el último se repite."""
+    f = Fake({i * POLL: v for i, v in enumerate(seq)})
+    w = f.make()
+
+    async def go():
+        w.arm("g1", "dev-1", (POLL, SETTLE, FIRST, misses) if misses else None)
+        await settle_all(w)
+
+    run(go())
+    return f
+
+
+def test_misses_tolerates_probe_failures_below_limit():
+    f = _misses_run([True, OSError(), OSError(), True, True, False], 3)
+    assert len(f.checkpoints) == 1 and f.checkpoints[0][2] > 5 * POLL  # solo cierra con el False final
+
+
+def test_misses_closes_at_limit_of_consecutive_failures():
+    f = _misses_run([True, OSError(), OSError(), OSError()], 3)
+    assert len(f.checkpoints) == 1 and f.checkpoints[0][2] == 3 * POLL + SETTLE
+
+
+def test_misses_not_found_closes_immediately():
+    f = _misses_run([True, False], 3)
+    assert len(f.checkpoints) == 1 and f.checkpoints[0][2] == POLL + SETTLE
+
+
+def test_misses_default_one_closes_on_first_failure():
+    f = _misses_run([True, OSError()], None)
+    assert len(f.checkpoints) == 1 and f.checkpoints[0][2] == POLL + SETTLE

@@ -78,7 +78,14 @@ def test_nada_sensible_en_config(client):
     txt = client.get("/api/config").text
     for secreto in (PW, USUARIO, str(settings.SSH_KEY), "known_hosts", "id_ed25519"):
         assert secreto not in txt
-    assert set(client.get("/api/config").json()) == {"version", "config", "error", "runtime", "platform"}
+    assert set(client.get("/api/config").json()) == {
+        "version",
+        "config",
+        "error",
+        "runtime",
+        "platform",
+        "watch_defaults",
+    }
 
 
 # ---- guardar config ----

@@ -39,6 +39,12 @@ ON_CONFLICT = ("skip", "newest")  # política ante conflictos de la sync automá
 # Versiones guardadas por juego: 0 = sin límite.
 DEFAULT_MAX_VERSIONS = 20
 MAX_VERSIONS_LIMIT = 1000
+WATCH_RANGES = {
+    "watch_poll": (5, 300),
+    "watch_settle": (0, 300),
+    "watch_first_seen": (60, 1800),
+    "watch_misses": (1, 10),
+}
 
 
 class ConfigError(ValueError):
@@ -463,8 +469,21 @@ def semantic_errors(devices, games) -> List[Tuple[str, dict]]:
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
     max_versions: StrictInt = DEFAULT_MAX_VERSIONS  # máximo de versiones por juego (global)
+    # Tiempos del vigilante de cierre; None = variable de entorno o valor de fábrica (`watcher.effective_watch`).
+    watch_poll: Optional[StrictInt] = None
+    watch_settle: Optional[StrictInt] = None
+    watch_first_seen: Optional[StrictInt] = None
+    watch_misses: Optional[StrictInt] = None
     devices: Dict[str, Device] = {}
     games: Dict[str, Game] = {}
+
+    @field_validator("watch_poll", "watch_settle", "watch_first_seen", "watch_misses")
+    @classmethod
+    def _watch(cls, v, info):
+        lo, hi = WATCH_RANGES[info.field_name]
+        if v is not None and not lo <= v <= hi:
+            raise _pyd("err.config.watch_range", min=lo, max=hi)
+        return v
 
     @field_validator("max_versions")
     @classmethod

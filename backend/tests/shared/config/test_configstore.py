@@ -271,6 +271,16 @@ def test_diff():
     assert d["empty"] is False and diff_configs(old, old)["empty"] is True
 
 
+def test_diff_tiempos_de_vigilancia():
+    old = {"devices": {}, "games": {}, "max_versions": 5}
+    new = {**old, "watch_poll": 20, "watch_misses": 3}
+    d = diff_configs(old, new)
+    assert d["general"]["changed"] == {
+        "General": {"watch_poll": {"old": None, "new": 20}, "watch_misses": {"old": None, "new": 3}}
+    }
+    assert d["empty"] is False and diff_configs(new, new)["empty"] is True
+
+
 # ---------- API ----------
 def test_api_flow(client):
     login(client)

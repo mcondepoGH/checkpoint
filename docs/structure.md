@@ -93,7 +93,7 @@ frontend/src/
 ├── modules/
 │   ├── auth/                LoginPage
 │   ├── sync/                SyncPage; components ConflictDialog, HttpConflicts (conflicto/resolución de un juego solo http), WatchSummary, PlayingBars,
-│   │                        WatchBar, WatchStatus; hooks useWatches (consulta de vigilancia); lib httpConflict, run, watch
+│   │                        WatchBar, WatchStatus, WatchTimings («Vigilancia de cierre» de General, con su propio Guardar: solo `watch_*`); hooks useWatches (consulta de vigilancia); lib httpConflict, run, watch, watchTimings
 │   ├── versions/            VersionsPage; components DeleteVersionDialog, VersionList («Actual» del hub y versiones anteriores), VersionsLimit («Versiones guardadas» de General,
 │   │                        con su propio Guardar: solo `max_versions`); lib versionsWatch, deleteVersion, ifCurrent; api versions
 │   ├── library/             components LibraryPanel (dispositivos y juegos de Biblioteca), GameCard, DeviceCard (con rama http), DeviceKey, IdNote,

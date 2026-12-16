@@ -34,7 +34,7 @@ from app.shared.sync.fingerprint import (
     fingerprint_from_manifest,
     fingerprint_with_manifest,
 )
-from app.shared.sync.watcher import Watcher, _log_note
+from app.shared.sync.watcher import Watcher, _log_note, effective_watch
 from app.shared.users import history
 from app.modules.hook import hookfiles
 from app.shared.sync.runs import RunRegistry, game_busy
@@ -142,6 +142,7 @@ class HookService:
         self.watcher = Watcher(self.watch_probe, self.close_checkpoint, note=self.watch_note)
         self._playing: dict = {}  # (juego, dispositivo http) -> {since, expires, result?}: en memoria, caduca solo
         self._playing_lock = threading.Lock()
+        self._first_seen: dict = {}  # juego -> first_seen efectivo de su vigilancia actual (para el aviso never_seen)
         self._last_purge = 0.0  # time.time() de la última purga del staging (para la purga oportunista de `upload`)
 
     def _dev_name(self, dev: Optional[str], cfg: Optional[Config] = None) -> Optional[str]:
@@ -311,7 +312,12 @@ class HookService:
             name = None
         if kind == "never_seen":
             self.record_event(
-                game, device, "skipped", "err.hook.never_seen", {"seconds": settings.HOOK_FIRST_SEEN}, name
+                game,
+                device,
+                "skipped",
+                "err.hook.never_seen",
+                {"seconds": self._first_seen.get(game, settings.HOOK_FIRST_SEEN)},
+                name,
             )
         elif kind == "checkpoint_error":
             self.record_event(
@@ -347,7 +353,8 @@ class HookService:
         self.start_run(cfg, game, "hook_closed", device)
 
     def arm_watch(self, g, game: str, dev: str) -> dict:
-        d = self.auto_cfg().devices.get(dev)
+        cfg = self.auto_cfg()
+        d = cfg.devices.get(dev)
         if d is not None and d.http:  # el hub no puede sondear su proceso: no hay vigilancia
             return {"watching": False, "watch_reason": "push_only"}
         # Sin `process` se vigila por el entorno del proceso (Linux: appid o ruta) o por RunningAppID (Windows: appid)
@@ -356,7 +363,10 @@ class HookService:
             or not (g.effective_appid(dev) if d.os == "windows" else g.effective_appid(dev) or g.paths.get(dev))
         ):
             return {"watching": False, "watch_reason": "no_process"}
-        self.watcher.arm(game, dev)
+        # Efectivos en el momento de armar: un cambio en la config vale desde el próximo lanzamiento.
+        t = effective_watch(cfg)
+        self._first_seen[game] = t["first_seen"]
+        self.watcher.arm(game, dev, (t["poll"], t["settle"], t["first_seen"], t["misses"]))
         return {"watching": True}
 
     def active_watches(self, cfg: Config) -> list:

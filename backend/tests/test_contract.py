@@ -38,7 +38,7 @@ def api(tmp_path, monkeypatch):
 
 def test_contract_config(api):
     j = api.get("/api/config").json()
-    assert set(j) == {"version", "config", "error", "runtime", "platform"}
+    assert set(j) == {"version", "config", "error", "runtime", "platform", "watch_defaults"}
     assert set(j["config"]) >= {"devices", "games"}
     assert set(j["config"]["games"][GID]) >= {"name", "devices", "paths"}
     assert j["config"]["devices"][DEV_A]["name"] == "Equipo A"

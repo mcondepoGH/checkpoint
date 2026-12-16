@@ -23,6 +23,7 @@ from app.core import settings
 from app.core.errors import ApiError, error_body
 from app.shared.config.models import (
     DEFAULT_MAX_VERSIONS,
+    WATCH_RANGES,
     Config,
     atomic_write,
     describe,
@@ -169,7 +170,10 @@ def _section_diff(old: dict, new: dict) -> dict:
 def diff_configs(old: dict, new: dict) -> dict:
     d = {s: _section_diff(old.get(s) or {}, new.get(s) or {}) for s in ("devices", "games")}
     # Ajustes generales (valores sueltos): misma forma que las secciones para reutilizar la vista previa.
-    ov, nv = old.get("max_versions", DEFAULT_MAX_VERSIONS), new.get("max_versions", DEFAULT_MAX_VERSIONS)
+    gen = {"max_versions": DEFAULT_MAX_VERSIONS, **dict.fromkeys(WATCH_RANGES)}  # ausente = valor por defecto
+    general = {
+        k: {"old": old.get(k, dv), "new": new.get(k, dv)} for k, dv in gen.items() if old.get(k, dv) != new.get(k, dv)
+    }
     # Las secciones van por id (un renombrado es un cambio de `name`, no una baja y un alta); `names` da el
     # nombre visible de cada id (el nuevo si existe; si no, el que tenía).
     d["names"] = {
@@ -182,7 +186,7 @@ def diff_configs(old: dict, new: dict) -> dict:
     d["general"] = {
         "added": [],
         "removed": [],
-        "changed": {"General": {"max_versions": {"old": ov, "new": nv}}} if ov != nv else {},
+        "changed": {"General": general} if general else {},
     }
     d["empty"] = not any(
         v["added"] or v["removed"] or v["changed"] for k, v in d.items() if isinstance(v, dict) and k != "names"

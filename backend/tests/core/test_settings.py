@@ -74,3 +74,11 @@ def test_deck_zip_empaquetado_con_pyinstaller(monkeypatch):
     p = settings._deck_zip_default()
     assert p.parts[-2:] == ("deck", "Checkpoint.zip")
     assert p.parent.parent == Path(settings.__file__).resolve().parents[2]
+
+
+def test_hook_misses_default_and_invalid():
+    code = "from app.core import settings\nprint(settings.HOOK_MISSES)"
+    assert _run(code).stdout.strip() == "1"
+    assert _run(code, CHECKPOINT_HOOK_MISSES="3").stdout.strip() == "3"
+    for v in ("", "0", "-2", "x", "1.5"):
+        assert _run(code, CHECKPOINT_HOOK_MISSES=v).stdout.strip() == "1", v

@@ -93,8 +93,16 @@ export const DEFAULT_MAX_VERSIONS = 20;
 export const MAX_VERSIONS_LIMIT = 1000;
 export const VERSIONS_HINT = 'draft.versionsHint'; // clave del catálogo
 
+// Tiempos del vigilante de cierre: se editan en General (WatchTimings), pero el borrador los lleva para no borrarlos al guardar Biblioteca.
+export const WATCH_KEYS = ['watch_poll', 'watch_settle', 'watch_first_seen', 'watch_misses'];
+const watchOf = (cfg) => Object.fromEntries(WATCH_KEYS.filter((k) => cfg?.[k] != null).map((k) => [k, cfg[k]]));
+
 // Borrador con el límite de versiones de la config guardada, sin tocar el resto (cambios sin guardar de Biblioteca).
-export const withSavedVersions = (draft, config) => ({ ...draft, maxVersions: String(config?.max_versions ?? DEFAULT_MAX_VERSIONS) });
+export const withSavedVersions = (draft, config) => ({
+  ...draft,
+  maxVersions: String(config?.max_versions ?? DEFAULT_MAX_VERSIONS),
+  watch: watchOf(config),
+});
 
 export function fromConfig(cfg) {
   const devices = Object.entries(cfg?.devices || {}).map(([id, d]) => ({
@@ -131,7 +139,7 @@ export function fromConfig(cfg) {
         .filter(([, v]) => v !== ''),
     ),
   }));
-  return { devices, games, maxVersions: String(cfg?.max_versions ?? DEFAULT_MAX_VERSIONS) };
+  return { devices, games, maxVersions: String(cfg?.max_versions ?? DEFAULT_MAX_VERSIONS), watch: watchOf(cfg) };
 }
 
 // Enteros como número; otro texto se envía tal cual para que el backend dé el error del campo.
@@ -280,7 +288,7 @@ export function toConfig(draft) {
       ...(g.enabled === false ? { enabled: false } : {}), // solo se escribe `enabled: false`
     };
   }
-  return { max_versions: num(draft.maxVersions), devices, games };
+  return { max_versions: num(draft.maxVersions), ...draft.watch, devices, games };
 }
 
 // Clave canónica de la config tal como la enviaría el formulario sin tocar nada.

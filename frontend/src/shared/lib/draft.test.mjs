@@ -455,3 +455,8 @@ test('steam_appids: el efectivo (general heredado) choca con el de otro juego en
   const errs = localErrors(d);
   assert.equal(errs['steam-b-2'].code, 'err.config.steam_appid_duplicate');
 });
+
+test('los tiempos de vigilancia guardados sobreviven al formulario (y null no se reenvía)', () => {
+  const cfg = { ...NEW, watch_poll: 20, watch_misses: null };
+  assert.deepEqual(toConfig(fromConfig(cfg)), { ...NEW, watch_poll: 20 });
+});

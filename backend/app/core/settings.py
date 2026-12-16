@@ -169,6 +169,18 @@ HOOK_SETTLE = _secs("HOOK_SETTLE", 10)
 HOOK_FIRST_SEEN = _secs("HOOK_FIRST_SEEN", 120)
 
 
+def _misses(environ=None) -> int:
+    """Sondeos fallidos seguidos que se toleran antes de dar el juego por cerrado; entero >= 1, otro valor = 1."""
+    try:
+        v = int(env("HOOK_MISSES", "1", environ))
+    except (TypeError, ValueError):
+        return 1
+    return v if v >= 1 else 1
+
+
+HOOK_MISSES = _misses()
+
+
 # Subida de saves por la API HTTP (dispositivos `http: true`): tamaño máximo por fichero, en MiB. 512 por defecto;
 # rango permitido de 1 MiB a 16 GiB (fuera de rango o no numérico = error de arranque claro, como `_float_env`).
 HOOK_MAX_FILE_MB_MIN, HOOK_MAX_FILE_MB_MAX = 1, 16 * 1024

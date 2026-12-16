@@ -1,0 +1,18 @@
+@use '../../../../app/styles/variables' as v;
+
+// Tarjeta «Vigilancia de cierre»: rejilla 2x2 de campos, una columna en móvil.
+.watch-timings {
+  p {
+    margin: 0;
+  }
+  .watch-timings-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (max-width: v.$bp-sm) {
+    .watch-timings-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

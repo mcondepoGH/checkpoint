@@ -310,6 +310,16 @@
       "conflict": "config.yaml cambió por fuera: recarga para ver los cambios y vuelve a guardar.",
       "reload": "Recargar"
     },
+    "watch": {
+      "legend": "Vigilancia de cierre",
+      "help": "Cada cuánto se comprueba por SSH si el juego sigue abierto y cuánto se espera antes del checkpoint.",
+      "poll": "Intervalo de sondeo (s)",
+      "settle": "Espera antes del checkpoint (s)",
+      "first_seen": "Espera si nunca se ve el juego (min)",
+      "misses": "Sondeos fallidos antes del cierre",
+      "note": "Los cambios valen desde el próximo lanzamiento de un juego.",
+      "placeholder": "por defecto: {value}"
+    },
     "devices": "Dispositivos",
     "addDevice": "Añadir dispositivo",
     "noDevices": {
@@ -986,6 +996,7 @@
       "on_conflict_invalid": "on_conflict debe ser 'skip' o 'newest'",
       "process_invalid": "process inválido",
       "versions_range": "debe ser un número entero entre 0 y {max} (0 = sin límite)",
+      "watch_range": "debe ser un número entero entre {min} y {max}",
       "steam_appid_invalid": "debe ser un número entero mayor que 0",
       "steam_appid_duplicate": "otro juego ya usa este appid: {other}",
       "steam_appids_device_unknown": "el dispositivo '{id}' no existe en la configuración",

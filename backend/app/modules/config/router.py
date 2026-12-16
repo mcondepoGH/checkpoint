@@ -6,6 +6,7 @@ from fastapi import Depends, Request
 from fastapi.responses import StreamingResponse
 
 from app.shared.config.models import validate_config
+from app.shared.sync.watcher import watch_defaults
 from app.shared.config.store import Conflict, InvalidConfig, config_events_gen, diff_configs, parse_text, render_yaml
 from app.core import bootstrap, runtime
 from app.core.errors import ApiError, error_response
@@ -41,7 +42,14 @@ def get_config(ctx: AppContext = Depends(get_ctx)):
     snap = ctx.store.snapshot()
     api_log.debug("config: versión=%s error=%s", snap.version, bool(snap.error))
     # `runtime` (docker|native) y `platform` (linux|windows|macos): lo único del sistema que se expone.
-    return {"version": snap.version, "config": snap.as_dict(), "error": snap.error, **runtime.info()}
+    # `watch_defaults`: tiempos del vigilante sin lo guardado (variable de entorno o fábrica), para pintar «por defecto».
+    return {
+        "version": snap.version,
+        "config": snap.as_dict(),
+        "error": snap.error,
+        **runtime.info(),
+        "watch_defaults": watch_defaults(),
+    }
 
 
 @router.get("/api/config/events")

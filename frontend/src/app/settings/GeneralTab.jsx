@@ -1,5 +1,6 @@
 import React from 'react';
 import { VersionsLimit } from '#src/modules/versions/index.js';
+import { WatchTimings } from '#src/modules/sync/index.js';
 import { AutoSync } from '#src/modules/autosync/index.js';
 import { UpdateCheck, Autostart } from '#src/modules/updates/index.js';
 import { Orphans } from '#src/modules/library/index.js';
@@ -17,6 +18,7 @@ export default function General({ loaded, onVersionsSaved, onReload, updates, on
     <>
       <VersionsLimit loaded={loaded} onApplied={onVersionsSaved} onReload={onReload} />
       <AutoSync />
+      <WatchTimings loaded={loaded} onApplied={onVersionsSaved} onReload={onReload} />
       <Autostart />
       {noLogin && (
         <section className="card" aria-label={t('app.noLogin')}>
