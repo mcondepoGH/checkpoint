@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.15.0 (2026-12-17)
+
+Consolida la versión preliminar 2.15.0-rc.1. El cliente sigue en 0.4.2 y el plugin de la Deck en 1.7.6.
+
+### Mejoras
+
+- Ajustes generales: nueva tarjeta «Vigilancia de cierre» para cambiar desde el panel cada cuánto se comprueba por SSH si el juego sigue abierto, la espera antes del checkpoint y la espera si nunca se ve el juego. Lo guardado manda; un campo vacío usa la variable de entorno o el valor de fábrica. Los cambios valen desde el próximo lanzamiento.
+- Margen de sondeos fallidos: un corte suelto de SSH ya no da el juego por cerrado. Se ajusta en la misma tarjeta o con la nueva variable `CHECKPOINT_HOOK_MISSES` (por defecto 1, como hasta ahora); si el dispositivo responde y el juego no está, se cierra al momento.
+- La vista previa de cambios de la configuración muestra también los tiempos de vigilancia.
+
 ## 2.15.0-rc.1 (2026-12-16)
 
 Versión preliminar. El cliente sigue en 0.4.2 y el plugin de la Deck en 1.7.6.
