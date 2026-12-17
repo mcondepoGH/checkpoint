@@ -36,6 +36,12 @@ const PICKER_BUG = /theError\.match is not a function/;
 
 const asError = (x: any): any => (x && typeof x === "object" ? x : { message: x == null ? "" : String(x) });
 
+// Los fallos de interfaz de otros plugins de Decky comparten ventana con el nuestro: se descartan si su pila nombra plugins y ninguno es Checkpoint.
+const foreign = (text: string): boolean => {
+  const names = [...text.matchAll(/(?:\/plugins\/|legacy_plugin\/)([^/\s]+)\//gi)].map((m) => m[1].toLowerCase());
+  return names.length > 0 && !names.includes("checkpoint");
+};
+
 /** true si el evento no es un fallo de la propia app. */
 export function isNoise(kind: Kind, ev: Ev): boolean {
   if (kind === "unhandledrejection") {
@@ -43,13 +49,16 @@ export function isNoise(kind: Kind, ev: Ev): boolean {
     if (r == null) return true;
     const e = asError(r);
     if (e.name === "AbortError") return true;
+    if (typeof e.stack === "string" && foreign(e.stack)) return true;
     return !String(e.message ?? "").trim();
   }
   const msg = String(ev?.message ?? "");
   if (/^ResizeObserver loop/.test(msg)) return true;
   if (ev?.target && ev.target !== ev.currentTarget && ev.target.tagName && !ev.error) return true; // recurso que no carga
   if (ev?.error?.name === "AbortError") return true;
-  if (EXTENSION.test(`${ev?.filename ?? ""}\n${ev?.error?.stack ?? ""}`)) return true; // extensiones del navegador
+  const where = `${ev?.filename ?? ""}\n${ev?.error?.stack ?? ""}`;
+  if (EXTENSION.test(where)) return true; // extensiones del navegador
+  if (foreign(where)) return true;
   if (!ev?.error && (!msg.trim() || /^Script error\.?$/.test(msg))) return true; // sin mensaje útil (origen cruzado)
   return !msg.trim() && !ev?.error?.message;
 }

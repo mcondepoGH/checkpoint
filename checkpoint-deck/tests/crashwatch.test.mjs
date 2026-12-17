@@ -126,3 +126,51 @@ test('el título del fallo llega entero hasta TITLE_MAX (antes 200) y sigue sane
   assert.match(a.title, /fallo largo con \[oculto\]$/); // completo, hasta el final
   w.stop();
 });
+
+test('fallos de interfaz de otros plugins de Decky no son un aviso; los de Checkpoint o sin ruta sí', { skip }, async () => {
+  const { startCrashWatch } = await load();
+  const win = fakeWin();
+  const w = startCrashWatch(win, { max: 10 });
+  const err = (message, stack) => Object.assign(new TypeError(message), { stack });
+  const fire = (ev) => win.fire('error', ev);
+  const n = () => w.list().length;
+
+  const sgdb = err("Cannot read properties of undefined (reading 'window')", "TypeError: x\n    at f (http://localhost:1337/plugins/SteamGridDB/dist/index.js:1:2)");
+  fire({ message: sgdb.message, error: sgdb });
+  assert.equal(n(), 0);
+
+  const af = err("Cannot read properties of undefined (reading 'batteryState')", undefined);
+  fire({ message: af.message, filename: 'decky://decky/legacy_plugin/AutoFlatpaks/index.js', error: af });
+  assert.equal(n(), 0);
+
+  const mixed = err('mixto', 'TypeError: x\n at a (/plugins/SteamGridDB/dist/index.js:1:1)\n at b (/plugins/Checkpoint/dist/index.js:1:1)');
+  fire({ message: mixed.message, error: mixed });
+  assert.equal(n(), 1);
+
+  fire({ message: 'sin pila ni filename', error: err('sin pila ni filename', undefined) });
+  assert.equal(n(), 2);
+
+  const steam = err('solo steam', 'TypeError: x\n at a (https://steamloopback.host/chunk.js:1:1)');
+  fire({ message: steam.message, error: steam });
+  assert.equal(n(), 3);
+
+  win.fire('unhandledrejection', { reason: err('rechazo ajeno', 'at a (/plugins/SteamGridDB/dist/index.js:1:1)') });
+  assert.equal(n(), 3);
+  win.fire('unhandledrejection', { reason: err('rechazo propio', 'at a (/plugins/Checkpoint/dist/index.js:1:1)') });
+  assert.equal(n(), 4);
+  w.stop();
+});
+
+test('foreign: Checkpoint sin distinguir mayúsculas cuenta como propio; un salto de línea no es nombre de plugin', { skip }, async () => {
+  const { startCrashWatch } = await load();
+  const win = fakeWin();
+  const w = startCrashWatch(win, { max: 10 });
+  const err = (message, stack) => Object.assign(new TypeError(message), { stack });
+  const a = err('mayusculas', 'at a (/plugins/SteamGridDB/dist/index.js:1:1)\n at b (/plugins/CHECKPOINT/dist/index.js:1:1)');
+  win.fire('error', { message: a.message, error: a });
+  assert.equal(w.list().length, 1);
+  const b = err('salto', 'TypeError: x\n at /plugins/\n    at x (/y/');
+  win.fire('error', { message: b.message, error: b });
+  assert.equal(w.list().length, 2);
+  w.stop();
+});
