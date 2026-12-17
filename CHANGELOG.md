@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.15.1-rc.1 (2026-12-17)
+
+Versión preliminar. El cliente sigue en 0.4.2 y el plugin de la Deck pasa a 1.7.7-rc.1.
+
+### Correcciones
+
+- Plugin de la Deck: el registro ya no apunta como de Checkpoint los fallos de interfaz de otros plugins (SteamGridDB, AutoFlatpaks…).
+
 ## 2.15.0 (2026-12-17)
 
 Consolida la versión preliminar 2.15.0-rc.1. El cliente sigue en 0.4.2 y el plugin de la Deck en 1.7.6.
