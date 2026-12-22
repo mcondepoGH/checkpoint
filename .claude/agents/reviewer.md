@@ -3,6 +3,7 @@ name: reviewer
 description: Revisión con contexto limpio de un diff ya implementado, antes de que el líder lo apruebe. Recibe solo el diff (rama, rango o rutas) y los criterios de aceptación; no conoce la conversación ni el razonamiento del implementer. Solo lectura.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+effort: medium
 hooks:
   PreToolUse:
     - matcher: "Bash"

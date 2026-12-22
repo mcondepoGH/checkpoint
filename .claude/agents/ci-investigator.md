@@ -2,6 +2,7 @@
 name: ci-investigator
 description: Investiga fallos de CI de GitHub Actions (jobs o tests que fallan, sobre todo los intermitentes). Úsalo cuando un job o test de CI falle y haga falta reproducirlo, hallar la causa raíz y proponer el arreglo.
 model: sonnet
+effort: medium
 disallowedTools: Agent
 ---
 
