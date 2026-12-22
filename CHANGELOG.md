@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.15.1-rc.2 (2026-12-22)
+
+Versión preliminar. El cliente sigue en 0.4.2 y el plugin de la Deck en 1.7.7-rc.1.
+
+### Mejoras
+
+- Web: todos los textos usan una única escala de tamaños y solo dos grosores, normal y negrita. El texto normal es algo más fino que antes.
+
 ## 2.15.1-rc.1 (2026-12-17)
 
 Versión preliminar. El cliente sigue en 0.4.2 y el plugin de la Deck pasa a 1.7.7-rc.1.
