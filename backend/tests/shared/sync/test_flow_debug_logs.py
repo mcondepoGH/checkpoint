@@ -67,6 +67,7 @@ def test_debug_silent_exit_unknown_game(cl, caplog):
 def test_info_closed_line_has_code_and_duration_and_no_debug(cl, caplog):
     caplog.set_level(logging.INFO, logger="checkpoint")
     run_cycle(cl)
+    assert wait_for(lambda: any(x.startswith("hook hook_closed") for x in hook_msgs(caplog, logging.INFO)))
     recs = flow_records(caplog)
     assert all(r.levelno >= logging.INFO for r in recs)
     res = [r.getMessage() for r in recs if "resultado=" in r.getMessage()]
@@ -119,7 +120,8 @@ def test_debug_history_entry_for_skipped_never_seen(cl, caplog):
     caplog.set_level(logging.DEBUG, logger="checkpoint.hook")
     hopen(cl)
     cl.sim.ticking = True  # reloj falso del vigilante: agota HOOK_FIRST_SEEN sin esperar
-    assert wait_for(lambda: hist("hook_closed"))
+    # el hub registra la línea justo después de guardar la entrada: se espera a la línea
+    assert wait_for(lambda: any("entrada de historial" in x for x in hook_msgs(caplog))) and hist("hook_closed")
     m = [x for x in hook_msgs(caplog) if "entrada de historial" in x]
     assert len(m) == 1, m
     for frag in (

@@ -6,6 +6,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import time
 from pathlib import Path
@@ -724,6 +725,7 @@ def test_e2e_tarball_real_de_build_sh_se_extrae_y_install_sh_upgrade_dry_run_lo_
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("SYSTEMCTL", str(fake))
     monkeypatch.setenv("CHECKPOINT_MIN_PYTHON", "3.9")
+    monkeypatch.setenv("PYTHON", sys.executable)  # el de la suite: al python3 del sistema puede faltarle ensurepip
     monkeypatch.delenv("XDG_DATA_HOME", raising=False)
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     procs = []
