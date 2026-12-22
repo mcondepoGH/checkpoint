@@ -101,7 +101,7 @@ def _tmp_name(base: Path, tag: str) -> Path:
 class LocalDeviceTransport(Transport):
     first_use = False
 
-    def __init__(self, dev: Device = None, run=subprocess.run):
+    def __init__(self, dev: Optional[Device] = None, run=subprocess.run):
         self.dev = dev
         self._run = run
 

@@ -47,7 +47,7 @@ class WindowsTransport(Transport):
         b = subprocess.Popen(
             ["tar", "-xf", "-", "-C", str(dest)], stdin=a.stdout, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )
-        a.stdout.close()
+        a.stdout.close()  # pyright: ignore[reportOptionalMemberAccess]  # con stdout=PIPE nunca es None
         try:
             _, berr = b.communicate(timeout=1800)
             _, aerr = a.communicate(timeout=60)
@@ -80,7 +80,7 @@ class WindowsTransport(Transport):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        a.stdout.close()
+        a.stdout.close()  # pyright: ignore[reportOptionalMemberAccess]  # con stdout=PIPE nunca es None
         try:
             _, berr = b.communicate(timeout=1800)
             _, aerr = a.communicate(timeout=60)

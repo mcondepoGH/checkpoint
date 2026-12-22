@@ -12,10 +12,15 @@ requires-python = ">=3.8"  # el plugin de la Deck corre en el Python de Decky
 dependencies = []  # solo biblioteca estándar
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff>=0.6", "pyright==1.1.414"]  # pyright: misma versión que backend/requirements-dev.txt
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "basic"
+pythonVersion = "3.8"  # como target-version de ruff: el mínimo del plugin
 
 [tool.ruff]
 target-version = "py38"  # el código del core no puede usar sintaxis más nueva que la del plugin

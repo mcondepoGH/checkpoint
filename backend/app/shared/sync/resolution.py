@@ -96,7 +96,8 @@ def valid_resolution(entry: Optional[dict], now: datetime, ttl_s: float) -> bool
 
 
 def expires(entry: dict, ttl_s: float) -> str:
-    return iso(_parse(entry["at"]) + timedelta(seconds=ttl_s))
+    # `at` ya validado: las entradas salen de `load` (descarta las ilegibles) o de `set_resolution`
+    return iso(_parse(entry["at"]) + timedelta(seconds=ttl_s))  # pyright: ignore[reportOptionalOperand]
 
 
 def record_conflict(data_dir: Path, game: str, dev: str, reason: str, hub: Optional[str], device: Optional[str], now):

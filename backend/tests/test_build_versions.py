@@ -1,7 +1,9 @@
 """Versiones y empaquetado reproducibles: una sola fuente de versiones (.python-version, .nvmrc), Dockerfile con digests,
 HEALTHCHECK, .dockerignore y el job `docker` de CI. Comprobaciones estáticas sobre ficheros del repo."""
 
+import json
 import re
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -139,3 +141,29 @@ def test_build_ps1_anade_abi3t_compat_al_path_antes_de_pyinstaller():
     assert "abi3t-compat" in ps1[:env_path]
     assert env_path < ps1.index("\npyinstaller ")
     assert "_internal/python3t.dll" in ps1
+
+
+def test_ci_revisa_tipos_con_pyright_en_backend_y_core():
+    jobs = yaml.safe_load(_read(".github/workflows/ci.yml"))["jobs"]
+    backend = [s.get("run") for s in jobs["backend"]["steps"]]
+    assert "pyright" in backend
+    core = [s for s in jobs["core"]["steps"] if s.get("run") == "pyright"]
+    # analiza como 3.8 desde un solo Python: no hace falta en la entrada 3.8 de la matriz
+    assert [s.get("if") for s in core] == ["matrix.python-version != '3.8'"]
+
+
+def test_pyright_con_la_misma_version_y_alcance_en_backend_y_core():
+    core = tomllib.loads(_read("checkpoint-core/pyproject.toml"))
+    pins_core = [d for d in core["project"]["optional-dependencies"]["dev"] if d.startswith("pyright")]
+    pins_backend = [d for d in _read("backend/requirements-dev.txt").splitlines() if d.startswith("pyright")]
+    assert pins_backend == pins_core == ["pyright==1.1.414"]
+
+    conf = json.loads(_read("backend/pyrightconfig.json"))
+    assert conf["typeCheckingMode"] == "basic"
+    assert conf["include"] == ["app/shared/sync"]  # relativa: con rutas absolutas pyright analiza 0 ficheros
+    assert "pythonVersion" not in conf  # la versión sale del Python que lo ejecuta (.python-version)
+
+    conf = core["tool"]["pyright"]
+    assert conf["typeCheckingMode"] == "basic"
+    assert conf["include"] == ["src"]
+    assert conf["pythonVersion"] == "3.8"

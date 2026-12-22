@@ -1,0 +1,4 @@
+{
+  "include": ["app/shared/sync"],
+  "typeCheckingMode": "basic"
+}

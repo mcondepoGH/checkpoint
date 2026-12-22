@@ -119,7 +119,7 @@ def _err(p: subprocess.CompletedProcess) -> str:
     return (p.stderr or b"").decode("utf-8", "replace").strip()[-300:]
 
 
-def _fail(code: str, p: subprocess.CompletedProcess, dev: Device = None) -> TransportError:
+def _fail(code: str, p: subprocess.CompletedProcess, dev: Optional[Device] = None) -> TransportError:
     """Error de un comando ssh/rsync: stderr como `detail`; si es un cambio de host key, su propio código."""
     txt = _err(p)
     if dev and bootstrap.host_key_changed(txt):
@@ -130,7 +130,8 @@ def _fail(code: str, p: subprocess.CompletedProcess, dev: Device = None) -> Tran
 def _ensure_host_key(dev: Device) -> bool:
     """TOFU antes de conectar; el fallo se reporta como TransportError. True si guardó una huella nueva."""
     try:
-        return bootstrap.ensure_host_key(dev.host, dev.port)
+        # solo llegan transportes SSH: config exige `host` si el dispositivo no es `local` ni `http`
+        return bootstrap.ensure_host_key(dev.host, dev.port)  # pyright: ignore[reportArgumentType]
     except bootstrap.BootstrapError as e:
         raise TransportError(e.code, **e.params) from e
 

@@ -11,7 +11,10 @@ import sys
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Optional
 
+# Módulos opcionales según el sistema (y los tests los sustituyen): pyright no lo sigue, de ahí los `ignore` puntuales
+# de `acquire`. No se cambian por ramas de `sys.platform`, que alterarían qué código se ejecuta.
 try:  # POSIX
     import fcntl
 except ImportError:  # pragma: no cover - Windows
@@ -45,7 +48,7 @@ class _Handle:
         self.release = release
 
 
-def acquire(path: Path, backend: str = None) -> _Handle:
+def acquire(path: Path, backend: Optional[str] = None) -> _Handle:
     """Toma el lock en `path` o lanza LockBusy. `backend`: 'flock' | 'msvcrt' | 'excl' (tests)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -56,26 +59,26 @@ def acquire(path: Path, backend: str = None) -> _Handle:
     try:
         if backend == "flock":
             try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)  # pyright: ignore[reportOptionalMemberAccess]
             except (BlockingIOError, PermissionError):
                 raise LockBusy() from None
 
             def release():
                 try:
-                    fcntl.flock(f, fcntl.LOCK_UN)
+                    fcntl.flock(f, fcntl.LOCK_UN)  # pyright: ignore[reportOptionalMemberAccess]
                 finally:
                     f.close()
         else:
             try:
                 f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)  # pyright: ignore[reportOptionalMemberAccess, reportAttributeAccessIssue]
             except OSError:
                 raise LockBusy() from None
 
             def release():
                 try:
                     f.seek(0)
-                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)  # pyright: ignore[reportOptionalMemberAccess, reportAttributeAccessIssue]
                 finally:
                     f.close()
     except BaseException:
@@ -130,7 +133,7 @@ def _acquire_excl(path: Path) -> _Handle:
 
 
 @contextmanager
-def locked(path: Path, backend: str = None):
+def locked(path: Path, backend: Optional[str] = None):
     h = acquire(path, backend)
     try:
         yield

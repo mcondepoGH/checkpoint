@@ -29,6 +29,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: lint-imports
+      - run: pyright
       - run: pytest -n 0 --cov=app --cov-fail-under=90
 
   backend-windows:
@@ -242,4 +243,7 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
+      # pyright analiza como 3.8 (pythonVersion en pyproject.toml) desde un solo Python: no se repite en la entrada 3.8
+      - run: pyright
+        if: matrix.python-version != '3.8'
       - run: pytest

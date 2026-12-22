@@ -92,7 +92,8 @@ class Watcher:
         )
         w = Watch(game, device, poll)
         self.watches[game] = w
-        self.tasks[game] = asyncio.create_task(self._run(w, poll, settle, first, misses))
+        # zip mezcla los tipos de la tupla (float | int); `misses` sale siempre de un valor int
+        self.tasks[game] = asyncio.create_task(self._run(w, poll, settle, first, misses))  # pyright: ignore[reportArgumentType]
 
     def _drop(self, game: str):
         t = self.tasks.pop(game, None)
