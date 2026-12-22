@@ -76,8 +76,9 @@ RUN printf '#!/bin/sh\nif [ "$(id -u)" = "0" ]; then exec su-exec checkpoint pyt
 ENV HOME=/home/checkpoint PYTHONUNBUFFERED=1 CHECKPOINT_RUNTIME=docker
 # Sin USER: el entrypoint arranca como root, prepara carpetas y baja a checkpoint.
 EXPOSE 8088
-# /api/session es público y responde 200 siempre (la imagen es alpine: sin curl, se usa python).
+# /api/session es público y responde 200 siempre (la imagen es alpine: sin curl, se usa el wget de BusyBox; arrancar un
+# Python entero cada 30 s es caro). `-Y off`: nunca por un proxy del entorno.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/api/session', timeout=4)"]
+  CMD ["wget", "-q", "-Y", "off", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:8088/api/session"]
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["python", "-m", "uvicorn", "app.main:app_factory", "--factory", "--host", "0.0.0.0", "--port", "8088", "--no-server-header"]

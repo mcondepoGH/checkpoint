@@ -96,6 +96,8 @@ def test_release_reconstruye_sin_cache_la_etapa_final_con_apk_upgrade():
 def test_dockerfile_tiene_healthcheck_contra_api_session():
     m = re.search(r"^HEALTHCHECK .*?(?=^\S|\Z)", _read("Dockerfile"), re.M | re.S)
     assert m and "/api/session" in m.group(0) and "127.0.0.1:8088" in m.group(0)
+    cmd = json.loads(re.search(r"CMD (\[.*\])", m.group(0)).group(1))  # forma exec, sin shell
+    assert cmd[0] == "wget" and "python" not in cmd  # no un Python entero cada 30 s
 
 
 def test_dockerignore_excluye_lo_que_no_hace_falta_y_no_el_zip_de_la_deck():
