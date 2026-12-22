@@ -204,7 +204,7 @@ Tras la primera publicación, el paquete de GHCR es privado por defecto: cámbia
 
 ## Escala tipográfica
 
-Los tamaños de texto viven como tokens en `frontend/src/app/styles/_variables.scss` (`$fs-*`, en rem con html a 16 px), junto a los dos grosores (`$fw-*`). Regla: ningún tamaño ni grosor escrito a mano en las hojas de estilo (`inherit` sí está permitido); `frontend/test/typography.test.mjs` lo comprueba.
+Los tamaños de texto viven como tokens en `frontend/src/app/styles/_variables.scss` (`$fs-*`, en rem con html a 16 px), junto a los dos grosores (`$fw-*`). Regla: ningún tamaño ni grosor escrito a mano en las hojas de estilo (`inherit` sí está permitido); `frontend/test/typography.test.mjs` lo comprueba y el hook `typography-guard` de repo-warden lo bloquea al escribir (clave `typography` de `.repo-warden.conf`).
 
 | Token | px | Uso |
 |---|---|---|
