@@ -49,7 +49,7 @@ RUN if [ "$SKIP_SAVE_MANIFEST" = "1" ]; then export SAVE_MANIFEST=none; else exp
  && pnpm run zip
 
 # --- 4) runtime ---
-FROM python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
+FROM python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732 AS runtime
 # `apk upgrade` trae los paquetes de la base con sus correcciones de seguridad (p. ej. krb5-libs, que entra
 # por openssh-client); `setuptools` viene preinstalado en la imagen base y se sube a una versión corregida.
 RUN apk add --no-cache openssh-client rsync tar tzdata su-exec \

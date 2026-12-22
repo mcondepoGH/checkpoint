@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+### Correcciones
+
+- La imagen Docker vuelve a incluir en cada versión los últimos parches de seguridad del sistema.
+
 ## 2.15.1-rc.2 (2026-12-22)
 
 Versión preliminar. El cliente sigue en 0.4.2 y el plugin de la Deck en 1.7.7-rc.1.

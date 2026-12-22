@@ -71,6 +71,26 @@ def test_todo_from_del_dockerfile_lleva_digest():
         assert re.search(r":\S+@sha256:[0-9a-f]{64}$", ref), ref
 
 
+def test_release_reconstruye_sin_cache_la_etapa_final_con_apk_upgrade():
+    # la base va fijada por digest: con caché, BuildKit no reejecuta `apk upgrade` y la imagen sale con CVE ya corregidos
+    stages = re.split(r"^(?=FROM )", _read("Dockerfile"), flags=re.M)
+    stages = [s for s in stages if s.startswith("FROM ")]
+    upgrade = [i for i, s in enumerate(stages) if re.search(r"^(?!\s*#).*\bapk upgrade\b", s, re.M)]
+    assert upgrade == [len(stages) - 1], "`apk upgrade` debe ir solo en la etapa final"
+    name = re.match(r"FROM \S+[ \t]+AS[ \t]+(\S+)", stages[-1])
+    assert name, "la etapa final no tiene nombre"
+    data = yaml.safe_load(_read(".github/workflows/release.yml"))
+    publish = [
+        step["with"]
+        for job in data["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("uses", "").startswith("docker/build-push-action@") and step["with"].get("push") is True
+    ]
+    assert len(publish) == 1, publish
+    filters = re.split(r"[,\s]+", publish[0].get("no-cache-filters", ""))
+    assert name.group(1) in filters, (name.group(1), filters)
+
+
 def test_dockerfile_tiene_healthcheck_contra_api_session():
     m = re.search(r"^HEALTHCHECK .*?(?=^\S|\Z)", _read("Dockerfile"), re.M | re.S)
     assert m and "/api/session" in m.group(0) and "127.0.0.1:8088" in m.group(0)
