@@ -76,7 +76,8 @@ jobs:
             slug="${dir//\//__}"
             if [ "$dir" = "." ]; then slug="root"; fi
             found=1
-            pip-audit -r "$req" -f json -o "audit-reports/pip-audit--${slug}.json" || status=1
+            # CVE-2026-137940 (pillow, issue #78): sin parche y solo en ImageMath, que no usamos. Revisar el 2027-01-22.
+            pip-audit -r "$req" --ignore-vuln CVE-2026-137940 -f json -o "audit-reports/pip-audit--${slug}.json" || status=1
           done < <(find . -name requirements.txt -not -path '*/node_modules/*' -not -path '*/.venv/*' -not -path './.git/*' | sort)
           if [ "$found" -eq 0 ]; then echo "Sin requirements.txt: nada que auditar con pip-audit."; fi
           exit "$status"
