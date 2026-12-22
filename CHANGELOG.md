@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.15.1-rc.4 (2026-12-22)
+
+Versión preliminar. El cliente pasa a 0.4.3-rc.1 y el plugin de la Deck sigue en 1.7.7-rc.1.
+
+### Mejoras
+
+- Sincronización por SSH: se abre una sola conexión por dispositivo y se aprovecha para todos los pasos, en vez de abrir una nueva en cada uno. Si no se puede compartir, funciona como antes.
+- Cliente: vigilar los programas abiertos gasta mucho menos procesador.
+- Docker: la comprobación de salud del contenedor ya no arranca Python cada vez.
+- El hub arranca antes y usa menos memoria: la parte de los avisos del navegador solo se carga al enviar uno.
+
 ## 2.15.1-rc.3 (2026-12-22)
 
 Versión preliminar. El cliente sigue en 0.4.2 y el plugin de la Deck en 1.7.7-rc.1.

@@ -1,5 +1,13 @@
 # Registro de cambios del cliente
 
+## 0.4.3-rc.1 - 2026-12-22 (con el hub 2.15.1-rc.4)
+
+Versión preliminar.
+
+### Mejoras
+
+- **Vigilante más ligero:** en cada revisión solo vuelve a leer los programas nuevos y los de tus juegos, y hace un repaso completo cada minuto. Gasta mucho menos procesador mientras juegas.
+
 ## 0.4.2 - 2026-12-15 (con el hub 2.14.4)
 
 Consolida la versión preliminar 0.4.2-rc.1.
