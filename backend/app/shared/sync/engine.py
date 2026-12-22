@@ -24,6 +24,7 @@ from app.shared.sync.decide import CLOCK_TOLERANCE, decide, pick_resolution, val
 from app.shared.sync.errors import SyncAbort
 from app.shared.sync.fingerprint import Fingerprint, fingerprint, relfiles
 from app.shared.sync.transport import Transport, TransportError, get_transport
+from app.shared.sync.transport.shared import shared_connections
 from app.shared.sync.versions import VERSION_RE, _fmt, _new_version_dir, _replace_dir, prune_versions
 from app.shared.sync.versions import (  # reexport (API pública)
     count_versions as count_versions,
@@ -168,9 +169,22 @@ def run_sync(
         raise SyncAbort("err.sync.sync_in_progress") from None
     try:
         try:
-            _do_sync(
-                cfg, game, g, dry_run, data_dir, L, transports, status, resolution, expect, conflict_policy, automatic
-            )
+            with shared_connections() as share:
+                _do_sync(
+                    cfg,
+                    game,
+                    g,
+                    dry_run,
+                    data_dir,
+                    L,
+                    transports,
+                    status,
+                    resolution,
+                    expect,
+                    conflict_policy,
+                    automatic,
+                    share,
+                )
         except SyncAbort as e:
             _set(status, "aborted", e.code, **e.params)
             L(f"ABORTADO: {e}")
@@ -285,6 +299,7 @@ def _do_sync(
     expect=None,
     conflict_policy=None,
     automatic=False,
+    share=lambda t: t,
 ):
     def resolution_text(r):  # 'device:<id>' -> 'device:<nombre>' para los logs
         return "device:" + dn(r[7:]) if isinstance(r, str) and r.startswith("device:") else r
@@ -299,7 +314,7 @@ def _do_sync(
     def dns(ks):
         return ", ".join(dn(k) for k in ks)
 
-    tr = {n: (transports or {}).get(n) or get_transport(cfg.devices[n]) for n in labels}
+    tr = {n: (transports or {}).get(n) or share(get_transport(cfg.devices[n])) for n in labels}
     where = f"entre {dn(labels[0])} y {dn(labels[1])}" if len(labels) > 1 else f"en {dn(labels[0])} (checkpoint)"
     L(f"sync {g.name} {'(simulación (dry-run)) ' if dry_run else ''}{where}")
 
