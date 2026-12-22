@@ -3,7 +3,7 @@
 // Etiqueta de estado (componente Badge): punto de color + texto; una variante por estado.
 .badge {
   font-size: v.$fs-label;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 0.15rem 0.6rem;

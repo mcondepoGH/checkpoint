@@ -89,7 +89,7 @@
   align-items: center;
   justify-content: center;
   font-family: v.$display;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   color: var(--primary-text);
   background: linear-gradient(135deg, var(--primary), var(--accent-2));
   box-shadow: 0 0 12px -2px var(--glow);
@@ -143,7 +143,7 @@
 .keyhelp .keycmd-label {
   margin: 0 0 0.25rem;
   font-size: v.$fs-label;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);

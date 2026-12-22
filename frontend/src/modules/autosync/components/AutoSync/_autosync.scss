@@ -124,7 +124,7 @@
     font-size: v.$fs-hint;
     color: var(--muted);
     .game {
-      font-weight: 600;
+      font-weight: v.$fw-bold;
     }
     .dev::before {
       content: '· ';

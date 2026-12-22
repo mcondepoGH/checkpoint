@@ -60,7 +60,7 @@
   color: var(--accent-2);
   border-color: color-mix(in srgb, var(--accent-2) 55%, var(--border));
   background: color-mix(in srgb, var(--accent-2) 12%, var(--surface-2));
-  font-weight: 700;
+  font-weight: v.$fw-bold;
 }
 @media (max-width: v.$bp-upd - 0.02px) {
   .upd-dot {
@@ -130,7 +130,7 @@
   margin: 0;
   padding-inline: 0.25rem;
   font-size: v.$fs-label;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -171,7 +171,7 @@ $touch-profile: 44px;
   max-width: 55%;
   color: var(--muted);
   font-size: v.$fs-body;
-  font-weight: 400;
+  font-weight: v.$fw-normal;
   text-align: right;
 }
 select.profile-row-value {
@@ -197,7 +197,7 @@ select.profile-row-value {
 }
 .apikey-toggle.btn {
   color: var(--text);
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   padding-inline: 0.75rem;
   .ico:last-child {
     color: var(--muted);

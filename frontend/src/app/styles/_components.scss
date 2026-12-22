@@ -224,7 +224,7 @@ label {
   }
   dt {
     font-size: v.$fs-label;
-    font-weight: 700;
+    font-weight: v.$fw-bold;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
@@ -250,7 +250,7 @@ label {
   }
   .lr-tag {
     font-size: v.$fs-label;
-    font-weight: 700;
+    font-weight: v.$fw-bold;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--warn);
@@ -333,7 +333,7 @@ label {
   gap: 0.5rem;
   min-width: 0;
   legend {
-    font-weight: 700;
+    font-weight: v.$fw-bold;
     margin-bottom: 0.4rem;
     padding: 0;
   }

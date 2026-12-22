@@ -81,3 +81,7 @@ $fs-hero: clamp(3rem, 12vw, 4.5rem); // icono de estado vacío
 $fs-input-mobile: 1rem; // campos en móvil: >=16 px (1rem) evita el zoom de iOS
 $fs-tab-mobile: 0.74rem; // pestañas móvil (<=640 px): ajustadas para que la barra quepa sin scroll lateral
 $fs-tab-narrow: 0.7rem; // pestañas en móviles estrechos (<=380 px)
+$fs-mono: 0.85em; // relativo: código dentro del texto
+$fs-code: 1.5rem; // 24 px: código de emparejamiento
+$fw-normal: 400; // texto normal
+$fw-bold: 700; // negrita; no hay más grosores

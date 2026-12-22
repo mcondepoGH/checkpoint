@@ -20,7 +20,7 @@
 }
 .launcher-cmd-title {
   font-size: v.$fs-label;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);

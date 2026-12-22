@@ -52,7 +52,7 @@
 }
 .tab {
   font: inherit;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   font-size: v.$fs-hint;
@@ -88,7 +88,7 @@
   background: color-mix(in srgb, var(--accent-2) 10%, transparent);
   color: var(--accent-2);
   font-size: v.$fs-label;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   letter-spacing: 0.03em;
   white-space: nowrap;
   &::after {
@@ -148,7 +148,7 @@
   border-radius: 999px;
   color: var(--warn);
   font-size: v.$fs-label;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   vertical-align: middle;
@@ -161,7 +161,7 @@
   flex-wrap: wrap;
   margin: 0.75rem 0 0.25rem;
   label {
-    font-weight: 600;
+    font-weight: v.$fw-bold;
   }
   select {
     width: auto;
@@ -185,7 +185,7 @@
   dd {
     margin: 0;
     font-size: v.$fs-title;
-    font-weight: 700;
+    font-weight: v.$fw-bold;
     overflow-wrap: anywhere;
   }
 }

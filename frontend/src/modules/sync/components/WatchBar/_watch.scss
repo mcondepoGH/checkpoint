@@ -62,7 +62,7 @@ $touch-watch: 44px; // objetivo táctil del chip y las filas de la lista (local:
   align-items: start;
   column-gap: 0.45rem;
   font-size: v.$fs-hint;
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   color: var(--wst);
   overflow-wrap: anywhere;
   border-top: 1px solid var(--wst);
@@ -124,7 +124,7 @@ $touch-watch: 44px; // objetivo táctil del chip y las filas de la lista (local:
     min-width: 0;
   }
   .watch-since {
-    font-weight: 600;
+    font-weight: v.$fw-bold;
     white-space: nowrap;
   }
   &.running .watch-mark {
@@ -165,7 +165,7 @@ $touch-watch: 44px; // objetivo táctil del chip y las filas de la lista (local:
   align-items: center;
   gap: 0.45rem;
   font-size: v.$fs-hint;
-  font-weight: 600;
+  font-weight: v.$fw-bold;
   color: var(--text);
   overflow-wrap: anywhere;
   .watch-dot {
@@ -223,7 +223,7 @@ $touch-watch: 44px; // objetivo táctil del chip y las filas de la lista (local:
     color: var(--ok);
     font: inherit;
     font-size: v.$fs-hint;
-    font-weight: 700;
+    font-weight: v.$fw-bold;
     letter-spacing: 0.04em;
     white-space: nowrap;
     cursor: pointer;
@@ -249,7 +249,7 @@ $touch-watch: 44px; // objetivo táctil del chip y las filas de la lista (local:
     }
     .watch-caret {
       font-style: normal;
-      font-size: 0.7rem;
+      font-size: v.$fs-label;
       transition: transform 0.2s;
     }
   }
@@ -294,7 +294,7 @@ $touch-watch: 44px; // objetivo táctil del chip y las filas de la lista (local:
     .watch-row-name {
       flex: 1 1 0;
       min-width: 0;
-      font-weight: 700;
+      font-weight: v.$fw-bold;
       overflow-wrap: anywhere;
     }
     .watch-row-dev {

@@ -204,7 +204,7 @@ Tras la primera publicación, el paquete de GHCR es privado por defecto: cámbia
 
 ## Escala tipográfica
 
-Los tamaños de texto viven como tokens en `frontend/src/app/styles/_variables.scss` (`$fs-*`, en rem con html a 16 px). No uses tamaños sueltos.
+Los tamaños de texto viven como tokens en `frontend/src/app/styles/_variables.scss` (`$fs-*`, en rem con html a 16 px), junto a los dos grosores (`$fw-*`). Regla: ningún tamaño ni grosor escrito a mano en las hojas de estilo (`inherit` sí está permitido); `frontend/test/typography.test.mjs` lo comprueba.
 
 | Token | px | Uso |
 |---|---|---|
@@ -214,6 +214,13 @@ Los tamaños de texto viven como tokens en `frontend/src/app/styles/_variables.s
 | `$fs-subtitle` | 17 | h3, título de tarjeta |
 | `$fs-title` | 20 | h2, estado vacío |
 | `$fs-page` | 28 | h1 |
+| `$fs-code` | 24 | código de emparejamiento |
+| `$fs-mono` | 0,85em | código dentro del texto (relativo) |
+
+| Grosor | Valor | Uso |
+|---|---|---|
+| `$fw-normal` | 400 | texto normal |
+| `$fw-bold` | 700 | negrita |
 
 Excepciones explícitas: `$fs-input-mobile` (1rem = 16 px, evita el zoom de iOS), `$fs-tab-mobile` y `$fs-tab-narrow` (pestañas móviles compactas), `$fs-icon` y `$fs-hero` (iconos).
 

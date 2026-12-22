@@ -81,6 +81,6 @@
   }
   &[aria-selected='true'] {
     color: var(--accent);
-    font-weight: 600;
+    font-weight: v.$fw-bold;
   }
 }

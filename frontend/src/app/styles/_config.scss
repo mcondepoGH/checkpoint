@@ -56,9 +56,9 @@ button.ab-chip {
   align-items: center;
   gap: 0.4rem;
   color: var(--danger);
-  font-weight: 700;
+  font-weight: v.$fw-bold;
   b {
-    font-weight: 700;
+    font-weight: v.$fw-bold;
   }
   .ico {
     width: 18px;
@@ -241,8 +241,8 @@ button.ab-chip {
 }
 .pairing-code {
   font-family: ui-monospace, monospace;
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: v.$fs-code;
+  font-weight: v.$fw-bold;
   letter-spacing: 0.2em;
 }
 .pairing-meta {

@@ -25,14 +25,14 @@
     gap: 0.5rem;
     legend {
       font-size: v.$fs-body;
-      font-weight: 700;
+      font-weight: v.$fw-bold;
       margin-bottom: 0.4rem;
       padding: 0;
     }
   }
   .notify-devices-title {
     font-size: v.$fs-body;
-    font-weight: 700;
+    font-weight: v.$fw-bold;
   }
   .notify-devices {
     list-style: none;

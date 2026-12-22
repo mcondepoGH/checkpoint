@@ -15,7 +15,7 @@
 }
 .devkey-title {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: v.$fw-bold;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -23,7 +23,7 @@
 }
 .devkey-state {
   font-size: v.$fs-hint;
-  font-weight: 600;
+  font-weight: v.$fw-bold;
   &.has {
     color: var(--ok);
   }

@@ -140,7 +140,7 @@ Si dos módulos comparten algo, súbelo a `shared/` (si es de interfaz, `shared/
 2. Funcionalidad nueva: carpeta `modules/<módulo>/` con `index.js` (lo que exporta a `app/`), la página `<Algo>Page.jsx` si tiene pantalla propia y `components/`, `hooks/`, `api/` y `lib/` según haga falta. `app/` lo compone importando solo desde `index.js`.
 3. Una llamada nueva a la API: función en `api/<recurso>.js` del módulo (o en `shared/api/` si la usan varios módulos); el componente importa la función, no `api()`.
 4. Lógica compartida sin React: `shared/lib/`. Estado compartido con React: `shared/hooks/`.
-5. Textos: claves en `shared/locales/es.json` y `en.json` con las mismas claves (`locales.test.mjs` lo comprueba). Tamaños de texto con los tokens `$fs-*` de `app/styles/_variables.scss`.
+5. Textos: claves en `shared/locales/es.json` y `en.json` con las mismas claves (`locales.test.mjs` lo comprueba). Tamaños y grosores de texto solo con los tokens `$fs-*` / `$fw-*` de `app/styles/_variables.scss`.
 6. Tests: junto al código (`Nombre.test.mjs`), con `frontend/test/helpers/bundle.mjs` para renderizar componentes y `frontend/test/helpers/locales.mjs` para los catálogos. Ejecuta `npm test`: `architecture.test.mjs` comprueba la estructura.
 
 ## Plugin de Steam Deck (`checkpoint-deck/`)

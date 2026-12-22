@@ -21,7 +21,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   color: var(--text);
-  font: 500 #{v.$fs-body}/ 1.45 v.$font;
+  font: v.$fw-normal #{v.$fs-body}/ 1.45 v.$font;
   background: var(--page-bg), var(--bg);
   background-attachment: fixed;
 }
@@ -48,8 +48,15 @@ pre {
   font-family: v.$mono;
 }
 code {
-  font-size: 0.85em;
+  font-size: v.$fs-mono;
   word-break: break-all;
+}
+b,
+strong {
+  font-weight: v.$fw-bold;
+}
+small {
+  font-size: v.$fs-hint;
 }
 .muted {
   color: var(--muted);
