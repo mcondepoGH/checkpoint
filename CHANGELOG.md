@@ -1,5 +1,22 @@
 # Cambios
 
+## 2.15.1 (2026-12-22)
+
+Consolida las versiones preliminares 2.15.1-rc.1, 2.15.1-rc.2, 2.15.1-rc.3 y 2.15.1-rc.4. El cliente pasa a 0.4.3 y el plugin de la Deck a 1.7.7.
+
+### Mejoras
+
+- Web: todos los textos usan una única escala de tamaños y solo dos grosores, normal y negrita. El texto normal es algo más fino que antes.
+- Sincronización por SSH: se abre una sola conexión por dispositivo y se aprovecha para todos los pasos, en vez de abrir una nueva en cada uno. Si no se puede compartir, funciona como antes.
+- Cliente: vigilar los programas abiertos gasta mucho menos procesador.
+- Docker: la comprobación de salud del contenedor ya no arranca Python cada vez.
+- El hub arranca antes y usa menos memoria: la parte de los avisos del navegador solo se carga al enviar uno.
+
+### Correcciones
+
+- La imagen Docker vuelve a incluir en cada versión los últimos parches de seguridad del sistema.
+- Plugin de la Deck: el registro ya no apunta como de Checkpoint los fallos de interfaz de otros plugins (SteamGridDB, AutoFlatpaks…).
+
 ## 2.15.1-rc.4 (2026-12-22)
 
 Versión preliminar. El cliente pasa a 0.4.3-rc.1 y el plugin de la Deck sigue en 1.7.7-rc.1.

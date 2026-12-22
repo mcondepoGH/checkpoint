@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 1.7.7 - 2026-12-22
+
+Consolida la versión preliminar 1.7.7-rc.1.
+
+### Correcciones
+
+- El registro ya no apunta como de Checkpoint los fallos de interfaz de otros plugins (SteamGridDB, AutoFlatpaks…).
+
 ## 1.7.7-rc.1 - 2026-12-17
 
 ### Correcciones
