@@ -9,7 +9,6 @@ import os
 import threading
 from typing import Optional
 
-import pywebpush
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
@@ -62,6 +61,9 @@ def public_key_b64url() -> str:
 
 def send(subscription: dict, payload: dict, urgency: str = "normal", sub_id: str = "") -> dict:
     """Un intento. Devuelve `{ok: True}` o `{ok: False, gone: bool, status?|type?}`. Nunca lanza ni deja el endpoint en logs."""
+    # Import tardío: el hub no paga `pywebpush` (memoria y arranque) si nadie usa avisos. Fuera del `try`: el `except` lo usa.
+    import pywebpush
+
     try:
         _key()
         pywebpush.webpush(

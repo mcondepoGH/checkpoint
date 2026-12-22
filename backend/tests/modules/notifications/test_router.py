@@ -3,6 +3,7 @@ import logging
 import re
 from pathlib import Path
 
+import pywebpush
 from push_helpers import sub_body
 from test_api import client, login  # noqa: F401  (fixture `client`)
 
@@ -77,7 +78,7 @@ def test_test_endpoint_ok_and_failure(client, monkeypatch):
     from push_helpers import Pushes
 
     p = Pushes()
-    monkeypatch.setattr(webpush.pywebpush, "webpush", p)
+    monkeypatch.setattr(pywebpush, "webpush", p)
     login(client)
     client.post("/api/notifications/subscriptions", json=sub_body(1))
     r = client.post("/api/notifications/test")

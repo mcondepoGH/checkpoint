@@ -1,7 +1,7 @@
 import pytest
+import pywebpush
 
 from app.core import settings
-from app.modules.notifications import webpush
 from push_helpers import Pushes
 
 
@@ -14,5 +14,5 @@ def data_dir(tmp_path, monkeypatch):
 @pytest.fixture
 def pushes(data_dir, monkeypatch):
     p = Pushes()
-    monkeypatch.setattr(webpush.pywebpush, "webpush", p)
+    monkeypatch.setattr(pywebpush, "webpush", p)
     return p

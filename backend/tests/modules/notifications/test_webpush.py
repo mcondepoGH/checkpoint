@@ -3,7 +3,10 @@ import json
 import logging
 import os
 import stat
+import subprocess
+import sys
 import threading
+from pathlib import Path
 
 import pytest
 import requests
@@ -16,6 +19,14 @@ from app.modules.notifications import webpush
 
 def _b64d(s):
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def test_importing_app_does_not_load_pywebpush():
+    """Proceso aparte: en este ya lo han cargado otros tests."""
+    code = "import sys; import app.main; sys.exit('pywebpush' in sys.modules)"
+    backend = Path(__file__).resolve().parents[3]
+    r = subprocess.run([sys.executable, "-c", code], cwd=backend, capture_output=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr or "pywebpush se ha cargado al importar app.main"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="permisos POSIX")
