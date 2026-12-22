@@ -764,14 +764,18 @@ def test_cli_has_no_loose_text_literals():
 
 
 # ---------------------------------------------------------------- vigilante y exclusión mutua
+def _proc(pid, **info):
+    return types.SimpleNamespace(
+        pid=pid, as_dict=lambda attrs: {k: info.get(k) for k in attrs}, is_running=lambda: True
+    )
+
+
 class _Psutil:
     def __init__(self, *names):
         self.names = list(names)
 
     def process_iter(self, attrs=None):
-        import types
-
-        return [types.SimpleNamespace(info={"name": n, "exe": None, "cmdline": None}) for n in self.names]
+        return [_proc(i, name=n) for i, n in enumerate(self.names)]
 
 
 def game_lock():
@@ -940,8 +944,8 @@ def test_watch_warns_about_games_without_process(linked, run, monkeypatch):
 @pytest.mark.skipif(sys.platform == "win32", reason="la vía por entorno es solo de Linux")
 def test_watch_sees_a_steam_game_without_process_by_environment(linked, run, monkeypatch):
     linked.games[0].update({"process": None, "steam_appid": 480, "path": None})
-    info = {"name": "proton", "exe": None, "cmdline": None, "environ": {"SteamAppId": "480"}}
-    ps = types.SimpleNamespace(process_iter=lambda attrs=None: [types.SimpleNamespace(info=info)])
+    proton = _proc(1, name="proton", environ={"SteamAppId": "480"})
+    ps = types.SimpleNamespace(process_iter=lambda attrs=None: [proton])
     monkeypatch.setattr(cli, "_DETECTOR", watcher.ProcessDetector(ps))
     monkeypatch.setattr(watcher.time, "sleep", lambda _s: (_ for _ in ()).throw(KeyboardInterrupt()))
     code, out, err = run("watch")

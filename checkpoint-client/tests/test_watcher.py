@@ -23,22 +23,44 @@ GAME = "g1"
 PROC = "mijuego.exe"
 
 
+class FakeProc:
+    """Un proceso: `as_dict` cuenta las lecturas; `alive` es lo que responde `is_running()`."""
+
+    def __init__(self, ps, pid, data):
+        self.ps, self.pid, self.data, self.alive, self.reads = ps, pid, data, True, 0
+
+    def as_dict(self, attrs):
+        self.ps.asked.append(list(attrs))
+        self.reads += 1
+        return {k: self.data.get(k) for k in attrs}
+
+    def is_running(self):
+        return self.alive
+
+
 class FakePsutil:
-    """Lo mínimo de `psutil` que usa el vigilante: `process_iter(attrs)` con objetos que llevan `.info`."""
+    """Lo mínimo de `psutil` que usa el vigilante: `process_iter()` con objetos `pid`, `as_dict` e `is_running`.
+    Como psutil, devuelve el mismo objeto mientras el proceso sigue en la lista."""
 
     def __init__(self):
         self.procs = []
         self.asked = []
+        self._pid = 0
+        self.iters = 0  # fotos tomadas
 
     def add(self, name, exe=None, cmdline=None, environ=None):
-        self.procs.append({"name": name, "exe": exe, "cmdline": cmdline, "environ": environ})
+        self._pid += 1
+        data = {"name": name, "exe": exe, "cmdline": cmdline, "environ": environ}
+        p = FakeProc(self, self._pid, data)
+        self.procs.append(p)
+        return p
 
     def clear(self):
         self.procs.clear()
 
     def process_iter(self, attrs=None):
-        self.asked.append(list(attrs or []))
-        return [types.SimpleNamespace(info=dict(p)) for p in self.procs]
+        self.iters += 1
+        return list(self.procs)
 
 
 class Flaky:
@@ -166,6 +188,206 @@ def test_detector_is_running_by_game_id(env):
     assert d.is_running(GAME) is True
 
 
+# ---------------------------------------------------------------- relecturas
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def detector(env):
+    clock = Clock()
+    d = watcher.ProcessDetector(env.ps, clock=clock)
+    d.set_games(env.hub.games)
+    return d, clock
+
+
+def test_known_process_that_is_no_game_is_not_read_again_after_a_while(env):
+    d, clock = detector(env)
+    old = env.ps.add("otro")
+    d.snapshot()
+    clock.now += watcher.FRESH_S + 1
+    d.snapshot()  # el primer repaso completo ya pasó: toca el siguiente a los FULL_SCAN_S
+    reads = old.reads
+    new = env.ps.add("nuevo")
+    assert [p["name"] for p in d.snapshot()] == ["otro", "nuevo"]
+    assert old.reads == reads and new.reads == 1
+
+
+@pytest.mark.parametrize("age", [2.0, watcher.FRESH_S - 1])
+def test_program_change_in_a_young_process_is_seen_in_the_next_snapshot(env, age):
+    d, clock = detector(env)
+    p = env.ps.add("lanzador")
+    assert d.is_running(GAME) is False
+    clock.now += age
+    p.data["name"] = PROC
+    assert d.is_running(GAME) is True
+
+
+def test_program_change_in_an_old_process_is_seen_in_the_full_scan(env):
+    d, clock = detector(env)
+    p = env.ps.add("lanzador")
+    d.snapshot()
+    clock.now += watcher.FRESH_S + 1
+    d.snapshot()
+    p.data["name"] = PROC
+    clock.now += 2
+    assert d.is_running(GAME) is False  # aún no toca releerlo
+    clock.now = 1000.0 + watcher.FULL_SCAN_S
+    assert d.is_running(GAME) is True
+
+
+@pytest.mark.parametrize("age", [2.0, watcher.FRESH_S + 1])
+@pytest.mark.parametrize("how", ["closed", "reused"])
+def test_open_game_that_closes_is_gone_in_the_next_snapshot(env, age, how):
+    d, clock = detector(env)
+    p = env.ps.add(PROC)
+    assert d.is_running(GAME) is True
+    clock.now += age
+    assert d.is_running(GAME) is True
+    if how == "closed":
+        env.ps.procs.remove(p)
+    else:  # el PID es de otro programa: psutil aún da el objeto viejo, pero `is_running()` es False
+        p.alive, p.data["name"] = False, "otro"
+    clock.now += 2
+    assert d.snapshot() == []
+
+
+def test_dead_entry_is_dropped_in_the_full_scan(env):
+    d, clock = detector(env)
+    p = env.ps.add("otro")
+    d.snapshot()
+    p.alive = False
+    clock.now += watcher.FULL_SCAN_S
+    assert d.snapshot() == []
+
+
+def test_reused_pid_seen_as_a_new_object_is_read(env):
+    d, clock = detector(env)
+    old = env.ps.add("otro")
+    d.snapshot()
+    clock.now += watcher.FRESH_S + 1
+    d.snapshot()
+    env.ps.procs[0] = FakeProc(env.ps, old.pid, {"name": PROC})
+    assert d.is_running(GAME) is True
+
+
+def test_process_gone_while_reading_is_skipped(env):
+    class Gone(Exception):
+        pass
+
+    def gone(attrs):
+        raise Gone
+
+    env.ps.NoSuchProcess = Gone
+    d, _ = detector(env)
+    env.ps.add("fugaz").as_dict = gone
+    env.ps.add("otro")
+    assert [p["name"] for p in d.snapshot()] == ["otro"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="la vía por entorno es solo de Linux")
+def test_set_games_only_forgets_what_was_read_when_the_rules_change(env):
+    d, clock = detector(env)
+    p = env.ps.add("otro", environ={"SteamAppId": str(APPID)})
+    d.snapshot()
+    clock.now += watcher.FRESH_S + 1
+    d.snapshot()
+    reads = p.reads
+    d.set_games([dict(env.hub.games[0], name="Otro nombre", status="x")])
+    d.snapshot()
+    assert p.reads == reads and "environ" not in env.ps.asked[-1]
+    d.set_games([dict(env.hub.games[0], process="distinto.exe")])
+    d.snapshot()
+    assert p.reads == reads + 1
+    steam_game(env)
+    d.set_games(env.hub.games)
+    assert d.is_running(GAME) is True
+    assert p.reads == reads + 2 and "environ" in env.ps.asked[-1]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="la vía por entorno es solo de Linux")
+def test_cache_keeps_no_environment_keys_outside_the_rule(env):
+    steam_game(env)
+    d, _ = detector(env)
+    env.ps.add("proton", environ={"SteamAppId": str(APPID), "HOME": "/secreto", "TOKEN": "s3cr3t"})
+    d.snapshot()
+    kept = [e.info["environ"] for e in d._cache.values()]  # noqa: SLF001
+    assert kept == [{"SteamAppId": str(APPID)}]
+
+
+@pytest.mark.parametrize("by", ["name", "environ"])
+def test_watcher_running_for_minutes_uploads_on_close(env, by):
+    if by == "environ":
+        if sys.platform == "win32":
+            pytest.skip("la vía por entorno es solo de Linux")
+        steam_game(env, path=str(env.save))
+    env.put("a.sav", b"partida")
+    det_clock = Clock()
+    w = env.make()
+    w.detector = watcher.ProcessDetector(env.ps, clock=det_clock)
+    w.start()
+
+    def run_for(seconds):
+        for _ in range(int(seconds / 2)):
+            det_clock.now += 2
+            env.now += 2
+            w.tick()
+
+    env.ps.add("escritorio")
+    run_for(600)
+    game = env.ps.add(PROC, environ={"SteamAppId": str(APPID)})
+    run_for(600)  # pasa por varias recargas de la lista de juegos (REFRESH_S)
+    assert not env.hub.files.get(GAME)
+    env.ps.procs.remove(game)
+    run_for(2)
+    assert env.hub.files[GAME] == {"a.sav": b"partida"}
+
+
+@pytest.mark.parametrize("by", ["environ", "name"])
+def test_one_bad_reading_of_an_old_open_game_is_not_a_close(env, by):
+    """`environ` denegado un instante, o un relanzamiento con `exec` (juego, lanzador, juego) con el mismo PID."""
+    if by == "environ":
+        if sys.platform == "win32":
+            pytest.skip("la vía por entorno es solo de Linux")
+        steam_game(env, path=str(env.save))
+        good = {"name": "proton", "environ": {"SteamAppId": str(APPID)}}
+        bad = {"environ": None}
+    else:
+        good, bad = {"name": PROC}, {"name": "lanzador"}
+    env.put("a.sav", b"partida")
+    det_clock = Clock()
+    w = env.make()
+    w.detector = watcher.ProcessDetector(env.ps, clock=det_clock)
+    w.start()
+    w.tick()
+    game = env.ps.add(**good)
+    for _ in range(40):  # el proceso ya es viejo
+        det_clock.now += 2
+        w.tick()
+
+    def settle():  # la confirmación del cierre llega SETTLE_S después, ya con una lectura buena
+        det_clock.now += watcher.SETTLE_S
+        game.data.update(good)
+
+    env.on_sleep = settle
+    game.data.update(bad)
+    det_clock.now += 2
+    w.tick()
+    assert texts.WATCH_CLOSED.format(game="Mi Juego") not in env.out
+    assert not env.hub.files.get(GAME) and [e[0] for e in env.hub.events] == ["opened"]
+    det_clock.now += 2
+    w.tick()
+    env.on_sleep = None
+    env.ps.procs.remove(game)
+    det_clock.now += 2
+    w.tick()
+    assert env.hub.files[GAME] == {"a.sav": b"partida"}
+    assert [e[0] for e in env.hub.events] == ["opened", "closed"]
+
+
 # ---------------------------------------------------------------- juegos sin process (Linux: por entorno)
 linux_only = pytest.mark.skipif(sys.platform == "win32", reason="la vía por entorno es solo de Linux")
 APPID = 480
@@ -254,6 +476,7 @@ def test_windows_game_with_appid_and_no_process_is_watched_by_running_appid(env,
     state = _windows(monkeypatch, None)
     steam_game(env)
     env.put("a.sav", b"x")
+    env.ps.add("proton", environ={"SteamAppId": str(APPID)})
     w = env.make()
     assert w.start() == 1 and env.err == []
     w.tick()  # el primer ciclo cuenta como arranque
@@ -264,7 +487,7 @@ def test_windows_game_with_appid_and_no_process_is_watched_by_running_appid(env,
     w.tick()
     assert texts.WATCH_CLOSED.format(game="Mi Juego") in env.out
     assert [e[:2] for e in env.hub.events] == [("opened", GAME), ("closed", GAME)]
-    assert all("environ" not in a for a in env.ps.asked)
+    assert env.ps.asked and all("environ" not in a for a in env.ps.asked)  # la foto de la confirmación del cierre
 
 
 def test_windows_other_appid_or_none_is_closed(env, monkeypatch):
@@ -774,7 +997,7 @@ def test_watcher_without_update_check_never_checks(env):
 
 # ---------------------------------------------------------------- foto de procesos solo si hace falta
 def count_snapshots(env):
-    return len(env.ps.asked)
+    return env.ps.iters
 
 
 def test_no_snapshot_without_watchable_games_but_update_notice_and_retries_go_on(env):

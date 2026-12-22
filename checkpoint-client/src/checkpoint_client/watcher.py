@@ -14,13 +14,20 @@ Detección: el nombre del proceso se compara sin mayúsculas. Con psutil en Linu
 (`comm` del kernel): se acepta el nombre cortado si el del hub empieza por él, y hay respaldo por `exe` y por el primer
 argumento de `cmdline` (con `/` o con la barra invertida como separador). Con Wine/Proton el proceso es un .exe bajo Linux: cómo se ve en
 psutil NO está verificado (los respaldos están pensados para ello).
+
+Lecturas: leer los atributos de cada proceso es lo caro, así que se recuerdan y solo se releen en los procesos nuevos,
+en los que casan con un juego (el cierre se ve en el siguiente ciclo), en los vistos hace menos de `FRESH_S` y, en un
+repaso completo cada `FULL_SCAN_S`, en todos. Los dos tiempos existen porque un lanzador puede cambiar de programa
+(`exec`) sin cambiar de PID: casi siempre lo hace nada más arrancar; si tarda más, lo recoge el repaso completo.
+Uno que casaba y deja de casar cuenta como recién visto: una sola lectura mala (`environ` denegado un instante, un
+relanzamiento) no puede quedarse en la caché, o la confirmación del cierre subiría la partida con el juego abierto.
 """
 
 import os
 import sys
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional
 
 from checkpoint_core import gameproc
 from checkpoint_core.redaction import redact
@@ -32,6 +39,8 @@ from .sync import hub_result
 
 STATE_FILE = "watch.json"
 POLL_S = 2.0  # cada cuánto se mira la lista de procesos
+FRESH_S = 30.0  # un proceso visto hace menos de esto se relee siempre
+FULL_SCAN_S = 60.0  # cada cuánto se releen todos los procesos
 SETTLE_S = 5.0  # espera tras el cierre para que el juego termine de soltar los ficheros
 RETRY_S = 60.0  # cada cuánto se reintenta la cola mientras haya algo pendiente
 REFRESH_S = 300.0  # cada cuánto se vuelve a pedir la lista de juegos al hub
@@ -83,33 +92,78 @@ def _watchable(g: Dict[str, Any]) -> bool:
     return _has_process(g) or by_env(g) or by_appid(g)
 
 
-class ProcessDetector:
-    """Mira los procesos con psutil. `psutil_module` solo se inyecta en los tests."""
+class _Seen(NamedTuple):
+    """Lo recordado de un proceso."""
 
-    def __init__(self, psutil_module: Any = None):
+    proc: Any  # el objeto Process: psutil da otro si el PID desapareció entre medias
+    since: float  # desde cuándo cuenta `FRESH_S`: la primera vez que se vio, o cuando dejó de casar
+    info: Dict[str, Any]
+    playing: bool  # casaba con algún juego vigilado en su última lectura
+
+
+class ProcessDetector:
+    """Mira los procesos con psutil, releyendo solo los que hace falta (regla y tiempos en el docstring del módulo).
+
+    `psutil_module` y `clock` solo se inyectan en los tests.
+    """
+
+    def __init__(self, psutil_module: Any = None, clock: Callable[[], float] = time.monotonic):
         if psutil_module is None:
             import psutil as psutil_module  # noqa: PLC0415  (dependencia declarada; import tardío para poder falsearla)
         self._psutil = psutil_module
         self._process: Dict[str, str] = {}
         self._env: Dict[str, Dict[str, Any]] = {}
         self._appid: Dict[str, Any] = {}
+        self._clock = clock
+        self._cache: Dict[int, _Seen] = {}  # por PID
+        self._next_full = 0.0
+
+    def _rules(self) -> Any:
+        """Lo que decide si un proceso casa con un juego."""
+        return self._process, {i: (g.get("steam_appid"), g.get("path")) for i, g in self._env.items()}
 
     def set_games(self, games: Iterable[Dict[str, Any]]) -> None:
         games = list(games)
+        before = self._rules()
         self._process = {g["id"]: g["process"] for g in games if _has_process(g)}
         self._env = {g["id"]: g for g in games if by_env(g)}
         self._appid = {g["id"]: g["steam_appid"] for g in games if by_appid(g)}
 
+        if self._rules() != before:  # el vigilante repite la llamada con la misma lista: eso no obliga a releer
+            self._cache.clear()
+
+    def _read(self, p: Any, attrs: List[str]) -> Dict[str, Any]:
+        info = p.as_dict(attrs=attrs)
+        # Solo las claves de la regla: el entorno completo puede llevar secretos.
+        env = info.get("environ")
+        info["environ"] = {k: env[k] for k in gameproc.KEYS if k in env} if isinstance(env, dict) else None
+        return info
+
     def snapshot(self) -> List[Dict[str, Any]]:
         attrs = ["name", "exe", "cmdline"] + (["environ"] if self._env else [])  # environ cuesta: solo si hace falta
-        snap = []
-        for p in self._psutil.process_iter(attrs):
-            info = dict(p.info)
-            # Solo las claves de la regla: el entorno completo puede llevar secretos.
-            env = info.get("environ")
-            info["environ"] = {k: env[k] for k in gameproc.KEYS if k in env} if isinstance(env, dict) else None
-            snap.append(info)
-        return snap
+        now = self._clock()
+        full = now >= self._next_full
+        if full:
+            self._next_full = now + FULL_SCAN_S
+        cache: Dict[int, _Seen] = {}  # lo que ya no salga en la lista se olvida
+        for p in self._psutil.process_iter():
+            seen = self._cache.get(p.pid)
+            if seen is not None and seen.proc is not p:
+                seen = None
+            if seen is None or seen.playing or full or now - seen.since < FRESH_S:
+                # PID cerrado o reutilizado: se omite; psutil da un objeto nuevo en la siguiente vuelta
+                if seen is not None and (seen.playing or full) and not p.is_running():
+                    continue
+                try:
+                    info = self._read(p, attrs)
+                except self._psutil.NoSuchProcess:
+                    continue
+                playing = any(self.detects(game, [info]) for game in [*self._process, *self._env])
+                recent = seen is None or (seen.playing and not playing)
+                seen = _Seen(p, now if recent else seen.since, info, playing)
+            cache[p.pid] = seen
+        self._cache = cache
+        return [s.info for s in cache.values()]
 
     def detects(self, game: str, snapshot: Iterable[Dict[str, Any]]) -> bool:
         if game in self._process:

@@ -288,7 +288,7 @@ def test_cli_help_texts():
 
 # ---------------------------------------------------------------- SIGTERM (systemd para con SIGTERM)
 class _NoProcesses:
-    def process_iter(self, attrs):
+    def process_iter(self, attrs=None):
         return iter(())
 
 
