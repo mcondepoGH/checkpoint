@@ -153,7 +153,7 @@ checkpoint-client run <juego> -- "C:\Juegos\Mi Juego\juego.exe"
 
 Baja la última partida, abre el juego y, cuando lo cierras, sube la tuya. Las rutas con espacios van entre comillas, como en el ejemplo.
 
-Para lanzarlo desde Playnite, usa `checkpoint-client sync <juego>` en el script previo y en el posterior del juego. La pestaña **Configuración > Lanzadores** del hub muestra estas órdenes ya completas para los equipos vinculados con el cliente. Si este equipo salía como «Plugin» en el hub (vinculado antes de esta versión), vuelve a vincularlo con `checkpoint-client link <URL> --force`.
+Para abrirlo desde un lanzador que ejecute scripts antes y después del juego, usa `checkpoint-client sync <juego>` en el script previo y en el posterior del juego. La pestaña **Configuración > Lanzadores** del hub muestra estas órdenes ya completas para los equipos vinculados con el cliente. Si este equipo salía como «Plugin» en el hub (vinculado antes de esta versión), vuelve a vincularlo con `checkpoint-client link <URL> --force`.
 
 ```powershell
 checkpoint-client watch
@@ -253,13 +253,13 @@ checkpoint-client update                    # instala la versión nueva (pregunt
 
 `<juego>` es el id que muestra `games`. Códigos de salida: 0 correcto, 1 error, 2 uso, 3 conflicto (no se toca nada).
 
-### Lanzadores (Steam, Lutris, Heroic, Playnite)
+### Lanzadores (Steam, Lutris, Heroic y otros)
 
 El hub (**Configuración > Lanzadores**) da estas órdenes, sin API key, para los equipos vinculados con el cliente. `run` baja la partida antes de jugar y la sube al cerrar:
 
 - **Steam** (Opciones de lanzamiento): `checkpoint-client run <juego> -- %command%`
 - **Lutris** (*Command prefix*) y **Heroic** (*Wrapper command*): `checkpoint-client run <juego> --`
-- **Playnite** (script previo y posterior): `checkpoint-client sync <juego>`
+- **Otros** (script previo y posterior): `checkpoint-client sync <juego>`
 
 Los dispositivos vinculados antes de que el hub guardara el tipo salen como «Plugin»; vuélvelos a vincular con `checkpoint-client link <URL> --force` para que muestren sus órdenes. La Steam Deck con plugin no necesita órdenes.
 

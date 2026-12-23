@@ -391,18 +391,19 @@
     "noDevices": "Elige los dispositivos del juego para obtener sus comandos.",
     "noKey": "Genera primero la API key en tu perfil.",
     "noProcess": "Sin <code>process</code>: el hub reconoce el juego de Steam por su appid (Linux y Windows) o el de Lutris por su prefijo de Wine (Linux); los demás juegos en Windows no podrán vigilar el cierre (el aviso de apertura seguirá funcionando).",
+    "steamWindows": "En Windows, Steam necesita el cliente de Checkpoint. Instálalo y vincúlalo en ese equipo para obtener la orden.",
     "device": "Dispositivo",
     "game": "Juego",
     "hubUrl": "URL del hub",
     "hubUrlHint": "Dirección con la que el lanzador llega al hub. Por defecto, la de esta página; se recuerda en este navegador.",
     "invalidUrl": "URL no válida: usa http:// o https://, sin espacios ni comillas.",
     "tabsAria": "Lanzador",
-    "tab": { "steam": "Steam / Steam Deck", "lutris": "Lutris", "heroic": "Heroic", "windows": "Windows (Playnite)" },
+    "tab": { "steam": "Steam / Steam Deck", "lutris": "Lutris", "heroic": "Heroic", "other": "Otros" },
     "where": {
       "steam": "Pégalo en Propiedades del juego → Opciones de lanzamiento (una sola línea).",
       "lutris": "1. Guarda este script como ~/checkpoint-hook-<juego>.sh y ejecuta chmod 700 sobre él. 2. Pega esa ruta (no el comando) en Configurar → Opciones del sistema → Pre-launch script. Activa “Wait for pre-launch completion”.",
       "heroic": "1. Guarda este script como ~/checkpoint-hook-<juego>.sh y ejecuta chmod 700 sobre él. 2. Pega esa ruta en los ajustes del juego → Avanzado → script antes de lanzar. En Flatpak, guárdalo bajo ~/.var/app/com.heroicgameslauncher.hgl/ y comprueba que el sandbox tiene curl.",
-      "windows": "Pégalo en Playnite → Editar juego → Scripts → script previo (PowerShell 5.1)."
+      "other": "Pégalo en el script que tu lanzador ejecuta antes de abrir el juego."
     },
     "closeNote": "El cierre lo vigila el hub solo.",
     "deckOnly": "La Steam Deck con plugin no necesita órdenes: el plugin sincroniza solo.",
@@ -410,7 +411,7 @@
       "steam": "Pégalo en Propiedades del juego → Opciones de lanzamiento (una sola línea).",
       "lutris": "Pégalo en Configurar → Opciones del sistema → Command prefix.",
       "heroic": "Pégalo en los ajustes del juego → Avanzado → Wrapper command.",
-      "windows": "En Playnite → Editar juego → Scripts, pega la primera orden en el script previo y la segunda en el posterior."
+      "other": "Pega la primera orden en el script que tu lanzador ejecuta antes de abrir el juego y la segunda en el de después de cerrarlo."
     },
     "closeNoteClient": "Al cerrar el juego, el cliente sube la partida.",
     "cmd": { "main": "Comando", "powershell": "PowerShell", "curl": "Alternativa con curl.exe", "pre": "Script previo", "post": "Script posterior" },

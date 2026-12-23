@@ -18,7 +18,7 @@ const base = { url: 'http://hub.example.lan:8088', key: KEY, game: 'juego-1a2b3c
 const main = (l, o = {}) => commandsFor(l, { ...base, ...o })[0].text;
 const CURL = `curl -fsS -m 60 --retry 3 -X POST -H "Authorization: Bearer ${KEY}" "http://hub.example.lan:8088/api/hook/juego-1a2b3c4d/opened?device=mi-pc"`;
 
-test('lanzadores en orden', () => assert.deepEqual(LAUNCHERS, ['steam', 'lutris', 'heroic', 'windows']));
+test('lanzadores en orden', () => assert.deepEqual(LAUNCHERS, ['steam', 'lutris', 'heroic', 'other']));
 
 test('Steam: curl + "; %command%" en una sola línea', () => {
   assert.equal(main('steam'), `${CURL}; %command%`);
@@ -54,8 +54,13 @@ test('Lutris y Heroic: el script lleva la URL codificada y la key una sola vez',
   }
 });
 
-test('Windows: PowerShell 5.1 y alternativa curl.exe', () => {
-  const [ps, cx] = commandsFor('windows', base);
+test('Otros en Linux (o sin os): un solo curl, sin «|| true» ni script', () => {
+  for (const os of ['linux', undefined]) assert.deepEqual(commandsFor('other', { ...base, os }), [{ id: 'main', text: CURL }], String(os));
+});
+
+test('Otros en Windows: PowerShell 5.1 y alternativa curl.exe', () => {
+  const [ps, cx, ...rest] = commandsFor('other', { ...base, os: 'windows' });
+  assert.equal(rest.length, 0);
   assert.equal(ps.id, 'powershell');
   assert.equal(
     ps.text,
@@ -157,11 +162,12 @@ test('cliente: Lutris y Heroic usan «run <juego> --» como prefijo o envoltorio
     );
 });
 
-test('cliente: Windows (Playnite) da «sync <juego>» como script previo y posterior', () => {
-  assert.deepEqual(clientCommandsFor('windows', { game: 'juego-1a2b3c4d' }), [
-    { id: 'pre', text: 'checkpoint-client sync juego-1a2b3c4d' },
-    { id: 'post', text: 'checkpoint-client sync juego-1a2b3c4d' },
-  ]);
+test('cliente: Otros da «sync <juego>» como script previo y posterior (Windows y Linux)', () => {
+  for (const os of ['windows', 'linux', undefined])
+    assert.deepEqual(clientCommandsFor('other', { game: 'juego-1a2b3c4d', os }), [
+      { id: 'pre', text: 'checkpoint-client sync juego-1a2b3c4d' },
+      { id: 'post', text: 'checkpoint-client sync juego-1a2b3c4d' },
+    ]);
 });
 
 test('cliente: lanzador desconocido da lista vacía', () => assert.deepEqual(clientCommandsFor('otro', { game: 'x' }), []));
@@ -182,12 +188,15 @@ test('cliente: juego con espacios o comillas se entrecomilla para sh (Steam, Lut
 });
 
 test('cliente: juego con espacios o comillas se entrecomilla para PowerShell (comillas simples duplicadas)', () => {
-  const t = clientCommandsFor('windows', { game: "It's $x `y` \u2018z\u2019" });
+  const t = clientCommandsFor('other', { game: "It's $x `y` \u2018z\u2019", os: 'windows' });
   for (const c of t) assert.equal(c.text, "checkpoint-client sync 'It''s $x `y` \u2018\u2018z\u2019\u2019'", c.id);
-  assert.equal(clientCommandsFor('windows', { game: 'Mi Juego' })[0].text, "checkpoint-client sync 'Mi Juego'");
+  assert.equal(clientCommandsFor('other', { game: 'Mi Juego', os: 'windows' })[0].text, "checkpoint-client sync 'Mi Juego'");
+  // fuera de Windows, comillas de sh
+  for (const c of clientCommandsFor('other', { game: "It's", os: 'linux' }))
+    assert.equal(c.text, "checkpoint-client sync 'It'\\''s'", c.id);
 });
 
-test('cliente: Windows (Playnite) entrecomilla lo que PowerShell interpretaría (@ splatting, coma = array)', () => {
+test('cliente: Otros en Windows entrecomilla lo que PowerShell interpretaría (@ splatting, coma = array)', () => {
   for (const [game, quoted] of [
     ['@juego', "'@juego'"],
     ['a,b', "'a,b'"],
@@ -196,7 +205,7 @@ test('cliente: Windows (Playnite) entrecomilla lo que PowerShell interpretaría 
     ['a/b', "'a/b'"],
     ['juego-1_a.2', 'juego-1_a.2'],
   ])
-    assert.equal(clientCommandsFor('windows', { game })[0].text, `checkpoint-client sync ${quoted}`, game);
+    assert.equal(clientCommandsFor('other', { game, os: 'windows' })[0].text, `checkpoint-client sync ${quoted}`, game);
 });
 
 test('cliente: Steam en Windows entrecomilla con comillas dobles (CommandLineToArgvW); en Linux, comillas simples', () => {
@@ -211,4 +220,10 @@ test('cliente: Steam en Windows entrecomilla con comillas dobles (CommandLineToA
   assert.equal(steam('mi juego', 'linux'), cmd("'mi juego'"));
   assert.equal(steam('mi juego'), cmd("'mi juego'"));
   assert.equal(clientCommandsFor('lutris', { game: 'mi juego', os: 'windows' })[0].text, "checkpoint-client run 'mi juego' --");
+});
+
+test('Steam en Windows por API: sin orden (hace falta el cliente), con URL válida o sin ella', () => {
+  assert.deepEqual(commandsFor('steam', { os: 'windows' }), []);
+  assert.deepEqual(commandsFor('steam', { ...base, os: 'windows' }), []);
+  assert.equal(main('steam', { os: 'linux' }), `${CURL}; %command%`);
 });

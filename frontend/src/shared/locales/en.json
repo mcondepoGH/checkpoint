@@ -391,18 +391,19 @@
     "noDevices": "Choose the game's devices to get its commands.",
     "noKey": "Generate the API key in your profile first.",
     "noProcess": "No <code>process</code>: the hub recognises the Steam game by its appid (Linux and Windows) or the Lutris game by its Wine prefix (Linux); other games on Windows will not be able to watch for the close (the open notice will still work).",
+    "steamWindows": "On Windows, Steam needs the Checkpoint client. Install and link it on that computer to get the command.",
     "device": "Device",
     "game": "Game",
     "hubUrl": "Hub URL",
     "hubUrlHint": "Address the launcher uses to reach the hub. Defaults to this page's; remembered in this browser.",
     "invalidUrl": "Invalid URL: use http:// or https://, with no spaces or quotes.",
     "tabsAria": "Launcher",
-    "tab": { "steam": "Steam / Steam Deck", "lutris": "Lutris", "heroic": "Heroic", "windows": "Windows (Playnite)" },
+    "tab": { "steam": "Steam / Steam Deck", "lutris": "Lutris", "heroic": "Heroic", "other": "Other" },
     "where": {
       "steam": "Paste it in the game's Properties → Launch Options (a single line).",
       "lutris": "1. Save this script as ~/checkpoint-hook-<game>.sh and run chmod 700 on it. 2. Paste that path (not the command) in Configure → System options → Pre-launch script. Turn on “Wait for pre-launch completion”.",
       "heroic": "1. Save this script as ~/checkpoint-hook-<game>.sh and run chmod 700 on it. 2. Paste that path in the game's settings → Advanced → script to run before launch. On Flatpak, save it under ~/.var/app/com.heroicgameslauncher.hgl/ and check that the sandbox has curl.",
-      "windows": "Paste it in Playnite → Edit game → Scripts → pre-start script (PowerShell 5.1)."
+      "other": "Paste it in the script your launcher runs before starting the game."
     },
     "closeNote": "The hub watches for the close on its own.",
     "deckOnly": "The Steam Deck with the plugin needs no commands: the plugin syncs on its own.",
@@ -410,7 +411,7 @@
       "steam": "Paste it in the game's Properties → Launch Options (a single line).",
       "lutris": "Paste it in Configure → System options → Command prefix.",
       "heroic": "Paste it in the game's settings → Advanced → Wrapper command.",
-      "windows": "In Playnite → Edit game → Scripts, paste the first command in the pre-start script and the second in the post-exit script."
+      "other": "Paste the first command in the script your launcher runs before starting the game and the second in the one it runs after closing it."
     },
     "closeNoteClient": "When the game closes, the client uploads the save.",
     "cmd": { "main": "Command", "powershell": "PowerShell", "curl": "Alternative with curl.exe", "pre": "Pre-start script", "post": "Post-exit script" },

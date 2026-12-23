@@ -28,7 +28,7 @@ import { DEVICE_BADGE_KEY, deviceKind } from '#src/shared/lib/devicekind.js';
 const storage = () => storeOf(globalThis.window);
 const defaultUrl = () => (typeof window !== 'undefined' ? window.location.origin : '');
 
-// Subpestaña «Lanzadores»: UN bloque con los selectores de juego y de dispositivo, las pestañas de plataforma (Steam/Lutris/Heroic/Windows)
+// Subpestaña «Lanzadores»: UN bloque con los selectores de juego y de dispositivo, las pestañas de plataforma (Steam/Lutris/Heroic/Otros)
 // y la orden del par elegido, lista para copiar (con la API key del usuario en SSH o local). Al final, un enlace al registro de General.
 // `games`: [{ sel (clave única), id, name, process, enabled (false = desactivado), devices: [{ id, name, http?, agent?, local?, os? }] }] (`id` vacío = sin guardar: no da comandos).
 // `active`: panel abierto (solo entonces pide la key).
@@ -175,6 +175,9 @@ function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, deviceOpen })
   if (!gameId) cmdsView = <Alert variant="info">{t('launcher.saveFirst')}</Alert>;
   else if (!allDevices.length) cmdsView = <Alert variant="info">{t('launcher.noDevices')}</Alert>;
   else if (!devices.length) cmdsView = <Alert variant="info">{t('launcher.deckOnly')}</Alert>;
+  // Steam en Windows sin checkpoint-client (SSH o local): no hay orden que dar.
+  else if (tab === 'steam' && current.os === 'windows' && ['ssh', 'local'].includes(kind))
+    cmdsView = <Alert variant="info">{t('launcher.steamWindows')}</Alert>;
   else {
     // Cliente y http sin `agent` (desconocido): órdenes de checkpoint-client (la API key de usuario no sirve contra un dispositivo http:
     // el hub responde 400 `err.hook.device_push_only`); SSH o local: llamada a la API.
@@ -183,7 +186,7 @@ function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, deviceOpen })
       variant === 'client'
         ? clientCommandsFor(tab, { game: gameId, os: current.os })
         : url && apiKey
-          ? commandsFor(tab, { url, key: apiKey, game: gameId, device })
+          ? commandsFor(tab, { url, key: apiKey, game: gameId, device, os: current.os })
           : null;
     const platform = t(`launcher.tab.${tab}`);
     const whereId = `${uid}-where`;

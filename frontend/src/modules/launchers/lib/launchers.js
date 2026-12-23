@@ -2,7 +2,7 @@
 // `device` = id del dispositivo. El hub vigila el cierre solo tras `opened`: ningún lanzador necesita hook de cierre.
 import { readItem, writeItem } from '#src/shared/lib/storage.js';
 
-export const LAUNCHERS = ['steam', 'lutris', 'heroic', 'windows'];
+export const LAUNCHERS = ['steam', 'lutris', 'heroic', 'other'];
 
 const STORE = 'checkpoint.hubUrl';
 
@@ -35,7 +35,9 @@ const curl = (o) => `curl -fsS -m 60 --retry 3 -X POST -H "Authorization: Bearer
 const script = (o) => `#!/bin/sh\n/usr/bin/${curl(o)} || true`;
 
 // Comandos de un lanzador: [{ id, text }]; el primero es el principal. null si la URL del hub no es válida.
+// Steam en Windows no tiene orden con la API (hace falta el cliente): [].
 export function commandsFor(launcher, opts) {
+  if (launcher === 'steam' && opts.os === 'windows') return [];
   const url = normalizeHubUrl(opts.url);
   if (!url) return null;
   const o = { ...opts, url };
@@ -45,7 +47,9 @@ export function commandsFor(launcher, opts) {
     case 'lutris':
     case 'heroic':
       return [{ id: 'main', text: script(o), script: true }];
-    case 'windows':
+    case 'other':
+      // Cualquier lanzador con script previo. Fuera de Windows, el `curl` suelto: sin `|| true`, sirve también sin shell.
+      if (o.os !== 'windows') return [{ id: 'main', text: curl(o) }];
       return [
         {
           id: 'powershell',
@@ -60,7 +64,7 @@ export function commandsFor(launcher, opts) {
 
 // Comillas para sh (Steam, Lutris, Heroic): comillas simples; solo se omiten si el valor no tiene nada especial.
 const shQuote = (s) => (/^[A-Za-z0-9_.@%+=:,/-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
-// Comillas para PowerShell (Playnite): comillas simples, duplicando cualquier comilla simple (también las tipográficas, que PowerShell trata igual).
+// Comillas para PowerShell: comillas simples, duplicando cualquier comilla simple (también las tipográficas, que PowerShell trata igual).
 // Solo se omiten con letras, cifras, punto, guion y guion bajo: en PowerShell `@x` hace splatting y `a,b` crea un array.
 const psQuote = (s) => (/^[A-Za-z0-9_.-]+$/.test(s) ? s : `'${s.replace(/['\u2018\u2019\u201A\u201B]/g, (c) => c + c)}'`);
 
@@ -71,7 +75,7 @@ const winQuote = (s) => (/^[A-Za-z0-9_.-]+$/.test(s) ? s : `"${s.replace(/(\\*)"
 // Órdenes de checkpoint-client (ya vinculado: sin URL ni key) para un lanzador: [{ id, text }], como `commandsFor`.
 // Steam: opciones de lanzamiento. Lutris «Command prefix» y Heroic «Wrapper command»: el lanzador añade tras `--` el juego.
 // Steam en Windows (`os`) usa comillas dobles; el resto de Steam, Lutris y Heroic (Linux), comillas simples de sh.
-// Playnite: `sync` como script previo (`pre`) y posterior (`post`). `game` = id (o nombre exacto) del juego en el hub.
+// Otros: `sync` como script previo (`pre`) y posterior (`post`), con comillas de PowerShell en Windows y de sh en el resto. `game` = id (o nombre exacto) del juego en el hub.
 export function clientCommandsFor(launcher, { game, os }) {
   const g = String(game ?? '');
   switch (launcher) {
@@ -80,8 +84,8 @@ export function clientCommandsFor(launcher, { game, os }) {
     case 'lutris':
     case 'heroic':
       return [{ id: 'main', text: `checkpoint-client run ${shQuote(g)} --` }];
-    case 'windows': {
-      const text = `checkpoint-client sync ${psQuote(g)}`;
+    case 'other': {
+      const text = `checkpoint-client sync ${os === 'windows' ? psQuote(g) : shQuote(g)}`;
       return [
         { id: 'pre', text },
         { id: 'post', text },

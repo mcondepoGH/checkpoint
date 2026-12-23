@@ -1,5 +1,5 @@
 // Heroic ya no se marca como «sin verificar»: pestaña y nota (es y en), fuente de los lanzadores y README.
-// Playnite y Proton/Wine tampoco: ningún lanzador del README ni de la interfaz lleva la marca.
+// «Otros» en Windows y Proton/Wine tampoco: ningún lanzador del README ni de la interfaz lleva la marca.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,13 +44,13 @@ test('la fuente de los lanzadores no marca Heroic como no verificado', () => {
   for (const f of ['./launchers.js', '../components/LauncherBlock/LauncherBlock.jsx']) assert.ok(!UNVERIFIED.test(read(f)), f);
 });
 
-test('README: ni Heroic ni Windows/Playnite ni la nota de Proton/Wine dicen «sin verificar»', () => {
+test('README: ni Heroic ni «Otros» en Windows ni la nota de Proton/Wine dicen «sin verificar»', () => {
   const readme = read('../../../../../README.md');
   const line = (re) => readme.split('\n').find((x) => re.test(x));
   const heroic = line(/^- \*\*Heroic\*\*/);
   assert.ok(heroic, 'falta la entrada de Heroic en el README');
   assert.ok(!UNVERIFIED.test(heroic), heroic);
-  const win = line(/^- \*\*Windows \/ Playnite\*\*/);
+  const win = line(/^- \*\*Otros, en Windows\*\*/);
   assert.ok(win && !UNVERIFIED.test(win), win);
   const proton = line(/Proton\/Wine/);
   assert.ok(proton && !UNVERIFIED.test(proton), proton);

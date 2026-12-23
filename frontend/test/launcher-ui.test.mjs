@@ -124,7 +124,7 @@ test('CopyBox: caja de solo lectura + botón de icono con aria-label; copiado = 
 
 test('Lanzador con key: pestañas de plataforma, URL del hub y comando Steam con %command% del juego elegido', { skip }, () => {
   const h = block(WITH, OPEN, 'es');
-  for (const l of ['Steam / Steam Deck', 'Lutris', 'Heroic', 'Windows (Playnite)']) assert.ok(has(h, `>${l}</button>`), l);
+  for (const l of ['Steam / Steam Deck', 'Lutris', 'Heroic', 'Otros']) assert.ok(has(h, `>${l}</button>`), l);
   assert.ok(has(h, 'Opciones de lanzamiento') && has(h, 'El cierre lo vigila el hub solo'));
   assert.ok(has(h, 'URL del hub') && has(h, opt('Deck', 'SSH')) && has(h, '>Dispositivo</label>'), 'selector de dispositivo');
   assert.ok(
@@ -229,7 +229,7 @@ test(
       }
     }
     assert.ok(has(block(WITH, { initialTab: 'heroic' }), '.var/app/com.heroicgameslauncher.hgl/'));
-    const w = block(WITH, { initialTab: 'windows' });
+    const w = one({ ...PC, os: 'windows' }, { initialTab: 'other' });
     assert.ok(!has(w, '#!/bin/sh') && has(w, 'curl.exe') && !has(w, 'chmod 700'));
     assert.ok(!has(block(WITH), '#!/bin/sh'), 'Steam sin script');
   },
@@ -726,12 +726,15 @@ test('Lanzador: sin API key el cliente tiene órdenes y el SSH muestra noKey', {
   assert.ok(has(block(NOKEY), 'URL del hub'));
 });
 
-test('Lanzador: Windows con cliente muestra script previo y posterior', { skip }, () => {
-  const h = one(CLIENT, { initialTab: 'windows' });
+test('Lanzador: Otros con cliente muestra script previo y posterior', { skip }, () => {
+  const h = one(CLIENT, { initialTab: 'other' });
   assert.ok(
-    has(h, 'Script previo') && has(h, 'Script posterior') && has(h, 'checkpoint-client sync') && has(h, 'script previo y la segunda'),
+    has(h, 'Script previo') &&
+      has(h, 'Script posterior') &&
+      has(h, 'checkpoint-client sync') &&
+      has(h, 'la segunda en el de después de cerrarlo'),
   );
-  assert.ok(has(one(CLIENT, { initialTab: 'windows' }, WITH, 'en'), 'Pre-start script'));
+  assert.ok(has(one(CLIENT, { initialTab: 'other' }, WITH, 'en'), 'Pre-start script'));
 });
 
 test('Lanzador: cliente Windows en Steam muestra comillas dobles; cliente Linux, simples', { skip }, () => {
@@ -769,4 +772,83 @@ test('LauncherBlock: el enlace del registro llama a onShowLog; sin sondeo de hoo
   const src = readSrc('modules', 'launchers', 'components', 'LauncherBlock', 'LauncherBlock.jsx');
   assert.ok(!src.includes('hookStatus') && !src.includes('POLL_MS') && !src.includes('lastTitle'));
   assert.ok(!readSrc('shared', 'api', 'sync.js').includes('hookStatus'), 'sin uso en el frontend: fuera del cliente');
+});
+
+// Pestaña «Otros»: órdenes y texto de «dónde pegarlo» por tipo de dispositivo y sistema.
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const HOOK = (device) => `http://hub.example.lan:8088/api/hook/juego-1a2b3c4d/opened?device=${device}`;
+const OTHER_CURL = (device) => `curl -fsS -m 60 --retry 3 -X POST -H "Authorization: Bearer ${KEY}" "${HOOK(device)}"`;
+const OTHER_PS = (device) =>
+  `Invoke-WebRequest -Method Post -Uri "${HOOK(device)}" -Headers @{Authorization='Bearer ${KEY}'} -TimeoutSec 60 -UseBasicParsing`;
+const OTHER_WHERE = {
+  api: {
+    es: 'Pégalo en el script que tu lanzador ejecuta antes de abrir el juego.',
+    en: 'Paste it in the script your launcher runs before starting the game.',
+  },
+  client: {
+    es: 'Pega la primera orden en el script que tu lanzador ejecuta antes de abrir el juego y la segunda en el de después de cerrarlo.',
+    en: 'Paste the first command in the script your launcher runs before starting the game and the second in the one it runs after closing it.',
+  },
+};
+
+test('Otros: cliente, SSH y local en Windows y Linux (número de órdenes, texto y dónde pegarlo, es/en)', { skip }, () => {
+  const sync = 'checkpoint-client sync juego-1a2b3c4d';
+  for (const [kind, device] of [
+    ['client', CLIENT],
+    ['ssh', PC],
+    ['local', { ...PC, local: true }],
+  ])
+    for (const os of ['windows', 'linux'])
+      for (const lang of ['es', 'en']) {
+        const h = one({ ...device, os }, { initialTab: 'other' }, WITH, lang);
+        const id = `${kind}/${os}/${lang}`;
+        const want =
+          kind === 'client'
+            ? [sync, sync]
+            : os === 'windows'
+              ? [OTHER_PS(device.id), `curl.exe${OTHER_CURL(device.id).slice(4)}`]
+              : [OTHER_CURL(device.id)];
+        const boxes = [...h.matchAll(/role="textbox"[^>]*>([\s\S]*?)<\/(?:div|code|pre|span)>/g)].map((x) => x[1]);
+        assert.deepEqual(boxes, want.map(esc), id);
+        assert.ok(has(h, `>${lang === 'es' ? 'Otros' : 'Other'}</button>`), id);
+        assert.ok(has(h, esc(OTHER_WHERE[kind === 'client' ? 'client' : 'api'][lang])), id);
+        assert.ok(!has(h, '|| true') && !has(h, '#!/bin/sh'), id);
+      }
+});
+
+// Steam en un equipo Windows sin checkpoint-client: no hay orden, solo el aviso.
+const STEAM_WIN = {
+  es: 'En Windows, Steam necesita el cliente de Checkpoint. Instálalo y vincúlalo en ese equipo para obtener la orden.',
+  en: 'On Windows, Steam needs the Checkpoint client. Install and link it on that computer to get the command.',
+};
+const WIN_PC = { ...PC, os: 'windows' };
+
+test('Steam en Windows por API (SSH o local): solo el aviso, con o sin key, URL no válida o juego sin process (es/en)', { skip }, () => {
+  for (const device of [WIN_PC, { ...WIN_PC, local: true }])
+    for (const lang of ['es', 'en'])
+      for (const [name, o, init] of [
+        ['con key', {}, WITH],
+        ['sin key', {}, { loaded: true, key: null }],
+        ['URL no válida', { defaultHub: 'http://' }, WITH],
+        ['sin process', { game: { devices: [device], process: '' } }, WITH],
+      ]) {
+        const h = block(init, { game: { devices: [device] }, ...o }, lang);
+        const id = `${name}/${lang}/${device.local ? 'local' : 'ssh'}`;
+        const body = h.slice(h.indexOf('class="launcher-body"'), h.indexOf('launcher-lognote'));
+        assert.equal(count(body, 'class="alert '), 1, id);
+        assert.ok(has(body, 'class="alert info') && has(body, esc(STEAM_WIN[lang])), id);
+        assert.ok(!has(body, 'copybox') && !has(body, 'launcher-note') && !has(body, 'curl') && !has(body, '<code>process</code>'), id);
+      }
+});
+
+test('Steam en Linux por API, en Windows con cliente y el resto de pestañas en Windows sin cliente: sin cambios', { skip }, () => {
+  const notice = esc(STEAM_WIN.es);
+  const linux = one({ ...PC, os: 'linux' });
+  assert.ok(has(linux, '; %command%') && !has(linux, notice));
+  const client = one({ ...CLIENT, os: 'windows' });
+  assert.ok(has(client, 'checkpoint-client run juego-1a2b3c4d -- %command%') && !has(client, notice));
+  for (const tab of ['lutris', 'heroic', 'other']) {
+    const h = block({ loaded: true, key: null }, { game: { devices: [WIN_PC], process: '' }, initialTab: tab });
+    assert.ok(has(h, 'Genera primero la API key') && has(h, 'no podrán vigilar') && !has(h, notice), tab);
+  }
 });

@@ -214,7 +214,7 @@ Para un equipo vinculado con [`checkpoint-client`](checkpoint-client/README.md),
 - **Steam** (Opciones de lanzamiento): `checkpoint-client run <juego> -- %command%`
 - **Lutris** (Configurar > Opciones del sistema > *Command prefix*): `checkpoint-client run <juego> --`
 - **Heroic** (ajustes del juego > Avanzado > *Wrapper command*): `checkpoint-client run <juego> --`
-- **Playnite** (Editar juego > Scripts): `checkpoint-client sync <juego>` tanto en el script previo como en el posterior.
+- **Otros** (cualquier lanzador que ejecute algo antes y después del juego): `checkpoint-client sync <juego>` en el script previo y en el posterior.
 
 La tarjeta de cada dispositivo (**Configuración > Biblioteca**) y el selector de la fila de cada juego muestran su tipo: **Cliente**, **Steam Deck: plugin**, **Plugin**, **SSH** o **Local**. Un dispositivo vinculado antes de esta versión sale como «Plugin»: para que el hub sepa que usa el cliente, vuélvelo a vincular con `checkpoint-client link <URL> --force`. La Steam Deck con plugin no necesita órdenes: el plugin sincroniza solo. Los equipos con SSH y «Este equipo» siguen con las órdenes de API de abajo.
 
@@ -230,6 +230,8 @@ El cliente debe esperar (hasta 60 s) y arrancar el juego **aunque falle el aviso
   curl -fsS -m 60 --retry 3 -X POST -H "Authorization: Bearer <API_KEY>" "http://<HUB>:8088/api/hook/<JUEGO>/opened?device=<DISPOSITIVO>"; %command%
   ```
 
+  En Windows, Steam necesita el cliente de Checkpoint.
+
 - **Lutris** y **Heroic** ejecutan un fichero, no una línea de shell (Lutris parte el comando con `shlex.split` y Heroic hace `spawn` de la ruta, sin shell ni argumentos), así que un `curl` suelto no funciona como script previo. La interfaz muestra un script por juego:
 
   ```
@@ -244,13 +246,15 @@ El cliente debe esperar (hasta 60 s) y arrancar el juego **aunque falle el aviso
 
 - **Heroic** (ajustes del juego > Avanzado > script antes de lanzar): pega la ruta del script. En Flatpak, guárdalo bajo `~/.var/app/com.heroicgameslauncher.hgl/` y comprueba que el sandbox tiene `curl`.
 
-- **Windows / Playnite** (script previo del juego, PowerShell 5.1):
+- **Otros, en Windows** (script previo, PowerShell 5.1):
 
   ```
   Invoke-WebRequest -Method Post -Uri "http://<HUB>:8088/api/hook/<JUEGO>/opened?device=<DISPOSITIVO>" -Headers @{Authorization='Bearer <API_KEY>'} -TimeoutSec 60 -UseBasicParsing
   ```
 
   Alternativa con `curl.exe` (incluido en Windows 10/11): el mismo `curl` de las líneas anteriores con `curl.exe` (sin el script).
+
+- **Otros, en Linux** (script previo): el mismo `curl` que en Steam, sin `; %command%`.
 
 El `process` de cada juego (para el cierre automático) debe coincidir con el proceso real; en Proton/Wine, el `.exe` bajo Wine. Con `pgrep -f` basta un fragmento del nombre. Las claves, los hooks y el resto de la API están en [`docs/api.md`](docs/api.md).
 
