@@ -1,6 +1,8 @@
 # Cambios
 
-## Sin publicar
+## 2.16.0-rc.2 (2026-12-23)
+
+Versión preliminar. El cliente sigue en 0.4.3 y el plugin de la Deck en 1.7.7.
 
 ### Correcciones
 
