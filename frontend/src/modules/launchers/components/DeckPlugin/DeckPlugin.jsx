@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { getDeckPluginInfo } from '#src/modules/launchers/api/deck.js';
-import { DOWNLOAD_URL, ZIP_NAME, normalizeInfo } from '#src/modules/launchers/lib/deck.js';
+import { fetchDeckPlugin } from '#src/modules/launchers/api/deck.js';
+import { DOWNLOAD_URL, ZIP_NAME } from '#src/modules/launchers/lib/deck.js';
 import { fmtSize } from '#src/shared/lib/format.js';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
@@ -68,7 +68,7 @@ export default function DeckPlugin() {
   });
   useEffect(() => {
     let alive = true;
-    cachedRequest('deckPlugin', () => getDeckPluginInfo().then(normalizeInfo))
+    cachedRequest('deckPlugin', fetchDeckPlugin)
       .then((info) => alive && setState({ info, loaded: true, failed: false }))
       .catch(() => alive && setState({ info: null, loaded: true, failed: true }));
     return () => {

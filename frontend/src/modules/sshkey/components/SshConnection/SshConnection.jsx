@@ -34,6 +34,7 @@ export default function SshConnection() {
         <p className="muted">{t('keyhelp.intro')}</p>
       </KeyHelp>
       {err && <Alert variant="error">{errText(err)}</Alert>}
+      {!key && !err && <div className="ssh-key-slot" aria-hidden="true" />}
       {key && (
         <>
           <label htmlFor="pubkey-text" className="sr-only">

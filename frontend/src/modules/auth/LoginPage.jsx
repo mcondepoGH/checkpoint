@@ -23,7 +23,7 @@ export default function Login({ onDone }) {
     setError(null);
     try {
       await login(user, password);
-      onDone();
+      await onDone(); // el formulario sigue ocupado hasta que la app está lista
     } catch (err) {
       setError(err);
     } finally {

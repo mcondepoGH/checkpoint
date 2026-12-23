@@ -1,0 +1,164 @@
+// Arranque de una sola vez, marca de sesión y adelanto de datos (funciones puras, sin DOM).
+import test, { mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { cachedRequest, clearViewCache, dropCached, peekCached, prefetch } from '#src/shared/lib/viewCache.js';
+import { bootData, hadSession, markSession, screenOf, BOOT_LOADING_MS, STATUS_WAIT_MS } from '#src/app/lib/boot.js';
+import { aheadRequests } from '#src/app/lib/ahead.js';
+import { initialState, reduce } from '#src/shared/lib/apikey.js';
+
+const deferred = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((ok, ko) => {
+    resolve = ok;
+    reject = ko;
+  });
+  return { promise, resolve, reject };
+};
+const tick = () => new Promise((ok) => setImmediate(ok));
+const track = (promise) => {
+  const s = { done: false };
+  promise.then(
+    (value) => Object.assign(s, { done: true, value }),
+    (error) => Object.assign(s, { done: true, error }),
+  );
+  return s;
+};
+
+test('arranque: en blanco hasta saber la sesión y tener datos; desde el login se queda el formulario', () => {
+  assert.equal(screenOf({ authed: null }), 'blank');
+  assert.equal(screenOf({ authed: false }), 'login');
+  assert.equal(screenOf({ authed: true, ready: false }), 'blank');
+  assert.equal(screenOf({ authed: true, ready: false, entering: true }), 'login');
+  assert.equal(screenOf({ authed: true, ready: true, entering: true }), 'app');
+  assert.equal(screenOf({ authed: true, ready: false, error: new Error('x'), entering: true }), 'app');
+  assert.equal(BOOT_LOADING_MS, 3000);
+});
+
+const boot = () => {
+  const config = deferred();
+  const status = deferred();
+  const calls = [];
+  const run = bootData({
+    getConfig: () => (calls.push('config'), config.promise),
+    getStatus: () => (calls.push('status'), status.promise),
+  });
+  return { config, status, calls, s: track(run) };
+};
+
+test('arranque: config y status a la vez; listo con los dos', async () => {
+  const b = boot();
+  assert.deepEqual([...b.calls].sort(), ['config', 'status']);
+  b.config.resolve('cfg');
+  await tick();
+  assert.equal(b.s.done, false);
+  b.status.resolve({});
+  await tick();
+  assert.equal(b.s.value, 'cfg');
+});
+
+test('arranque: un status lento o fallido no retiene la app; un fallo de config sale enseguida', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const slow = boot();
+  mock.timers.tick(5000); // el plazo cuenta desde que llega la config
+  slow.config.resolve('cfg');
+  await tick();
+  assert.equal(slow.s.done, false);
+  mock.timers.tick(STATUS_WAIT_MS - 1);
+  await tick();
+  assert.equal(slow.s.done, false);
+  mock.timers.tick(1);
+  await tick();
+  assert.equal(slow.s.value, 'cfg');
+  mock.timers.reset();
+
+  const noStatus = boot();
+  noStatus.status.reject(new Error('s'));
+  noStatus.config.resolve('cfg');
+  await tick();
+  assert.equal(noStatus.s.value, 'cfg');
+
+  const noConfig = boot();
+  const error = new Error('c');
+  noConfig.config.reject(error);
+  await tick();
+  assert.equal(noConfig.s.error, error);
+});
+
+test('marca de sesión: solo un booleano, se pone y se quita', () => {
+  const data = new Map();
+  const store = {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, v),
+    removeItem: (k) => data.delete(k),
+  };
+  assert.equal(hadSession(store), false);
+  markSession(store, true);
+  assert.deepEqual([...data.values()], ['1']);
+  assert.equal(hadSession(store), true);
+  markSession(store, false);
+  assert.equal(data.size, 0);
+  assert.equal(hadSession(null), false);
+});
+
+test('adelanto en vuelo: quien abre la vista reutiliza la petición, una sola vez', async () => {
+  clearViewCache();
+  const first = deferred();
+  let n = 0;
+  prefetch('k', () => (n++, first.promise));
+  const view = cachedRequest('k', () => (n++, Promise.resolve('otra')));
+  assert.equal(n, 1);
+  first.resolve('dato');
+  assert.equal(await view, 'dato');
+  assert.equal(peekCached('k'), 'dato');
+  assert.equal(await cachedRequest('k', () => Promise.resolve('nuevo')), 'nuevo');
+});
+
+test('adelanto terminado, fallido, invalidado o tardío: la vista pide lo suyo', async () => {
+  clearViewCache();
+  prefetch('k', () => Promise.resolve(1));
+  await tick();
+  assert.equal(await cachedRequest('k', () => Promise.resolve(2)), 2);
+
+  prefetch('e', () => Promise.reject(new Error('x')));
+  await tick();
+  assert.equal(await cachedRequest('e', () => Promise.resolve(3)), 3);
+
+  prefetch('d', () => new Promise(() => {}));
+  dropCached('d');
+  assert.equal(await cachedRequest('d', () => Promise.resolve(4)), 4);
+
+  let n = 0;
+  cachedRequest('t', () => Promise.resolve(5));
+  prefetch('t', () => (n++, Promise.resolve(6))); // la vista ya la pidió
+  assert.equal(n, 0);
+});
+
+test('adelanto: versiones y límite solo del juego por defecto', async () => {
+  const asked = [];
+  const versions = {
+    listVersions: async (g) => asked.push(`list:${g}`),
+    getVersionsLimit: async (g) => asked.push(`limit:${g}`),
+  };
+  const deps = {
+    loadVersions: async () => versions,
+    loadLaunchers: async () => ({ fetchDeckPlugin: async () => asked.push('deck') }),
+    getScheduler: async () => asked.push('scheduler'),
+    getNotifications: async () => asked.push('notifications'),
+  };
+  const list = aheadRequests({ a: {}, b: {} }, deps);
+  assert.deepEqual(
+    list.map(([key]) => key),
+    ['versions:a', 'limit:a', 'scheduler', 'notifications', 'deckPlugin'],
+  );
+  await Promise.all(list.map(([, request]) => request()));
+  assert.deepEqual(asked.sort(), ['deck', 'limit:a', 'list:a', 'notifications', 'scheduler']);
+  assert.equal(aheadRequests({}, deps).length, 3);
+});
+
+test('API key: si falla la carga solo queda el error; si falla una acción se conserva lo cargado', () => {
+  const error = new Error('x');
+  assert.equal(reduce(initialState, { type: 'failed', error }).loaded, false);
+  const loaded = reduce(initialState, { type: 'loaded', exists: false });
+  assert.equal(reduce(loaded, { type: 'failed', error }).loaded, true);
+});

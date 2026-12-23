@@ -58,6 +58,10 @@
   gap: 0.5rem;
   margin-top: auto;
 }
+// Hueco del medidor y la última sync mientras llega el estado.
+.grid > .card > .game-last:has(> .loading) {
+  min-height: 8rem;
+}
 .grid > .card h3::before {
   content: '🎮';
   font-size: v.$fs-subtitle;

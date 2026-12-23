@@ -10,7 +10,7 @@ export function reduce(s, a) {
     case 'loaded':
       return { ...s, loaded: true, busy: false, exists: !!a.exists, key: a.exists ? a.key : null, confirm: null };
     case 'failed':
-      return { ...s, loaded: true, busy: false, confirm: null, error: a.error };
+      return { ...s, busy: false, confirm: null, error: a.error };
     case 'ask':
       return { ...s, confirm: a.what, error: null };
     case 'cancel':

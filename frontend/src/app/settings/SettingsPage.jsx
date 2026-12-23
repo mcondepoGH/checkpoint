@@ -62,6 +62,8 @@ export default function Settings({
     keepDraft,
   });
   const [sub, setSub] = useState(firstUse ? 'library' : 'general');
+  const [launchersSeen, setLaunchersSeen] = useState(false); // Lanzadores se monta al abrirla y sigue montada
+  if (sub === 'launchers' && !launchersSeen) setLaunchersSeen(true);
   // «registro de Ajustes generales» (Lanzadores): cambia a General y, ya visible, baja al registro y le da el foco.
   const logPending = useRef(false);
   const showLog = () => {
@@ -290,7 +292,7 @@ export default function Settings({
               />
             </ErrorBoundary>
           ),
-          launchers: sub === 'launchers' ? <Launchers games={launcherGames} onShowLog={showLog} /> : null,
+          launchers: launchersSeen ? <Launchers active={visible && sub === 'launchers'} games={launcherGames} onShowLog={showLog} /> : null,
           notifications: sub === 'notifications' ? <Notifications /> : null,
         }}
       />

@@ -62,7 +62,7 @@ export default function LauncherBlock({
     let alive = true;
     getApiKey(api)
       .then((r) => alive && setKeyState({ loaded: true, key: r.exists ? r.key : null, error: null }))
-      .catch((error) => alive && setKeyState({ loaded: true, key: null, error }));
+      .catch((error) => alive && setKeyState((prev) => (prev.key ? prev : { loaded: true, key: null, error }))); // no borra la ya pintada
     return () => {
       alive = false;
     };

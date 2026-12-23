@@ -3,7 +3,7 @@ import { useI18n } from '#src/shared/hooks/useI18n.js';
 import { after } from '#src/shared/lib/delay.js';
 import './_loading.scss';
 
-export const LOADING_DELAY_MS = 250;
+export const LOADING_DELAY_MS = 1000;
 
 // «Cargando…» que solo aparece si la espera pasa de `delay`, para que en cargas rápidas no parpadee. El hueco (role="status")
 // se reserva desde el principio. Con temporizador y no con animación CSS: «menos movimiento» anula las animaciones.

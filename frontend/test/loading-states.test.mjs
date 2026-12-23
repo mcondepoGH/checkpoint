@@ -136,9 +136,33 @@ test('Lanzadores: la API key no se guarda en la caché', () => {
   assert.doesNotMatch(readSrc('modules/launchers/components/LauncherBlock/LauncherBlock.jsx'), /viewCache/);
 });
 
+test('App: una sola pintada al arrancar y el login espera con el formulario puesto', () => {
+  assert.match(app, /if \(screen === 'blank'\) return <Loading className="center" delay=\{BOOT_LOADING_MS\} \/>;/);
+  assert.match(app, /const early = hadSession\(/);
+  assert.match(readSrc('modules/auth/LoginPage.jsx'), /await onDone\(\);/);
+  assert.match(readSrc('shared/ui/Loading/Loading.jsx'), /LOADING_DELAY_MS = 1000;/);
+});
+
+test('Lanzadores: se conserva montado, refresca al volver y un fallo no borra la key', () => {
+  const settings = readSrc('app/settings/SettingsPage.jsx');
+  assert.match(settings, /launchers: launchersSeen \?/);
+  assert.match(settings, /active=\{visible && sub === 'launchers'\}/);
+  assert.match(readSrc('modules/launchers/components/LaunchersPanel/LaunchersPanel.jsx'), /active = true/);
+  assert.match(readSrc('modules/launchers/components/LauncherBlock/LauncherBlock.jsx'), /prev\.key \? prev :/);
+});
+
+test('AutoSync: al volver pinta al instante lo último conocido', { skip }, async () => {
+  m.clearViewCache();
+  await m.cachedRequest('scheduler', () => Promise.resolve({ enabled: true, interval_hours: 12, run_on_start: false }));
+  const html = render(m.AutoSync, {});
+  assert.ok(html.includes('value="12"'));
+  assert.ok(!html.includes('class="loading'));
+  m.clearViewCache();
+});
+
 test('App: el 401 de sesión cierra la sesión y lo pedido antes no repone nada', () => {
   assert.match(app, /useEffect\(\(\) => onSessionLost\(signOut\), \[signOut\]\);/);
-  assert.match(app, /const r = await getConfig\(\); if \(!live\(\)\) return;/);
+  assert.match(app, /const r = await read\(\); if \(!live\(\)\) return;/);
   assert.match(app, /\} catch \(e\) \{ if \(!live\(\)\) return;/);
   assert.match(app, /live\(\) && setProfile\(/);
   assert.match(app, /if \(!live\(\)\) return; setUpdates\(r\);/);

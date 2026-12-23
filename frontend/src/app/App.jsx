@@ -2,6 +2,9 @@ import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ApiError, onSessionLost } from '#src/shared/lib/api.js';
 import { createSession } from '#src/app/lib/session.js';
 import { getConfig } from '#src/shared/api/config.js';
+import { getScheduler, getStatus } from '#src/shared/api/sync.js';
+import { getNotifications } from '#src/shared/api/notifications.js';
+import { storeOf } from '#src/shared/lib/storage.js';
 import { getProfile } from '#src/shared/api/profile.js';
 import { getSession, logout as apiLogout } from '#src/shared/api/session.js';
 import { getUpdates } from '#src/shared/api/updates.js';
@@ -16,13 +19,16 @@ import { errText, initDefaultLang, useI18n } from '#src/shared/hooks/useI18n.js'
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
 import Loading from '#src/shared/ui/Loading/Loading.jsx';
-import { clearViewCache } from '#src/shared/lib/viewCache.js';
+import { clearViewCache, prefetch } from '#src/shared/lib/viewCache.js';
+import { BOOT_LOADING_MS, bootData, hadSession, markSession, screenOf } from '#src/app/lib/boot.js';
+import { aheadRequests } from '#src/app/lib/ahead.js';
 import { preloadViews } from '#src/app/lib/preload.js';
 import { useTheme } from '#src/app/hooks/useTheme.js';
 
 // Ajustes y Versiones se descargan aparte, al entrar en ellas (fuera de la carga inicial).
 const loadSettings = () => import('#src/app/settings/SettingsPage.jsx');
 const loadVersions = () => import('#src/modules/versions/index.js');
+const loadLaunchers = () => import('#src/modules/launchers/index.js');
 const Settings = lazy(loadSettings);
 const Versions = lazy(() => loadVersions().then((m) => ({ default: m.VersionsPage })));
 
@@ -35,6 +41,7 @@ export default function App() {
     document.documentElement.lang = locale;
   }, [locale]); // lector de pantalla y traductor del navegador
   const [authed, setAuthed] = useState(null);
+  const [entering, setEntering] = useState(false); // se viene del login: su formulario espera a que la app esté lista
   const [noLogin, setNoLogin] = useState(false); // hub sin usuario ni contraseña (solo 127.0.0.1): aviso en Configuración > General y sin «Salir»
   const [tab, setTab] = useState('sync');
   const [settingsSeen, setSettingsSeen] = useState(false); // Ajustes se monta en la primera visita y sigue montada (oculta) para conservar el borrador
@@ -54,19 +61,23 @@ export default function App() {
   const [session] = useState(createSession);
   const signOut = useCallback(() => {
     session.end(); // lo que siga en vuelo ya no se aplica
-    setAuthed(false);
+    markSession(storeOf(window), false);
+    setAuthed((a) => (a === null ? a : false)); // en el arranque decide la respuesta de /api/session, ya con el idioma
   }, [session]);
   useEffect(() => onSessionLost(signOut), [signOut]);
 
   const loadConfig = useCallback(
-    async (first = false) => {
+    async (first = false, read = getConfig) => {
       const live = session.live();
       try {
-        const r = await getConfig();
+        const r = await read();
+        if (!live()) return;
+        const noDevices = first && Object.keys(r.config.devices).length === 0;
+        if (noDevices) await loadSettings().catch(() => {}); // su trozo, antes de pintar
         if (!live()) return;
         setLoaded(r);
         setError(null);
-        if (first && Object.keys(r.config.devices).length === 0) {
+        if (noDevices) {
           setTab('settings');
           setFirstUse(true);
         }
@@ -79,21 +90,31 @@ export default function App() {
     [session, signOut],
   );
 
+  // Primera lectura al entrar: config y estado a la vez; el estado queda en la caché para Sincronizar.
+  const start = useCallback(() => bootData({ getConfig, getStatus: () => prefetch('status', getStatus) }), []);
+
   useEffect(() => {
     // El idioma por defecto del servidor se pide en paralelo y se espera antes de pintar (evita parpadeo es -> en).
     const pub = initDefaultLang();
+    // Con marca de sesión los datos se piden a la vez que la sesión; si ya caducó, su 401 lleva al login.
+    const early = hadSession(storeOf(window)) ? start() : null;
+    early?.catch(() => {});
     getSession()
       .then(async (s) => {
         await pub;
         setAuthed(s.authenticated);
         setNoLogin(s.noLogin === true);
-        if (s.authenticated) loadConfig(true);
+        if (s.authenticated) loadConfig(true, early ? () => early : start);
       })
       .catch(async () => {
         await pub;
         setAuthed(false);
       });
-  }, [loadConfig]);
+  }, [loadConfig, start]);
+
+  useEffect(() => {
+    if (authed !== null) markSession(storeOf(window), authed);
+  }, [authed]);
 
   // El backend vigila config.yaml y avisa de cambios (también ediciones a mano).
   useEffect(() => {
@@ -170,6 +191,13 @@ export default function App() {
   useEffect(() => {
     if (ready) preloadViews([loadSettings, loadVersions]);
   }, [ready]);
+  // Y los datos de las vistas aún sin abrir (cada clave, solo si nadie la ha pedido).
+  const games = loaded?.config.games;
+  useEffect(() => {
+    if (!games) return;
+    const deps = { loadVersions, loadLaunchers, getScheduler, getNotifications };
+    for (const [key, request] of aheadRequests(games, deps)) prefetch(key, request);
+  }, [games]);
 
   const logout = async () => {
     try {
@@ -182,13 +210,15 @@ export default function App() {
   };
 
   const loadingFallback = <Loading />;
-  if (authed === null) return <Loading className="center" />;
-  if (!authed) {
+  const screen = screenOf({ authed, ready, error, entering });
+  if (screen === 'blank') return <Loading className="center" delay={BOOT_LOADING_MS} />;
+  if (screen === 'login') {
     return (
       <Login
         onDone={() => {
+          setEntering(true);
           setAuthed(true);
-          loadConfig(true);
+          return loadConfig(true, start);
         }}
       />
     );

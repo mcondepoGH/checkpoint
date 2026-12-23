@@ -13,6 +13,7 @@ import Input from '#src/shared/ui/Input/Input.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
 import Switch from '#src/shared/ui/Switch/Switch.jsx';
 import { getScheduler, putScheduler } from '#src/shared/api/sync.js';
+import { cachedRequest, peekCached } from '#src/shared/lib/viewCache.js';
 import Loading from '#src/shared/ui/Loading/Loading.jsx';
 import { applyPoll } from '#src/modules/autosync/lib/poll.js';
 
@@ -23,16 +24,16 @@ const ON_CONFLICT_HELP = { skip: 'autosync.help.skip', newest: 'autosync.help.ne
 // del config.yaml (endpoint /api/scheduler).
 export default function AutoSync() {
   const { t, locale } = useI18n();
-  const [saved, setSaved] = useState(null);
-  const [enabled, setEnabled] = useState(false);
-  const [hours, setHours] = useState('24');
-  const [runOnStart, setRunOnStart] = useState(false);
-  const [onConflict, setOnConflict] = useState('skip');
+  const [saved, setSaved] = useState(() => peekCached('scheduler')); // lo último conocido
+  const [enabled, setEnabled] = useState(saved?.enabled ?? false);
+  const [hours, setHours] = useState(String(saved?.interval_hours ?? '24'));
+  const [runOnStart, setRunOnStart] = useState(saved?.run_on_start ?? false);
+  const [onConflict, setOnConflict] = useState(saved?.on_conflict || 'skip');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // {kind:'ok'|'error', body}: `body` es un error o mensaje {code} (se traduce al pintar)
   const [serverErr, setServerErr] = useState(''); // {code, params} o texto antiguo: Field lo traduce
 
-  const filled = useRef(false); // los campos ya tienen lo del servidor
+  const filled = useRef(saved !== null); // los campos ya tienen lo del servidor
   const apply = (s) => {
     filled.current = true;
     setSaved(s);
@@ -44,7 +45,7 @@ export default function AutoSync() {
 
   const load = useCallback(async () => {
     try {
-      apply(await getScheduler());
+      apply(await cachedRequest('scheduler', getScheduler));
     } catch (e) {
       setMsg({ kind: 'error', body: e });
     }
@@ -57,7 +58,7 @@ export default function AutoSync() {
   useEffect(() => {
     const timer = setInterval(async () => {
       try {
-        const s = await getScheduler();
+        const s = await cachedRequest('scheduler', getScheduler);
         applyPoll(filled.current, s, (d) => (setMsg(null), apply(d)), setSaved);
       } catch {
         /* sin red: se reintenta */
@@ -82,7 +83,8 @@ export default function AutoSync() {
     setMsg(null);
     setServerErr('');
     try {
-      apply(await putScheduler({ enabled, interval_hours: num, run_on_start: runOnStart, on_conflict: onConflict }));
+      const body = { enabled, interval_hours: num, run_on_start: runOnStart, on_conflict: onConflict };
+      apply(await cachedRequest('scheduler', () => putScheduler(body), getScheduler)); // la caché queda con lo guardado
       setMsg({ kind: 'ok', body: ui('autosync.saved') });
     } catch (e) {
       setServerErr(e.data?.errors?.interval_hours || e.data?.errors?.on_conflict || ''); // {code, params} o texto: Field lo traduce

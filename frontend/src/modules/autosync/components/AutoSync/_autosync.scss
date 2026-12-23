@@ -18,6 +18,10 @@
     display: inline-block;
     margin: 0;
   }
+  // Hueco de los controles mientras llegan.
+  > .loading {
+    min-height: 23rem;
+  }
   .autosync-grid {
     display: grid;
     gap: 0.75rem;
