@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.16.0-rc.1 (2026-12-23)
+
+Versión preliminar. El cliente sigue en 0.4.3 y el plugin de la Deck en 1.7.7.
+
+### Mejoras
+
+- Lanzadores: la pestaña «Otros» sustituye a la de Playnite. Sirve para cualquier lanzador que pueda ejecutar algo antes de abrir el juego (y, con el cliente, también al cerrarlo), en Windows y en Linux.
+- Lanzadores: en un equipo Windows sin el cliente de Checkpoint, la pestaña de Steam avisa de que hace falta instalarlo, en vez de mostrar una orden que allí no funciona.
+
 ## 2.15.1 (2026-12-22)
 
 Consolida las versiones preliminares 2.15.1-rc.1, 2.15.1-rc.2, 2.15.1-rc.3 y 2.15.1-rc.4. El cliente pasa a 0.4.3 y el plugin de la Deck a 1.7.7.
