@@ -7,7 +7,7 @@ import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Badge from '#src/shared/ui/Badge/Badge.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
-import { cachedRequest, patchCached, peekCached } from '#src/shared/lib/viewCache.js';
+import { cachedAction, cachedRequest, patchCached, peekCached } from '#src/shared/lib/viewCache.js';
 import { getNotifications, putEvents, removeDevice, testNotification } from '#src/shared/api/notifications.js';
 import {
   actionError,
@@ -135,11 +135,11 @@ export default function NotificationsPanel() {
   };
 
   // Toda respuesta con los ajustes completos pasa por la caché (carga y cambios).
-  const keep = (request) => cachedRequest('notifications', request, getNotifications);
+  const keep = (change) => cachedAction('notifications', change);
 
   const load = useCallback(async () => {
     try {
-      const s = await keep(getNotifications);
+      const s = await cachedRequest('notifications', getNotifications);
       const prev = savedRef.current;
       setSaved(s);
       setEvents((cur) => mergeEvents(cur, prev, s));

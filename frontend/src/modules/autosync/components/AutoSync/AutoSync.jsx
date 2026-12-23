@@ -13,9 +13,9 @@ import Input from '#src/shared/ui/Input/Input.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
 import Switch from '#src/shared/ui/Switch/Switch.jsx';
 import { getScheduler, putScheduler } from '#src/shared/api/sync.js';
-import { cachedRequest, peekCached } from '#src/shared/lib/viewCache.js';
+import { cachedAction, cachedRequest, peekCached } from '#src/shared/lib/viewCache.js';
 import Loading from '#src/shared/ui/Loading/Loading.jsx';
-import { applyPoll } from '#src/modules/autosync/lib/poll.js';
+import { applyLoad, applyPoll, isEdited } from '#src/modules/autosync/lib/poll.js';
 
 const PRESETS = [1, 6, 12, 24];
 const ON_CONFLICT_HELP = { skip: 'autosync.help.skip', newest: 'autosync.help.newest' }; // claves del catálogo
@@ -43,9 +43,12 @@ export default function AutoSync() {
     setOnConflict(s.on_conflict || 'skip');
   };
 
+  const form = useRef(null); // lo que hay en pantalla en cada pintada
+  form.current = { enabled, hours, runOnStart, onConflict, saved };
+
   const load = useCallback(async () => {
     try {
-      apply(await cachedRequest('scheduler', getScheduler));
+      await applyLoad(cachedRequest('scheduler', getScheduler), () => form.current, apply, setSaved);
     } catch (e) {
       setMsg({ kind: 'error', body: e });
     }
@@ -71,12 +74,7 @@ export default function AutoSync() {
   const max = saved?.max_hours ?? 168;
   const num = Number(hours);
   const localErr = hours.trim() === '' || !Number.isFinite(num) || num < min || num > max ? ui('autosync.range', { min, max }) : '';
-  const dirty =
-    saved &&
-    (enabled !== saved.enabled ||
-      num !== saved.interval_hours ||
-      runOnStart !== saved.run_on_start ||
-      onConflict !== (saved.on_conflict || 'skip'));
+  const dirty = isEdited(form.current);
 
   const save = async () => {
     setBusy(true);
@@ -84,7 +82,7 @@ export default function AutoSync() {
     setServerErr('');
     try {
       const body = { enabled, interval_hours: num, run_on_start: runOnStart, on_conflict: onConflict };
-      apply(await cachedRequest('scheduler', () => putScheduler(body), getScheduler)); // la caché queda con lo guardado
+      apply(await cachedAction('scheduler', () => putScheduler(body))); // la caché queda con lo guardado
       setMsg({ kind: 'ok', body: ui('autosync.saved') });
     } catch (e) {
       setServerErr(e.data?.errors?.interval_hours || e.data?.errors?.on_conflict || ''); // {code, params} o texto: Field lo traduce

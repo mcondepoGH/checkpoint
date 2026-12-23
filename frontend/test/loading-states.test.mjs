@@ -160,6 +160,20 @@ test('AutoSync: al volver pinta al instante lo último conocido', { skip }, asyn
   m.clearViewCache();
 });
 
+test('App: tope solo en las lecturas del arranque y la entrada', () => {
+  assert.match(app, /bounded\(initDefaultLang\(\)\)/);
+  assert.match(app, /bounded\(getSession\(\)\)/);
+  assert.match(app, /getConfig: \(\) => bounded\(getConfig\(\)\)/);
+  assert.match(app, /loadConfig\(true, start, true\)\.catch\(\(e\) => \{ signOut\(\); throw e; \}\)/);
+});
+
+test('App: al quedarse sin sesión no quedan el perfil ni los avisos de actualización', () => {
+  const effect = app.match(/if \(authed !== false\) return; .*?\}, \[authed\]\);/)[0];
+  assert.match(effect, /setProfile\(NO_PROFILE\);/);
+  assert.match(effect, /setUpdates\(null\);/);
+  assert.match(effect, /setShowUpdate\(false\);/);
+});
+
 test('App: el 401 de sesión cierra la sesión y lo pedido antes no repone nada', () => {
   assert.match(app, /useEffect\(\(\) => onSessionLost\(signOut\), \[signOut\]\);/);
   assert.match(app, /const r = await read\(\); if \(!live\(\)\) return;/);

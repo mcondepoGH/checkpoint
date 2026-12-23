@@ -6,6 +6,8 @@ const latest = new Map(); // clave -> turno de la última petición o invalidaci
 let turn = 0;
 const pending = new Map(); // key -> promesa de la última petición
 const early = new Map(); // key -> petición adelantada aún en vuelo, que nadie ha recogido
+const acted = new Map(); // key -> turno de la última acción aplicada
+let cleared = 0; // veces que se ha vaciado
 
 export const peekCached = (key) => (values.has(key) ? values.get(key) : null);
 
@@ -14,16 +16,16 @@ const stamp = (key) => {
   return turn;
 };
 
-// Una petición superada (otra posterior o `dropCached`) no vale: quien la pidió recibe lo guardado, o la posterior (con su
-// fallo), o una lectura nueva con `reread`. Las acciones pasan `reread` para no repetirse, y su propio fallo se propaga.
-export function cachedRequest(key, request, reread = request) {
+// Una lectura superada (otra posterior, una acción o `dropCached`) no vale: quien la pidió recibe lo guardado, o la
+// posterior (con su fallo), o una lectura nueva. Solo para lecturas; los cambios van por `cachedAction`.
+export function cachedRequest(key, request) {
   const ahead = early.get(key);
   if (ahead) {
     early.delete(key);
     return ahead;
   }
   const mine = stamp(key);
-  const newer = () => (values.has(key) ? values.get(key) : (pending.get(key) ?? cachedRequest(key, reread)));
+  const newer = () => (values.has(key) ? values.get(key) : (pending.get(key) ?? cachedRequest(key, request)));
   const promise = request().then(
     (value) => {
       if (!latest.has(key)) return value; // caché vaciada: se salió
@@ -32,7 +34,7 @@ export function cachedRequest(key, request, reread = request) {
       return value;
     },
     (error) => {
-      if (reread !== request || !latest.has(key) || latest.get(key) === mine) throw error;
+      if (!latest.has(key) || latest.get(key) === mine) throw error;
       if (values.has(key)) return values.get(key);
       if (pending.has(key)) return pending.get(key);
       throw error;
@@ -40,6 +42,23 @@ export function cachedRequest(key, request, reread = request) {
   );
   pending.set(key, promise);
   return promise;
+}
+
+// Un cambio: su respuesta se guarda y deja superadas las lecturas en vuelo. Una acción anterior no pisa a una posterior ya
+// aplicada, su fallo no toca nada y, si entre tanto se vació la caché, no se guarda.
+export function cachedAction(key, request) {
+  const mine = ++turn;
+  const session = cleared;
+  return request().then((value) => {
+    if (session !== cleared) return value;
+    if (acted.get(key) > mine) return values.has(key) ? values.get(key) : value;
+    acted.set(key, mine);
+    stamp(key);
+    values.set(key, value);
+    pending.delete(key);
+    early.delete(key);
+    return value;
+  });
 }
 
 // Adelanta una petición que nadie ha hecho aún: la primera lectura que llegue con ella en vuelo la reutiliza. Su fallo
@@ -69,4 +88,6 @@ export function clearViewCache() {
   latest.clear();
   pending.clear();
   early.clear();
+  acted.clear();
+  cleared++;
 }

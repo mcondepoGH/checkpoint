@@ -2,7 +2,16 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { cachedRequest, clearViewCache, dropCached, peekCached, prefetch } from '#src/shared/lib/viewCache.js';
-import { bootData, hadSession, markSession, screenOf, BOOT_LOADING_MS, STATUS_WAIT_MS } from '#src/app/lib/boot.js';
+import {
+  bootData,
+  bounded,
+  BOOT_TIMEOUT_MS,
+  hadSession,
+  markSession,
+  screenOf,
+  BOOT_LOADING_MS,
+  STATUS_WAIT_MS,
+} from '#src/app/lib/boot.js';
 import { aheadRequests } from '#src/app/lib/ahead.js';
 import { initialState, reduce } from '#src/shared/lib/apikey.js';
 
@@ -161,4 +170,23 @@ test('API key: si falla la carga solo queda el error; si falla una acción se co
   assert.equal(reduce(initialState, { type: 'failed', error }).loaded, false);
   const loaded = reduce(initialState, { type: 'loaded', exists: false });
   assert.equal(reduce(loaded, { type: 'failed', error }).loaded, true);
+});
+
+test('arranque: una lectura colgada se da por perdida a los 20 s', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const hung = track(bounded(new Promise(() => {})));
+  mock.timers.tick(BOOT_TIMEOUT_MS - 1);
+  await tick();
+  assert.equal(hung.done, false);
+  mock.timers.tick(1);
+  await tick();
+  assert.equal(hung.error.code, 'err.transport.timeout');
+  assert.equal(BOOT_TIMEOUT_MS, 20000);
+  mock.timers.reset();
+
+  const clear = mock.method(globalThis, 'clearTimeout');
+  assert.equal(await bounded(Promise.resolve('ok')), 'ok');
+  await assert.rejects(bounded(Promise.reject(new Error('propio'))), /propio/);
+  assert.equal(clear.mock.callCount(), 2);
+  clear.mock.restore();
 });

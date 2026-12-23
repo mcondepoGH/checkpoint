@@ -3,11 +3,11 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { api, onSessionLost } from '#src/shared/lib/api.js';
 import { after } from '#src/shared/lib/delay.js';
-import { cachedRequest, clearViewCache, dropCached, peekCached } from '#src/shared/lib/viewCache.js';
+import { cachedAction, cachedRequest, clearViewCache, dropCached, peekCached, prefetch } from '#src/shared/lib/viewCache.js';
 import { createSession } from '#src/app/lib/session.js';
 import { statusView } from '#src/modules/sync/lib/statusView.js';
 import { forGame, versionsView } from '#src/modules/versions/lib/versionsView.js';
-import { applyPoll } from '#src/modules/autosync/lib/poll.js';
+import { applyLoad, applyPoll, isEdited } from '#src/modules/autosync/lib/poll.js';
 
 const deferred = () => {
   let resolve;
@@ -133,32 +133,59 @@ test('superada sin posterior: vuelve a pedir en vez de dar lo viejo', async () =
   assert.equal(peekCached('k'), 'fresco');
 });
 
-test('superada una acción: no se repite, se relee; y su fallo no se traga', async () => {
+test('acción: su respuesta se guarda y se devuelve aunque una lectura se cruce, y esa lectura no la pisa', async () => {
+  for (const readFirst of [true, false]) {
+    clearViewCache();
+    await cachedRequest('k', async () => 'viejo');
+    const read = deferred();
+    const write = deferred();
+    const before = readFirst ? cachedRequest('k', () => read.promise) : null;
+    const put = cachedAction('k', () => write.promise);
+    const during = before ?? cachedRequest('k', () => read.promise);
+    write.resolve('guardado');
+    assert.equal(await put, 'guardado');
+    read.resolve('viejo');
+    assert.equal(await during, 'guardado');
+    assert.equal(peekCached('k'), 'guardado');
+  }
+});
+
+test('acciones solapadas: la anterior no pisa a la posterior; un fallo se propaga sin tocar la caché', async () => {
   clearViewCache();
   const a = deferred();
-  let puts = 0;
-  const put = cachedRequest(
-    'k',
-    () => {
-      puts++;
-      return a.promise;
-    },
-    async () => 'leído',
-  );
-  dropCached('k');
-  a.resolve('respuesta vieja');
-  assert.equal(await put, 'leído');
-  assert.equal(puts, 1);
-
   const b = deferred();
-  const failing = cachedRequest(
-    'k',
-    () => b.promise,
-    async () => 'leído',
+  const first = cachedAction('k', () => a.promise);
+  const second = cachedAction('k', () => b.promise);
+  b.resolve('dos');
+  assert.equal(await second, 'dos');
+  a.resolve('uno');
+  assert.equal(await first, 'dos');
+  assert.equal(peekCached('k'), 'dos');
+
+  const read = deferred();
+  const reading = cachedRequest('k', () => read.promise);
+  await assert.rejects(
+    cachedAction('k', () => Promise.reject(new Error('no guardado'))),
+    /no guardado/,
   );
-  cachedRequest('k', async () => 'otro');
-  b.reject(new Error('no guardado'));
-  await assert.rejects(failing, /no guardado/);
+  assert.equal(peekCached('k'), 'dos');
+  read.resolve('leído');
+  assert.equal(await reading, 'leído');
+});
+
+test('acción: con la caché vaciada no se guarda; no recoge una petición adelantada', async () => {
+  clearViewCache();
+  const a = deferred();
+  const put = cachedAction('k', () => a.promise);
+  clearViewCache();
+  a.resolve('de antes');
+  assert.equal(await put, 'de antes');
+  assert.equal(peekCached('k'), null);
+
+  prefetch('k', () => new Promise(() => {}));
+  let puts = 0;
+  assert.equal(await cachedAction('k', async () => (puts++, 'guardado')), 'guardado');
+  assert.equal(puts, 1);
 });
 
 test('cerrada la sesión, una superada no vuelve a pedir', async () => {
@@ -171,4 +198,26 @@ test('cerrada la sesión, una superada no vuelve a pedir', async () => {
   await old;
   assert.equal(n, 1);
   assert.equal(peekCached('k'), null);
+});
+
+test('AutoSync: la carga que llega tarde no pisa lo editado mientras volaba', async () => {
+  const saved = { enabled: true, interval_hours: 12, run_on_start: false };
+  const clean = { enabled: true, hours: '12', runOnStart: false, onConflict: 'skip', saved };
+  assert.equal(isEdited(clean), false);
+  assert.equal(isEdited({ ...clean, saved: null }), false);
+  for (const edit of [null, { hours: '6' }, { enabled: false }, { runOnStart: true }, { onConflict: 'newest' }]) {
+    let form = clean;
+    const calls = [];
+    const load = deferred();
+    const done = applyLoad(
+      load.promise,
+      () => form,
+      () => calls.push('fill'),
+      () => calls.push('refresh'),
+    );
+    form = { ...form, ...edit };
+    load.resolve(saved);
+    await done;
+    assert.deepEqual(calls, [edit ? 'refresh' : 'fill']);
+  }
 });

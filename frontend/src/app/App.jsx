@@ -20,7 +20,7 @@ import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
 import Loading from '#src/shared/ui/Loading/Loading.jsx';
 import { clearViewCache, prefetch } from '#src/shared/lib/viewCache.js';
-import { BOOT_LOADING_MS, bootData, hadSession, markSession, screenOf } from '#src/app/lib/boot.js';
+import { BOOT_LOADING_MS, bootData, bounded, hadSession, markSession, screenOf } from '#src/app/lib/boot.js';
 import { aheadRequests } from '#src/app/lib/ahead.js';
 import { preloadViews } from '#src/app/lib/preload.js';
 import { useTheme } from '#src/app/hooks/useTheme.js';
@@ -34,6 +34,7 @@ const Versions = lazy(() => loadVersions().then((m) => ({ default: m.VersionsPag
 
 // Pestañas: el id es estable; las etiquetas (completa y corta, para móvil) son claves `app.tab.<id>.full|short`.
 const TABS = ['sync', 'versions', 'settings'];
+const NO_PROFILE = { name: '', photo: null };
 
 export default function App() {
   const { t, locale } = useI18n(); // re-renderiza al cambiar de idioma
@@ -52,7 +53,7 @@ export default function App() {
   const [error, setError] = useState(null); // error de la API (se traduce al pintar)
   const [updates, setUpdates] = useState(null); // estado de /api/updates; un fallo aquí nunca molesta
   const [showUpdate, setShowUpdate] = useState(false);
-  const [profile, setProfile] = useState({ name: '', photo: null }); // nombre y foto (versión) del perfil; un fallo aquí nunca molesta
+  const [profile, setProfile] = useState(NO_PROFILE); // nombre y foto (versión) del perfil; un fallo aquí nunca molesta
   const [theme, cycleTheme, effectiveTheme] = useTheme();
   if (tab === 'settings' && !settingsSeen) setSettingsSeen(true);
   const config = loaded?.config;
@@ -67,7 +68,7 @@ export default function App() {
   useEffect(() => onSessionLost(signOut), [signOut]);
 
   const loadConfig = useCallback(
-    async (first = false, read = getConfig) => {
+    async (first = false, read = getConfig, form = false) => {
       const live = session.live();
       try {
         const r = await read();
@@ -84,6 +85,8 @@ export default function App() {
       } catch (e) {
         if (!live()) return;
         if (e instanceof ApiError && e.status === 401) signOut();
+        else if (form && e.code === 'err.transport.timeout')
+          throw e; // lo enseña el login, con su botón libre
         else setError(e);
       }
     },
@@ -91,15 +94,15 @@ export default function App() {
   );
 
   // Primera lectura al entrar: config y estado a la vez; el estado queda en la caché para Sincronizar.
-  const start = useCallback(() => bootData({ getConfig, getStatus: () => prefetch('status', getStatus) }), []);
+  const start = useCallback(() => bootData({ getConfig: () => bounded(getConfig()), getStatus: () => prefetch('status', getStatus) }), []);
 
   useEffect(() => {
     // El idioma por defecto del servidor se pide en paralelo y se espera antes de pintar (evita parpadeo es -> en).
-    const pub = initDefaultLang();
+    const pub = bounded(initDefaultLang()).catch(() => {}); // sin respuesta: el idioma que haya
     // Con marca de sesión los datos se piden a la vez que la sesión; si ya caducó, su 401 lleva al login.
     const early = hadSession(storeOf(window)) ? start() : null;
     early?.catch(() => {});
-    getSession()
+    bounded(getSession())
       .then(async (s) => {
         await pub;
         setAuthed(s.authenticated);
@@ -184,6 +187,9 @@ export default function App() {
     setLoaded(null);
     setLatest(null);
     setError(null);
+    setProfile(NO_PROFILE);
+    setUpdates(null);
+    setShowUpdate(false);
   }, [authed]);
 
   // Con la app ya pintada, se adelantan los trozos de Ajustes y Versiones.
@@ -218,7 +224,10 @@ export default function App() {
         onDone={() => {
           setEntering(true);
           setAuthed(true);
-          return loadConfig(true, start);
+          return loadConfig(true, start, true).catch((e) => {
+            signOut();
+            throw e;
+          });
         }}
       />
     );
