@@ -7,10 +7,12 @@ import {
   bounded,
   BOOT_TIMEOUT_MS,
   hadSession,
+  isStale,
   markSession,
   screenOf,
   BOOT_LOADING_MS,
   STATUS_WAIT_MS,
+  PROMPT_WAIT_MS,
 } from '#src/app/lib/boot.js';
 import { aheadRequests } from '#src/app/lib/ahead.js';
 import { initialState, reduce } from '#src/shared/lib/apikey.js';
@@ -67,6 +69,7 @@ test('arranque: config y status a la vez; listo con los dos', async () => {
 });
 
 test('arranque: un status lento o fallido no retiene la app; un fallo de config sale enseguida', async () => {
+  assert.equal(STATUS_WAIT_MS, 2500);
   mock.timers.enable({ apis: ['setTimeout'] });
   const slow = boot();
   mock.timers.tick(5000); // el plazo cuenta desde que llega la config
@@ -92,6 +95,58 @@ test('arranque: un status lento o fallido no retiene la app; un fallo de config 
   noConfig.config.reject(error);
   await tick();
   assert.equal(noConfig.s.error, error);
+});
+
+test('versión anunciada: sin config cargada no hay nada caducado; luego sí, si no coincide', () => {
+  assert.equal(isStale(null, { version: 'v1' }), false);
+  assert.equal(isStale('v2', null), false);
+  assert.equal(isStale('v2', { version: 'v2' }), false);
+  assert.equal(isStale('v2', { version: 'v1' }), true);
+});
+
+const promptBoot = () => {
+  const invite = deferred();
+  const seen = [];
+  let asked = false;
+  const run = bootData({
+    getConfig: async () => 'cfg',
+    getStatus: async () => ({}),
+    getPrompt: () => ((asked = true), invite.promise),
+    onPrompt: (v) => seen.push(v),
+  });
+  return { invite, seen, asked, s: track(run) };
+};
+
+test('arranque: la invitación a notificar se pide desde el principio y entra en la primera pintada', async () => {
+  const b = promptBoot();
+  assert.equal(b.asked, true);
+  await tick();
+  assert.equal(b.s.done, false);
+  b.invite.resolve(true);
+  await tick();
+  assert.deepEqual([b.seen, b.s.value], [[true], 'cfg']);
+});
+
+test('arranque: una invitación lenta no retiene la app y ya no se enseña en esa visita; si falla, tampoco', async () => {
+  assert.equal(PROMPT_WAIT_MS, 300);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  const slow = promptBoot();
+  await tick();
+  mock.timers.tick(PROMPT_WAIT_MS - 1);
+  await tick();
+  assert.equal(slow.s.done, false);
+  mock.timers.tick(1);
+  await tick();
+  assert.equal(slow.s.value, 'cfg');
+  slow.invite.resolve(true);
+  await tick();
+  assert.deepEqual(slow.seen, [false]);
+  mock.timers.reset();
+
+  const failed = promptBoot();
+  failed.invite.reject(new Error('p'));
+  await tick();
+  assert.deepEqual([failed.seen, failed.s.value], [[false], 'cfg']);
 });
 
 test('marca de sesión: solo un booleano, se pone y se quita', () => {

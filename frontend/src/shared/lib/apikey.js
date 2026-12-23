@@ -22,6 +22,13 @@ export function reduce(s, a) {
 
 const VERBS = { load: 'GET', create: 'POST', revoke: 'DELETE' };
 
+// Aviso de que la key ha podido cambiar (generada o quitada), para soltar la que se tuviera a mano. No lleva la key.
+const changes = new Set();
+export function onApiKeyChange(fn) {
+  changes.add(fn);
+  return () => changes.delete(fn);
+}
+
 // Ejecuta una acción contra la API y devuelve la acción del reductor. Un fallo guarda el error (se traduce al pintar).
 export async function run(api, what) {
   try {
@@ -29,6 +36,8 @@ export async function run(api, what) {
     return { type: 'loaded', exists: r.exists, key: r.key };
   } catch (error) {
     return { type: 'failed', error };
+  } finally {
+    if (what !== 'load') changes.forEach((fn) => fn());
   }
 }
 

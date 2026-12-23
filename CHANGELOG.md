@@ -6,6 +6,8 @@
 
 - Web: al cargar, cambiar de pestaña o abrir una vista ya no aparece un «no hay nada» antes del contenido. Los mensajes de vacío solo salen cuando el servidor ha confirmado que no hay datos.
 - Web: al abrir, la aplicación aparece de una vez: directamente el acceso, o los juegos con su estado. «Cargando…» solo sale si el servidor tarda más de 3 segundos.
+- Web: la invitación a activar las notificaciones aparece a la vez que la aplicación, sin empujar el contenido.
+- Lanzadores: al generar o quitar la API key, las órdenes dejan de mostrar la anterior al momento.
 - Web: al volver a una vista ya visitada se ven al momento los últimos datos y se actualizan por detrás. Dentro de una vista, «Cargando…» solo aparece si la espera pasa de 1 segundo, y Ajustes y Versiones se descargan por adelantado.
 - Web: si una carga falla se ve el error (antes, algunas pantallas se quedaban mudas o mostraban valores que no eran los guardados), y con la sesión caducada se vuelve a la pantalla de acceso.
 

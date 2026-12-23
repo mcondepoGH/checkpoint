@@ -33,6 +33,8 @@ export async function evaluatePrompt(win, { get = apiGet, current = currentSubsc
   return shouldShow({ ...base, active: deviceActive(saved.devices, storedDeviceId(win), true) });
 }
 
+export const checkPushPrompt = () => evaluatePrompt(window);
+
 // Activa este dispositivo: permiso -> suscripción -> alta en el hub (con su etiqueta) -> id guardado. Devuelve la
 // respuesta del alta. Si el hub rechaza el alta, anula la suscripción del navegador (no tiene sentido mantenerla).
 export async function activateThisDevice(win, vapidKey, { sub = subscribe, add = apiAdd, unsub = unsubscribe } = {}) {

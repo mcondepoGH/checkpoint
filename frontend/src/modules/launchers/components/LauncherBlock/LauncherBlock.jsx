@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { api as realApi } from '#src/shared/lib/api.js';
 import { getApiKey } from '#src/shared/api/profile.js';
-import { isInsecure } from '#src/shared/lib/apikey.js';
+import { isInsecure, onApiKeyChange } from '#src/shared/lib/apikey.js';
 import {
   LAUNCHERS,
   clientCommandsFor,
@@ -57,6 +57,16 @@ export default function LauncherBlock({
   const [tab, setTab] = useState(initialTab);
   const [gameSel, setGameSel] = useState(initialGame ?? '');
 
+  const [rev, setRev] = useState(0); // cambia cuando se genera o se quita la key
+  useEffect(
+    () =>
+      onApiKeyChange(() => {
+        setKeyState({ loaded: false, key: null, error: null });
+        setRev((n) => n + 1);
+      }),
+    [],
+  );
+
   useEffect(() => {
     if (!active || initial) return undefined;
     let alive = true;
@@ -66,7 +76,7 @@ export default function LauncherBlock({
     return () => {
       alive = false;
     };
-  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, rev]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onUrl = (e) => {
     setHubUrl(e.target.value);

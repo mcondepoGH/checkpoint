@@ -13,14 +13,14 @@ import { UpdateBadge, UpdateDialog } from '#src/modules/updates/index.js';
 import { ProfileMenu } from '#src/modules/profile/index.js';
 import { WatchSummary, useWatches, SyncPage as Sync } from '#src/modules/sync/index.js';
 import { installedVersion, updatesApplicable } from '#src/shared/lib/updates.js';
-import { PushPrompt } from '#src/modules/notifications/index.js';
+import { PushPrompt, checkPushPrompt } from '#src/modules/notifications/index.js';
 import { LoginPage as Login } from '#src/modules/auth/index.js';
 import { errText, initDefaultLang, useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import ErrorBoundary from '#src/shared/ui/ErrorBoundary/ErrorBoundary.jsx';
 import Loading from '#src/shared/ui/Loading/Loading.jsx';
 import { clearViewCache, prefetch } from '#src/shared/lib/viewCache.js';
-import { BOOT_LOADING_MS, bootData, bounded, hadSession, markSession, screenOf } from '#src/app/lib/boot.js';
+import { BOOT_LOADING_MS, bootData, bounded, hadSession, isStale, markSession, screenOf } from '#src/app/lib/boot.js';
 import { aheadRequests } from '#src/app/lib/ahead.js';
 import { preloadViews } from '#src/app/lib/preload.js';
 import { useTheme } from '#src/app/hooks/useTheme.js';
@@ -49,6 +49,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(null); // null = config aún sin cargar: no se monta ninguna vista
   const [latest, setLatest] = useState(null); // última versión de config.yaml anunciada por el servidor (SSE)
   const [firstUse, setFirstUse] = useState(false); // sin dispositivos al entrar: Configuración abre en Biblioteca
+  const [invite, setInvite] = useState(false); // ¿invitar a notificar? Lo decide el arranque, antes de pintar
   const [dirty, setDirty] = useState(false); // borrador de Configuración con cambios sin guardar
   const [error, setError] = useState(null); // error de la API (se traduce al pintar)
   const [updates, setUpdates] = useState(null); // estado de /api/updates; un fallo aquí nunca molesta
@@ -94,7 +95,16 @@ export default function App() {
   );
 
   // Primera lectura al entrar: config y estado a la vez; el estado queda en la caché para Sincronizar.
-  const start = useCallback(() => bootData({ getConfig: () => bounded(getConfig()), getStatus: () => prefetch('status', getStatus) }), []);
+  const start = useCallback(
+    () =>
+      bootData({
+        getConfig: () => bounded(getConfig()),
+        getStatus: () => prefetch('status', getStatus),
+        getPrompt: checkPushPrompt,
+        onPrompt: setInvite,
+      }),
+    [],
+  );
 
   useEffect(() => {
     // El idioma por defecto del servidor se pide en paralelo y se espera antes de pintar (evita parpadeo es -> en).
@@ -174,7 +184,7 @@ export default function App() {
       .catch(() => {});
   }, [authed, session]);
 
-  const stale = latest !== null && latest !== loaded?.version;
+  const stale = isStale(latest, loaded);
   // Sin borrador pendiente se recarga solo; con borrador, Configuración avisa y no pisa nada.
   useEffect(() => {
     if (stale && !dirty) loadConfig();
@@ -190,6 +200,7 @@ export default function App() {
     setProfile(NO_PROFILE);
     setUpdates(null);
     setShowUpdate(false);
+    setInvite(false);
   }, [authed]);
 
   // Con la app ya pintada, se adelantan los trozos de Ajustes y Versiones.
@@ -274,7 +285,7 @@ export default function App() {
         />
       </header>
       <main className="content">
-        <PushPrompt />
+        <PushPrompt initial={invite} />
         {error && (
           <Alert variant="error" role="alert">
             {errText(error)}

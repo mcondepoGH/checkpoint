@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bundle, readSrc } from './helpers/bundle.mjs';
 import { es } from './helpers/locales.mjs';
+import { onApiKeyChange, run } from '#src/shared/lib/apikey.js';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
@@ -136,6 +137,26 @@ test('Lanzadores: la API key no se guarda en la caché', () => {
   assert.doesNotMatch(readSrc('modules/launchers/components/LauncherBlock/LauncherBlock.jsx'), /viewCache/);
 });
 
+test('API key: generar o quitar avisa al terminar (también si falla), leerla no', async () => {
+  let seen = 0;
+  const off = onApiKeyChange(() => seen++);
+  const ok = async () => ({ exists: true, key: 'k' });
+  await run(ok, 'load');
+  assert.equal(seen, 0);
+  await run(ok, 'create');
+  await run(async () => Promise.reject(new Error('x')), 'revoke');
+  assert.equal(seen, 2);
+  off();
+  await run(ok, 'create');
+  assert.equal(seen, 2);
+});
+
+test('Lanzadores: si la API key cambia suelta la vieja y la relee', () => {
+  const block = readSrc('modules/launchers/components/LauncherBlock/LauncherBlock.jsx').replace(/\s+/g, ' ');
+  assert.match(block, /onApiKeyChange\(\(\) => \{ setKeyState\(\{ loaded: false, key: null, error: null \}\); setRev\(/);
+  assert.match(block, /\}, \[active, rev\]\);/);
+});
+
 test('App: una sola pintada al arrancar y el login espera con el formulario puesto', () => {
   assert.match(app, /if \(screen === 'blank'\) return <Loading className="center" delay=\{BOOT_LOADING_MS\} \/>;/);
   assert.match(app, /const early = hadSession\(/);
@@ -172,6 +193,7 @@ test('App: al quedarse sin sesión no quedan el perfil ni los avisos de actualiz
   assert.match(effect, /setProfile\(NO_PROFILE\);/);
   assert.match(effect, /setUpdates\(null\);/);
   assert.match(effect, /setShowUpdate\(false\);/);
+  assert.match(effect, /setInvite\(false\);/);
 });
 
 test('App: el 401 de sesión cierra la sesión y lo pedido antes no repone nada', () => {

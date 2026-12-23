@@ -3,7 +3,8 @@ import { ApiError } from '#src/shared/lib/api.js';
 import { after } from '#src/shared/lib/delay.js';
 import { readItem, writeItem } from '#src/shared/lib/storage.js';
 
-export const STATUS_WAIT_MS = 1000; // margen que se le da a /api/status después de la config
+export const STATUS_WAIT_MS = 2500; // margen que se le da a /api/status después de la config
+export const PROMPT_WAIT_MS = 300; // margen de la invitación a notificar después de config y estado
 export const BOOT_LOADING_MS = 3000; // red de seguridad: solo entonces el arranque dice que está cargando
 
 export const BOOT_TIMEOUT_MS = 20000; // tope de las lecturas del arranque y la entrada; el resto de la API no lo tiene
@@ -24,13 +25,24 @@ export function screenOf({ authed, ready, error, entering }) {
   return entering ? 'login' : 'blank';
 }
 
-// Config y estado a la vez. Devuelve la config; el estado solo se espera un rato y su fallo no cuenta.
-export async function bootData({ getConfig, getStatus }) {
-  const status = getStatus().catch(() => {});
-  const config = await getConfig();
+// ¿La versión anunciada por el servidor difiere de la cargada? Sin config cargada no hay nada caducado.
+export const isStale = (latest, loaded) => latest !== null && loaded !== null && latest !== loaded.version;
+
+// Lo que resuelva `promise` en `ms` como mucho; pasado el plazo, `undefined` y se ignora lo que llegue.
+async function within(promise, ms) {
   let cancel;
-  await Promise.race([status, new Promise((ok) => (cancel = after(STATUS_WAIT_MS, ok)))]);
+  const value = await Promise.race([promise, new Promise((ok) => (cancel = after(ms, ok)))]);
   cancel();
+  return value;
+}
+
+// Config, estado e invitación a notificar a la vez. Devuelve la config; lo demás solo se espera un rato y su fallo no cuenta.
+export async function bootData({ getConfig, getStatus, getPrompt = async () => false, onPrompt = () => {} }) {
+  const status = getStatus().catch(() => {});
+  const prompt = getPrompt().catch(() => false);
+  const config = await getConfig();
+  await within(status, STATUS_WAIT_MS);
+  onPrompt((await within(prompt, PROMPT_WAIT_MS)) === true);
   return config;
 }
 

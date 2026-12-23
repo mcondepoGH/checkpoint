@@ -39,7 +39,12 @@ test('PushPrompt sin efecto (render en servidor) no pinta nada', { skip }, () =>
   assert.equal(m.renderToStaticMarkup(m.React.createElement(m.PushPrompt)), '');
 });
 
+test('PushPrompt pinta la barra desde la primera pintada si el arranque ya lo decidió', { skip }, () => {
+  m.i18n.setLocale('es');
+  assert.match(m.renderToStaticMarkup(m.React.createElement(m.PushPrompt, { initial: true })), /class="push-prompt"/);
+});
+
 test('App monta la barra dentro de main.content y el módulo la exporta', () => {
-  assert.match(readSrc('app', 'App.jsx'), /<main className="content">\s*<PushPrompt \/>/);
+  assert.match(readSrc('app', 'App.jsx'), /<main className="content">\s*<PushPrompt initial=\{invite\} \/>/);
   assert.match(readSrc('modules', 'notifications', 'index.js'), /export \{ default as PushPrompt \}/);
 });
