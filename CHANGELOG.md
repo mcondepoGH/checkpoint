@@ -1,5 +1,13 @@
 # Cambios
 
+## Sin publicar
+
+### Correcciones
+
+- Web: al cargar, cambiar de pestaña o abrir una vista ya no aparece un «no hay nada» antes del contenido. Los mensajes de vacío solo salen cuando el servidor ha confirmado que no hay datos.
+- Web: al volver a una vista ya visitada se ven al momento los últimos datos y se actualizan por detrás. «Cargando…» solo aparece si la espera se nota, y Ajustes y Versiones se descargan por adelantado.
+- Web: si una carga falla se ve el error (antes, algunas pantallas se quedaban mudas o mostraban valores que no eran los guardados), y con la sesión caducada se vuelve a la pantalla de acceso.
+
 ## 2.16.0-rc.1 (2026-12-23)
 
 Versión preliminar. El cliente sigue en 0.4.3 y el plugin de la Deck en 1.7.7.

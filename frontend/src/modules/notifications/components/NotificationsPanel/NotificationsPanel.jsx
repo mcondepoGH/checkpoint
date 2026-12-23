@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './_notifications.scss';
 import { errText, t as i18nT, useI18n } from '#src/shared/hooks/useI18n.js';
 import { fmtDateTime } from '#src/shared/lib/format.js';
@@ -7,12 +7,14 @@ import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Badge from '#src/shared/ui/Badge/Badge.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Checkbox from '#src/shared/ui/Checkbox/Checkbox.jsx';
+import { cachedRequest, patchCached, peekCached } from '#src/shared/lib/viewCache.js';
 import { getNotifications, putEvents, removeDevice, testNotification } from '#src/shared/api/notifications.js';
 import {
   actionError,
   EVENTS,
   eventsDirty,
   isThisDevice,
+  mergeEvents,
   resultErrorText,
   toggleEvent,
 } from '#src/modules/notifications/lib/notifications.js';
@@ -117,8 +119,10 @@ export function NotificationsForm({ saved, events, onEvents, status, hasSub, thi
 // Tarjeta «Notificaciones» de Configuración: se guarda por su cuenta (endpoint /api/notifications), sin pasar por config.yaml.
 // Solo se monta al abrir su subpestaña, así que la petición de carga no se hace antes.
 export default function NotificationsPanel() {
-  const [saved, setSaved] = useState(null);
-  const [events, setEvents] = useState([]);
+  const [saved, setSaved] = useState(() => peekCached('notifications')); // null = aún sin respuesta
+  const [events, setEvents] = useState(() => [...(saved?.events || [])]);
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
   const [status, setStatus] = useState(() => (typeof window === 'undefined' ? 'unsupported' : supportStatus(window)));
   const [hasSub, setHasSub] = useState(false);
   const [thisId, setThisId] = useState(() => (typeof window === 'undefined' ? '' : storedDeviceId(window)));
@@ -130,9 +134,15 @@ export default function NotificationsPanel() {
     setEvents([...(s.events || [])]);
   };
 
+  // Toda respuesta con los ajustes completos pasa por la caché (carga y cambios).
+  const keep = (request) => cachedRequest('notifications', request, getNotifications);
+
   const load = useCallback(async () => {
     try {
-      apply(await getNotifications());
+      const s = await keep(getNotifications);
+      const prev = savedRef.current;
+      setSaved(s);
+      setEvents((cur) => mergeEvents(cur, prev, s));
     } catch (e) {
       setMsg({ kind: 'error', body: e });
     }
@@ -161,7 +171,7 @@ export default function NotificationsPanel() {
   };
 
   const enable = async () => {
-    const r = await activateThisDevice(window, saved.vapid_public_key);
+    const r = await keep(() => activateThisDevice(window, saved.vapid_public_key));
     setThisId(r.id);
     setHasSub(true);
     apply(r);
@@ -170,7 +180,7 @@ export default function NotificationsPanel() {
   const drop = async (device) => {
     const mine = isThisDevice(device, thisId, hasSub);
     try {
-      apply(await removeDevice(device.id));
+      apply(await keep(() => removeDevice(device.id)));
     } catch (e) {
       if (e?.code !== 'err.notify.device_missing') throw e;
       await load();
@@ -186,6 +196,7 @@ export default function NotificationsPanel() {
   const test = async () => {
     const r = await testNotification();
     setSaved((s) => ({ ...s, last_result: r.last_result }));
+    patchCached('notifications', (s) => ({ ...s, last_result: r.last_result }));
     setMsg(
       r.ok
         ? { kind: 'ok', body: ui('notifications.testOk', { count: r.last_result.sent }) }
@@ -216,7 +227,7 @@ export default function NotificationsPanel() {
       msg={msg}
       onSave={() =>
         run(async () => {
-          apply(await putEvents(events));
+          apply(await keep(() => putEvents(events)));
           setMsg({ kind: 'ok', body: ui('notifications.saved') });
         })
       }

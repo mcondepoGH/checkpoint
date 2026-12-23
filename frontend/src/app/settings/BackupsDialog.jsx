@@ -7,6 +7,7 @@ import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import { ui } from '#src/shared/lib/errors.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
+import Loading from '#src/shared/ui/Loading/Loading.jsx';
 import { diffConfig, listBackups, restoreBackup } from '#src/shared/api/config.js';
 
 const when = (iso) => iso.replace('T', ' ');
@@ -55,7 +56,7 @@ export default function BackupsDialog({ baseVersion, dirty, onRestored, onClose 
       )}
       {!pick && (
         <>
-          {list === null && !error && <p className="muted">{t('common.loading')}</p>}
+          {list === null && !error && <Loading />}
           {list?.length === 0 && <EmptyState variant="inline" icon="🗂️" title={t('backups.none.title')} text={t('backups.none.text')} />}
           <ul className="backups">
             {list?.map((b) => (

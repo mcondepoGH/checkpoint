@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Field from '#src/shared/ui/Field/Field.jsx';
 import './_autosync.scss';
 import AutoSyncLog from '#src/modules/autosync/components/AutoSyncLog/AutoSyncLog.jsx';
@@ -13,6 +13,8 @@ import Input from '#src/shared/ui/Input/Input.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
 import Switch from '#src/shared/ui/Switch/Switch.jsx';
 import { getScheduler, putScheduler } from '#src/shared/api/sync.js';
+import Loading from '#src/shared/ui/Loading/Loading.jsx';
+import { applyPoll } from '#src/modules/autosync/lib/poll.js';
 
 const PRESETS = [1, 6, 12, 24];
 const ON_CONFLICT_HELP = { skip: 'autosync.help.skip', newest: 'autosync.help.newest' }; // claves del catálogo
@@ -30,7 +32,9 @@ export default function AutoSync() {
   const [msg, setMsg] = useState(null); // {kind:'ok'|'error', body}: `body` es un error o mensaje {code} (se traduce al pintar)
   const [serverErr, setServerErr] = useState(''); // {code, params} o texto antiguo: Field lo traduce
 
+  const filled = useRef(false); // los campos ya tienen lo del servidor
   const apply = (s) => {
+    filled.current = true;
     setSaved(s);
     setEnabled(s.enabled);
     setHours(String(s.interval_hours));
@@ -53,7 +57,8 @@ export default function AutoSync() {
   useEffect(() => {
     const timer = setInterval(async () => {
       try {
-        setSaved(await getScheduler());
+        const s = await getScheduler();
+        applyPoll(filled.current, s, (d) => (setMsg(null), apply(d)), setSaved);
       } catch {
         /* sin red: se reintenta */
       }
@@ -100,62 +105,65 @@ export default function AutoSync() {
         </div>
         <p className="muted">{t('autosync.intro')}</p>
 
-        <Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} label={enabled ? t('common.on') : t('common.off')} />
-
-        <div className="autosync-grid">
-          <Field label={t('autosync.hours')} error={localErr || serverErr} hint={t('autosync.hoursHint', { min, max })}>
-            {(p) => (
-              <Input
-                {...p}
-                type="number"
-                inputMode="decimal"
-                min={min}
-                max={max}
-                step="any"
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-              />
-            )}
-          </Field>
-          <div className="presets" role="group" aria-label={t('autosync.presets')}>
-            {PRESETS.map((h) => (
-              <Button className="preset" key={h} aria-pressed={num === h} onClick={() => setHours(String(h))}>
-                {t('autosync.hoursShort', { count: h })}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <Checkbox checked={runOnStart} onChange={(e) => setRunOnStart(e.target.checked)} label={t('autosync.runOnStart')} />
-
-        <Field label={t('autosync.onConflict')} hint={ON_CONFLICT_HELP[onConflict] && t(ON_CONFLICT_HELP[onConflict])}>
-          {(p) => (
-            <Select
-              {...p}
-              value={onConflict}
-              onChange={(e) => setOnConflict(e.target.value)}
-              options={ON_CONFLICT_OPTIONS.map(([v, l]) => ({ value: v, label: t(l) }))}
-            />
-          )}
-        </Field>
-
-        <div className="row">
-          <Button variant="primary" disabled={busy || !dirty || !!localErr} onClick={save}>
-            {t('common.save')}
-          </Button>
-          <div role="status" aria-live="polite">
-            {msg && (
-              <Alert as="span" variant={msg.kind} inline>
-                {errText(msg.body)}
-              </Alert>
-            )}
-          </div>
-        </div>
-
+        {!saved && (msg ? <Alert variant="error">{errText(msg.body)}</Alert> : <Loading />)}
         {saved && (
-          <p className="autosync-status" aria-live="polite">
-            {t('autosync.nextRun')} {saved.enabled ? fmtDateTime(saved.next_run, locale) : t('autosync.nextOff')}
-          </p>
+          <>
+            <Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} label={enabled ? t('common.on') : t('common.off')} />
+
+            <div className="autosync-grid">
+              <Field label={t('autosync.hours')} error={localErr || serverErr} hint={t('autosync.hoursHint', { min, max })}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="number"
+                    inputMode="decimal"
+                    min={min}
+                    max={max}
+                    step="any"
+                    value={hours}
+                    onChange={(e) => setHours(e.target.value)}
+                  />
+                )}
+              </Field>
+              <div className="presets" role="group" aria-label={t('autosync.presets')}>
+                {PRESETS.map((h) => (
+                  <Button className="preset" key={h} aria-pressed={num === h} onClick={() => setHours(String(h))}>
+                    {t('autosync.hoursShort', { count: h })}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <Checkbox checked={runOnStart} onChange={(e) => setRunOnStart(e.target.checked)} label={t('autosync.runOnStart')} />
+
+            <Field label={t('autosync.onConflict')} hint={ON_CONFLICT_HELP[onConflict] && t(ON_CONFLICT_HELP[onConflict])}>
+              {(p) => (
+                <Select
+                  {...p}
+                  value={onConflict}
+                  onChange={(e) => setOnConflict(e.target.value)}
+                  options={ON_CONFLICT_OPTIONS.map(([v, l]) => ({ value: v, label: t(l) }))}
+                />
+              )}
+            </Field>
+
+            <div className="row">
+              <Button variant="primary" disabled={busy || !dirty || !!localErr} onClick={save}>
+                {t('common.save')}
+              </Button>
+              <div role="status" aria-live="polite">
+                {msg && (
+                  <Alert as="span" variant={msg.kind} inline>
+                    {errText(msg.body)}
+                  </Alert>
+                )}
+              </div>
+            </div>
+
+            <p className="autosync-status" aria-live="polite">
+              {t('autosync.nextRun')} {saved.enabled ? fmtDateTime(saved.next_run, locale) : t('autosync.nextOff')}
+            </p>
+          </>
         )}
       </section>
       <AutoSyncLog />

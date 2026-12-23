@@ -19,6 +19,7 @@ import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
 import Input from '#src/shared/ui/Input/Input.jsx';
 import Select from '#src/shared/ui/Select/Select.jsx';
 import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
+import Loading from '#src/shared/ui/Loading/Loading.jsx';
 import './_launcher-block.scss';
 import './_launchers.scss';
 import DeviceSelect from '#src/modules/launchers/components/DeviceSelect/DeviceSelect.jsx';
@@ -86,12 +87,6 @@ export default function LauncherBlock({
         {errText(keyState.error)}
       </Alert>
     );
-  else if (!keyState.loaded)
-    body = (
-      <small className="muted" role="status">
-        {t('common.loading')}
-      </small>
-    );
   else {
     body = (
       <>
@@ -116,6 +111,7 @@ export default function LauncherBlock({
           onTab={setTab}
           url={url}
           apiKey={keyState.key}
+          keyLoaded={keyState.loaded}
           deviceOpen={initialDeviceOpen}
         />
       </>
@@ -152,7 +148,7 @@ function LogNote({ onShowLog }) {
 }
 
 // Juego y dispositivo elegidos: selectores, pestañas de plataforma y orden.
-function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, deviceOpen }) {
+function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, keyLoaded, deviceOpen }) {
   const { t } = useI18n();
   const uid = useId();
   // La Deck con plugin sincroniza sola (el hub responde 400 `err.hook.device_push_only` a `opened`): sin órdenes.
@@ -194,33 +190,36 @@ function GamePanel({ games, game, onGame, tab, onTab, url, apiKey, deviceOpen })
       variant === 'client'
         ? `${t(`launcher.whereClient.${tab}`)} ${t('launcher.closeNoteClient')}`
         : `${t(`launcher.where.${tab}`)} ${t('launcher.closeNote')}`;
-    const commands = (
-      <>
-        {variant === 'api' && !apiKey && <Alert variant="info">{t('launcher.noKey')}</Alert>}
-        {cmds &&
-          cmds.map((c) => (
-            <div key={`${tab}-${c.id}`} className="launcher-cmd">
-              {cmds.length > 1 && <span className="launcher-cmd-title">{t(`launcher.cmd.${c.id}`)}</span>}
-              <CopyBox
-                value={c.text}
-                label={t('launcher.cmdAria', { launcher: platform, game: name })}
-                describedBy={whereId}
-                what={t(c.script ? 'launcher.copyWhatScript' : cmds.length > 1 ? 'launcher.copyWhatCmd' : 'launcher.copyWhat', {
-                  launcher: platform,
-                  cmd: t(`launcher.cmd.${c.id}`),
-                  game: name,
-                })}
-              />
-            </div>
-          ))}
-        {variant === 'api' && cmds?.some((c) => c.script) && <small className="muted">{t('launcher.scriptKeyNote')}</small>}
-        {cmds && (
-          <small className="muted launcher-note" id={whereId}>
-            {where}
-          </small>
-        )}
-      </>
-    );
+    const commands =
+      variant === 'api' && !keyLoaded ? (
+        <Loading />
+      ) : (
+        <>
+          {variant === 'api' && !apiKey && <Alert variant="info">{t('launcher.noKey')}</Alert>}
+          {cmds &&
+            cmds.map((c) => (
+              <div key={`${tab}-${c.id}`} className="launcher-cmd">
+                {cmds.length > 1 && <span className="launcher-cmd-title">{t(`launcher.cmd.${c.id}`)}</span>}
+                <CopyBox
+                  value={c.text}
+                  label={t('launcher.cmdAria', { launcher: platform, game: name })}
+                  describedBy={whereId}
+                  what={t(c.script ? 'launcher.copyWhatScript' : cmds.length > 1 ? 'launcher.copyWhatCmd' : 'launcher.copyWhat', {
+                    launcher: platform,
+                    cmd: t(`launcher.cmd.${c.id}`),
+                    game: name,
+                  })}
+                />
+              </div>
+            ))}
+          {variant === 'api' && cmds?.some((c) => c.script) && <small className="muted">{t('launcher.scriptKeyNote')}</small>}
+          {cmds && (
+            <small className="muted launcher-note" id={whereId}>
+              {where}
+            </small>
+          )}
+        </>
+      );
     cmdsView = (
       <>
         {commands}

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 export const BUDGETS = [
-  { dir: 'assets', label: 'app (JS + CSS propios y React)', max: 466_000 }, // medido en v2.10.0-rc.1: 423 977 B (+~10 %)
+  { dir: 'assets', label: 'app (JS + CSS propios y React)', max: 472_000 }, // medido con las cargas sin vacíos falsos: 467 191 B (+4-5 KB de margen)
   { dir: 'docs-assets', label: 'swagger-ui-dist (docs de la API)', max: 2_080_000 }, // medido: 1 888 467 B
 ];
 

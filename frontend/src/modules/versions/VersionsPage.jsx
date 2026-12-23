@@ -11,7 +11,10 @@ import DeleteVersionDialog from '#src/modules/versions/components/DeleteVersionD
 import VersionList from '#src/modules/versions/components/VersionList/VersionList.jsx';
 import { nextFocusIndex, runDelete } from '#src/modules/versions/lib/deleteVersion.js';
 import { ifCurrent } from '#src/modules/versions/lib/ifCurrent.js';
+import { forGame, versionsView } from '#src/modules/versions/lib/versionsView.js';
 import { watchLatest } from '#src/modules/versions/lib/versionsWatch.js';
+import Loading from '#src/shared/ui/Loading/Loading.jsx';
+import { cachedRequest, dropCached, peekCached } from '#src/shared/lib/viewCache.js';
 
 // Aviso de datos sin dispositivo ni juego, con enlace a Configuración > General (donde se revisan y se mueven a la papelera).
 export function OrphansNotice({ count, onGoSettings }) {
@@ -28,15 +31,23 @@ export function OrphansNotice({ count, onGoSettings }) {
   );
 }
 
+// Lo último conocido de un juego; `null` = aún sin respuesta. Sin juego no hay nada que pedir.
+const knownOf = (game) =>
+  game ? { game, list: peekCached(`versions:${game}`), limit: peekCached(`limit:${game}`) } : { game, list: [], limit: false };
+
 export default function Versions({ config, onGoSettings }) {
   const { t } = useI18n();
   const games = Object.keys(config.games);
   const [picked, setGame] = useState(games[0] || '');
   // Juego efectivo: si el elegido ya no existe (p. ej. se borró), cae al primero de la lista (o '' sin juegos).
   const game = games.includes(picked) ? picked : games[0] || '';
-  const [list, setList] = useState([]);
+  const [shown, setShown] = useState(() => knownOf(game));
+  // Al cambiar de juego no se pinta ni un instante lo del anterior.
+  if (shown.game !== game) setShown(knownOf(game));
+  const { list, limit } = shown; // limit false = sin juego
+  const setList = (g) => (v) => setShown((s) => forGame(s, g, { list: v }));
+  const setLimit = (g) => (v) => setShown((s) => forGame(s, g, { limit: v }));
   const [msg, setMsg] = useState(null); // {error?, body}: `body` es un error o respuesta con {code, params} (se traduce al pintar)
-  const [limit, setLimit] = useState(null);
   const [toDelete, setToDelete] = useState(null); // versión ({version, sources}) pendiente de confirmar para la papelera
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
@@ -46,22 +57,27 @@ export default function Versions({ config, onGoSettings }) {
   const gameRef = useRef(game);
   useEffect(() => {
     gameRef.current = game;
-    setList([]);
-    setLimit(null);
   }, [game]);
   const current = () => gameRef.current;
-  const load = (g) =>
-    g
-      ? listVersions(g)
-          .then(ifCurrent(current, g, setList))
-          .catch(ifCurrent(current, g, (e) => setMsg({ error: true, body: e })))
-      : setList([]);
-  const loadLimit = (g) =>
-    g
-      ? getVersionsLimit(g)
-          .then(ifCurrent(current, g, setLimit))
-          .catch(ifCurrent(current, g, () => setLimit(null)))
-      : setLimit(null);
+  const load = (g) => {
+    if (!g) return;
+    cachedRequest(`versions:${g}`, () => listVersions(g))
+      .then(setList(g))
+      .catch(ifCurrent(current, g, (e) => setMsg({ error: true, body: e })));
+  };
+  const loadLimit = (g) => {
+    if (!g) return;
+    cachedRequest(`limit:${g}`, () => getVersionsLimit(g))
+      .then(setLimit(g))
+      .catch(ifCurrent(current, g, (e) => setMsg({ error: true, body: e }))); // el límite ya conocido se conserva
+  };
+  // Tras restaurar o borrar, lo guardado está superado.
+  const reload = (g) => {
+    dropCached(`versions:${g}`);
+    dropCached(`limit:${g}`);
+    load(g);
+    loadLimit(g);
+  };
   useEffect(() => {
     load(game);
     loadLimit(game);
@@ -84,7 +100,7 @@ export default function Versions({ config, onGoSettings }) {
     return watchLatest(
       () => getVersionsLimit(game),
       (l) => {
-        setLimit(l);
+        setLimit(game)(l);
         load(game);
       },
     );
@@ -95,8 +111,7 @@ export default function Versions({ config, onGoSettings }) {
     try {
       const r = await restoreVersion(game, version, source);
       setMsg({ body: r });
-      load(game);
-      loadLimit(game);
+      reload(game);
     } catch (e) {
       setMsg({ error: true, body: e });
     }
@@ -128,15 +143,14 @@ export default function Versions({ config, onGoSettings }) {
         setToDelete(null);
         setMsg(null);
       },
-      reload: () => {
-        load(game);
-        loadLimit(game);
-      },
+      reload: () => reload(game),
     });
   };
 
+  const { empty, pending } = versionsView({ list, limit, error: msg?.error });
+
   return (
-    <section ref={sectionRef} className={list.length === 0 && !limit?.current ? 'fill' : undefined}>
+    <section ref={sectionRef} className={!list?.length && !limit?.current ? 'fill' : undefined}>
       <div className="row between versions-head">
         <h2 ref={titleRef} tabIndex={-1}>
           {t('versions.title')}
@@ -171,8 +185,8 @@ export default function Versions({ config, onGoSettings }) {
       )}
       {orphans > 0 && <OrphansNotice count={orphans} onGoSettings={onGoSettings} />}
       {msg && <Alert variant={msg.error ? 'error' : 'ok'}>{errText(msg.body)}</Alert>}
-      {list.length === 0 &&
-        !limit?.current &&
+      {pending && <Loading />}
+      {empty &&
         (games.length === 0 ? (
           <EmptyState
             variant="page"
@@ -190,7 +204,7 @@ export default function Versions({ config, onGoSettings }) {
         ) : (
           <EmptyState variant="page" icon="🗂️" title={t('versions.none.title')} text={t('versions.none.text')} />
         ))}
-      <VersionList current={limit?.current} list={list} onRestore={restore} onDelete={askDelete} />
+      <VersionList current={limit?.current} list={list ?? []} onRestore={restore} onDelete={askDelete} />
       {toDelete && (
         <DeleteVersionDialog
           version={toDelete.version}

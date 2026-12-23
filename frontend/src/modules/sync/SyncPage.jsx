@@ -29,9 +29,15 @@ import Pill from '#src/shared/ui/Pill/Pill.jsx';
 import WatchBar from '#src/modules/sync/components/WatchBar/WatchBar.jsx';
 import { getStatus, runSync } from '#src/shared/api/sync.js';
 import { onRunError } from '#src/modules/sync/lib/run.js';
+import { cachedRequest, dropCached, peekCached } from '#src/shared/lib/viewCache.js';
+import Loading from '#src/shared/ui/Loading/Loading.jsx';
+import { statusView } from '#src/modules/sync/lib/statusView.js';
 
 // Estados con texto propio en el distintivo: clave `sync.state.<resultado>`; otro resultado se muestra tal cual.
 const RES_KEYS = ['conflict', 'partial', 'dry-run', 'skipped'];
+
+// Una sync deja superados el estado del hub y las versiones guardadas del juego.
+const dropSynced = (game) => ['status', `versions:${game}`, `limit:${game}`].forEach(dropCached);
 
 // Fecha ISO -> {time, date}; null si no se puede interpretar.
 function splitWhen(iso, locale) {
@@ -126,18 +132,22 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
   const devName = (id) => labelOf(config.devices, id);
   const gameName = (id) => labelOf(config.games, id);
   const [dry, setDry] = useState({});
-  const [status, setStatus] = useState({});
+  const [status, setStatus] = useState(() => peekCached('status')); // null = aún sin respuesta
   const [active, setActive] = useState(null); // {game, lines, done}
   const [error, setError] = useState(null); // error de la API (se traduce al pintar)
+  const [statusError, setStatusError] = useState(null); // aparte: refrescar no borra el error de otra acción
   const [conflict, setConflict] = useState(null); // {game, conflict}
   const [resolving, setResolving] = useState(false);
   const esRef = useRef(null);
   const logRef = useRef(null);
 
   const loadStatus = () =>
-    getStatus()
-      .then(setStatus)
-      .catch(() => {});
+    cachedRequest('status', getStatus)
+      .then((s) => {
+        setStatus(s);
+        setStatusError(null);
+      })
+      .catch(setStatusError);
   useEffect(() => {
     loadStatus();
     return () => esRef.current?.close();
@@ -156,6 +166,7 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
         body.expect = expect;
       }
       const { run_id } = await runSync(game, body);
+      dropSynced(game);
       setActive({ game, lines: [], done: false });
       esRef.current?.close();
       const es = new EventSource(`/api/runs/${run_id}/stream`);
@@ -164,6 +175,7 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
       es.addEventListener('done', (ev) => {
         es.close();
         setActive((a) => ({ ...a, done: true }));
+        dropSynced(game);
         loadStatus();
         setResolving(false);
         try {
@@ -178,6 +190,7 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
         es.close();
         setResolving(false);
         setActive((a) => a && { ...a, done: true });
+        dropSynced(game);
         loadStatus();
       };
     } catch (e) {
@@ -208,7 +221,7 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
   // Juego solo http: la insignia sale del último resultado del plugin (el estado del hub es de ejecuciones manuales antiguas).
   const httpBadgeOf = (r) => badgeOf(httpBadge(r));
   const openConflict = (g) => {
-    const c = status[g]?.conflict;
+    const c = status?.[g]?.conflict;
     if (c) setConflict({ game: g, conflict: c });
   };
   const resolve = (resolution, expect) => {
@@ -218,10 +231,13 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
     run(g, resolution, expect);
   };
 
+  const view = statusView(status, statusError);
+
   return (
     <section className={games.length === 0 ? 'fill' : undefined}>
       <h2>{t('sync.title')}</h2>
       {error && <Alert variant="error">{errText(error)}</Alert>}
+      {view.error && <Alert variant="error">{errText(view.error)}</Alert>}
       {games.length === 0 && (
         <EmptyState
           variant="page"
@@ -254,7 +270,7 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
       )}
       <div className="grid">
         {games.map((g) => {
-          const s = status[g];
+          const s = status?.[g];
           const running = active && active.game === g && !active.done;
           const off = isOff(g);
           const httpOnly = isHttpOnly(config.games[g], config.devices); // sin dispositivos clásicos: el hub no puede ejecutar la sync
@@ -294,7 +310,8 @@ export default function Sync({ config, watch = NO_WATCHES, onGoSettings }) {
                       <i />
                     </div>
                   )}
-                  {(!off || s) && !httpOnly && <LastRun s={s} devName={devName} />}
+                  {view.loading && !httpOnly && <Loading />}
+                  {status !== null && (!off || s) && !httpOnly && <LastRun s={s} devName={devName} />}
                   {httpOnly && httpRes && <LastRun s={httpRunStatus(httpRes)} devName={devName} />}
                 </div>
               )}

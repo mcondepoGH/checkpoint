@@ -5,6 +5,7 @@ import { fmtSize } from '#src/shared/lib/format.js';
 import { useI18n } from '#src/shared/hooks/useI18n.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
+import { cachedRequest, peekCached } from '#src/shared/lib/viewCache.js';
 import './_deck-plugin.scss';
 
 // Parte visible: solo pinta (props). Sin zip en el hub (modo nativo sin empaquetar) el botón queda deshabilitado con el motivo.
@@ -61,11 +62,14 @@ export function DeckPluginView({ info, loaded, failed }) {
 }
 
 export default function DeckPlugin() {
-  const [state, setState] = useState({ info: null, loaded: false, failed: false });
+  const [state, setState] = useState(() => {
+    const info = peekCached('deckPlugin');
+    return { info, loaded: info !== null, failed: false };
+  });
   useEffect(() => {
     let alive = true;
-    getDeckPluginInfo()
-      .then((raw) => alive && setState({ info: normalizeInfo(raw), loaded: true, failed: false }))
+    cachedRequest('deckPlugin', () => getDeckPluginInfo().then(normalizeInfo))
+      .then((info) => alive && setState({ info, loaded: true, failed: false }))
       .catch(() => alive && setState({ info: null, loaded: true, failed: true }));
     return () => {
       alive = false;

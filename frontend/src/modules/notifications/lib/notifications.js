@@ -29,3 +29,6 @@ export function resultErrorText(r, t) {
 // Mensaje de error de una acción del panel. Un permiso denegado no lleva mensaje propio: el panel ya muestra el motivo
 // («denied») en el bloque del dispositivo, y repetirlo en la región de estado lo duplicaría.
 export const actionError = (e) => (e?.message === 'permission_denied' ? null : { kind: 'error', body: e });
+
+// Eventos a mostrar al llegar `next`: si lo marcado difiere de lo guardado antes (`prev`), se está editando y se respeta.
+export const mergeEvents = (events, prev, next) => (prev && eventsDirty(events, prev) ? events : [...(next.events || [])]);

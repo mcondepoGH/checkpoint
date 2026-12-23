@@ -5,6 +5,7 @@ import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
 import Icon from '#src/shared/ui/Icon/Icon.jsx';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
+import Loading from '#src/shared/ui/Loading/Loading.jsx';
 import CopyBox from '#src/shared/ui/CopyBox/CopyBox.jsx';
 
 // Sección «API key» del menú del perfil, plegable y cerrada por defecto (`defaultOpen`); el contenido sigue montado (solo `hidden`), así que el estado y la carga no se pierden al plegar. Generar, ver siempre (completa, ajustada en varias líneas), copiar, regenerar y revocar.
@@ -55,11 +56,7 @@ export default function ApiKeySection({ initial = null, api = realApi, insecure,
             {errText(s.error)}
           </Alert>
         )}
-        {!s.loaded && !s.error && (
-          <small className="muted" role="status">
-            {t('common.loading')}
-          </small>
-        )}
+        {!s.loaded && !s.error && <Loading />}
         {s.loaded && !s.exists && (
           <div className="apikey-none">
             <small className="muted">{t('profile.apikey.none')}</small>

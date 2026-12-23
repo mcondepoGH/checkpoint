@@ -6,6 +6,7 @@ import Button from '#src/shared/ui/Button/Button.jsx';
 import { getNotifications } from '#src/shared/api/notifications.js';
 import { DISMISS_KEY, activateThisDevice, evaluatePrompt } from '#src/modules/notifications/lib/device.js';
 import { writeKey } from '#src/shared/lib/storage.js';
+import { dropCached } from '#src/shared/lib/viewCache.js';
 
 // Barra presentacional: texto, «Activar» y «Ahora no»; `error` es un error de la API (se traduce al pintar).
 export function PushPromptBar({ busy, error, onEnable, onLater }) {
@@ -53,6 +54,7 @@ export default function PushPrompt() {
     try {
       const saved = await getNotifications();
       await activateThisDevice(window, saved.vapid_public_key);
+      dropCached('notifications'); // este dispositivo ya está en la lista
       setShow(false);
     } catch (e) {
       if (e?.message === 'permission_denied')
