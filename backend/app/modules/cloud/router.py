@@ -2,12 +2,13 @@
 
 import logging
 
-from fastapi import Request
+from fastapi import Depends, Request
 from starlette.concurrency import run_in_threadpool
 
+from app.context import AppContext
 from app.core.errors import ApiError
 from app.modules.cloud import service
-from app.shared.api.deps import body_json, internal_router
+from app.shared.api.deps import body_json, get_ctx, internal_router
 from app.shared.cloud.client import CloudError
 from app.shared.cloud.settings import SettingsError
 
@@ -30,8 +31,8 @@ async def _run(fn, *args):
 
 
 @router.get("/api/cloud")
-async def get_cloud():
-    return await _run(service.public_state)
+async def get_cloud(ctx: AppContext = Depends(get_ctx)):
+    return await _run(service.public_state, ctx.cloud)
 
 
 @router.post("/api/cloud/test")
@@ -41,15 +42,20 @@ async def test_cloud(request: Request):
 
 
 @router.put("/api/cloud/connection")
-async def put_connection(request: Request):
-    return await _run(service.save_connection, await body_json(request))
+async def put_connection(request: Request, ctx: AppContext = Depends(get_ctx)):
+    return await _run(service.save_connection, ctx.cloud, await body_json(request))
 
 
 @router.put("/api/cloud/enabled")
-async def put_enabled(request: Request):
-    return await _run(service.set_enabled, await body_json(request))
+async def put_enabled(request: Request, ctx: AppContext = Depends(get_ctx)):
+    return await _run(service.set_enabled, ctx.cloud, await body_json(request))
 
 
 @router.put("/api/cloud/on-delete")
-async def put_on_delete(request: Request):
-    return await _run(service.set_on_delete, await body_json(request))
+async def put_on_delete(request: Request, ctx: AppContext = Depends(get_ctx)):
+    return await _run(service.set_on_delete, ctx.cloud, await body_json(request))
+
+
+@router.post("/api/cloud/retry")
+async def retry_cloud(ctx: AppContext = Depends(get_ctx)):
+    return await _run(service.retry, ctx.cloud)

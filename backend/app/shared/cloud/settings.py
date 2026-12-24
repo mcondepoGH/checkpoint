@@ -38,6 +38,10 @@ class CloudSettings:
     # Texto cifrado que no descifra (secreto cambiado o token dañado): se conserva tal cual al escribir
     sealed: dict = field(default_factory=dict, repr=False)
 
+    @property
+    def configured(self) -> bool:
+        return bool(self.endpoint and self.bucket and self.access_key and self.secret_key)
+
 
 def path() -> Path:
     return core.CONFIG_PATH.parent / FILE
@@ -92,6 +96,15 @@ def _write(s: CloudSettings) -> None:
         if os.path.exists(tmp):
             os.unlink(tmp)
         raise
+
+
+def is_enabled() -> bool:
+    """¿Está activada? Solo lee el fichero: no lo crea ni descifra nada, y si no se puede leer responde que no."""
+    try:
+        with _lock:
+            return json.loads(path().read_text(encoding="utf-8"))["enabled"] is True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def load() -> CloudSettings:

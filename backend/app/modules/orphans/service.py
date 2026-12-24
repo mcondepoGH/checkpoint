@@ -11,12 +11,14 @@ import hashlib
 import logging
 import os
 import shutil
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from app.shared.config.models import Config
 from app.core import settings
+from app.shared.cloud import queue as cloud_queue
 from app.shared.sync import locking
 from app.shared.sync import trash
 from app.shared.sync.trash import TrashError as TrashError, plain_name
@@ -200,7 +202,8 @@ def move_to_trash(cfg_fn: Callable[[], Config], data_dir, requested: List[dict])
             handle.release()
         if first["kind"] == "game":  # el fichero de lock (vacío) de un juego que ya no existe no se queda suelto
             for suffix in ("", ".excl"):
-                (data / "locks" / f"{first['game']}.lock{suffix}").unlink(missing_ok=True)
+                with suppress(OSError):  # en Windows, la subida a la nube puede tenerlo abierto un instante
+                    (data / "locks" / f"{first['game']}.lock{suffix}").unlink()
     if entry is not None:
         trash.write_manifest(entry, created, manifest_items)
     if moved:
@@ -347,12 +350,15 @@ def relocate(cfg_fn: Callable[[], Config], data_dir, item_id: str, token: str, t
         except (OSError, TrashError, shutil.Error):
             _undo(done, made, entry)
             raise TrashError("err.orphans.relocate_failed") from None
+        finally:  # hecho o deshecho, los datos de los dos juegos han cambiado de sitio
+            cloud_queue.mark(data, game, target)
         prune_versions(data, target, cfg.versions_limit(target), api_log.info)  # las sumadas no deben pasar del límite
     finally:
         for h in handles:
             h.release()
     for suffix in ("", ".excl"):  # el lock (vacío) de un juego que ya no existe no se queda suelto
-        (data / "locks" / f"{game}.lock{suffix}").unlink(missing_ok=True)
+        with suppress(OSError):  # en Windows, la subida a la nube puede tenerlo abierto un instante
+            (data / "locks" / f"{game}.lock{suffix}").unlink()
     api_log.info("datos sin dispositivo: un juego reubicado (%d versiones, %d bytes)", item["versions"], item["size"])
     return {
         "ok": True,

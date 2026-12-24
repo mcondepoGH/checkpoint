@@ -1,6 +1,8 @@
 """API de «Copias en la nube»: estado, probar, guardar, activar y política al borrar."""
 
 import logging
+import time
+from unittest.mock import ANY
 
 import pytest
 from fastapi.testclient import TestClient
@@ -48,6 +50,9 @@ def conn(endpoint):
     }
 
 
+NOTHING = {"count": 0, "size": 0, "last_upload": None, "done": 0, "total": 0, "pending": 0, "error": None}
+
+
 def code(r):
     return r.json()["detail"]["code"]
 
@@ -64,6 +69,7 @@ def stored():
         ("put", "/api/cloud/connection"),
         ("put", "/api/cloud/enabled"),
         ("put", "/api/cloud/on-delete"),
+        ("post", "/api/cloud/retry"),
     ],
 )
 def test_sin_sesion_401(anon, method, path):
@@ -79,6 +85,7 @@ def test_estado_inicial(api):
         "on_delete": "delete",
         "has_keys": False,
         "configured": False,
+        "status": {"state": "unconfigured", **NOTHING},
     }
 
 
@@ -102,6 +109,7 @@ def test_guardar_sin_devolver_ni_registrar_las_claves(api, conn, caplog):
         "on_delete": "delete",
         "has_keys": True,
         "configured": True,
+        "status": {"state": "off", **NOTHING},
     }
     for text in (r.text, api.get("/api/cloud").text, caplog.text, stored().decode()):
         assert ACCESS not in text and SECRET not in text
@@ -194,3 +202,47 @@ def test_fichero_danado_es_error_visible(api):
     assert r.status_code == 500 and code(r) == "err.cloud.settings_unreadable"
     r = api.put("/api/cloud/on-delete", json={"on_delete": "keep"})
     assert r.status_code == 500 and cloud.path().read_text(encoding="utf-8") == "{roto"
+
+
+def wait_for(api, state):
+    end = time.monotonic() + 10
+    while (st := api.get("/api/cloud").json()["status"])["state"] != state:
+        assert time.monotonic() < end, st
+        time.sleep(0.02)
+    return st
+
+
+def test_activar_sube_lo_que_hay_y_reintentar_despierta(api, conn, monkeypatch):
+    save = core.DATA_DIR / "hub/g1/s.sav"
+    save.parent.mkdir(parents=True)
+    save.write_text("uno", encoding="utf-8")
+    with api:  # con el arranque y la parada del servidor
+        assert api.put("/api/cloud/connection", json=conn).json()["status"]["state"] == "off"
+        # recién activada no puede decir «al día»
+        assert api.put("/api/cloud/enabled", json={"enabled": True}).json()["status"]["state"] == "uploading"
+        st = wait_for(api, "idle")
+        assert st["count"] == 1 and st["size"] > 0 and st["last_upload"].endswith("Z") and st["pending"] == 0
+
+        monkeypatch.setattr(client, "new_pool", lambda: ErrorPool(403, "AccessDenied"))
+        save.write_text("dos, distinto", encoding="utf-8")
+        r = api.post("/api/cloud/retry")
+        assert r.status_code == 200 and r.json()["status"]["state"] == "uploading"
+        st = wait_for(api, "error")
+        assert st["error"] == {"code": "err.cloud.forbidden", "params": {}} and st["pending"] == 1
+
+        monkeypatch.setattr(client, "new_pool", MotoPool)
+        api.post("/api/cloud/retry")
+        assert wait_for(api, "idle")["error"] is None
+        assert api.put("/api/cloud/enabled", json={"enabled": False}).json()["status"] == {
+            **NOTHING,
+            "state": "off",  # sigue diciendo lo que hay en la nube
+            "count": 1,
+            "size": ANY,
+            "last_upload": ANY,
+        }
+
+
+def test_reintentar_apagada_no_arranca_nada(api):
+    with api:
+        assert api.post("/api/cloud/retry").json()["status"]["state"] == "unconfigured"
+        assert api.app.state.ctx.cloud._thread is None

@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
 
+from app.shared.cloud import queue as cloud_queue
 from app.shared.time import iso_z as iso
 from app.shared.sync.versions import VERSION_RE
 
@@ -196,10 +197,13 @@ def restore_moves(data_dir: Path, entry: Path, moves: List[Tuple[str, str]]) -> 
     for f, _ in moves:
         if os.path.lexists(data / f):
             raise TrashError("err.orphans.restore_conflict")
-    for f, t in moves:
-        dst = data / f
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            shutil.move(str(entry / t), str(dst))
-        except OSError:
-            raise TrashError("err.orphans.restore_failed") from None
+    try:
+        for f, t in moves:
+            dst = data / f
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.move(str(entry / t), str(dst))
+            except OSError:
+                raise TrashError("err.orphans.restore_failed") from None
+    finally:  # también si se queda a medias: lo ya devuelto son copias del juego
+        cloud_queue.mark(data, *{f.split("/")[1] for f, _ in moves if f.startswith(("hub/", "versions/"))})

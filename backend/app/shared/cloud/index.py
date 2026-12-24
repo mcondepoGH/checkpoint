@@ -1,0 +1,56 @@
+"""`<hub>/indice.json`: el nombre y el appid de Steam de cada juego y el nombre de cada dispositivo, para reconocer las
+copias al recuperarlas en un hub vacío. Sin claves, direcciones, rutas ni usuarios."""
+
+import json
+from typing import Optional
+
+from app.shared.config.models import Config
+
+FILE = "indice.json"
+FORMAT = 1
+
+
+def build(cfg: Config, previous: Optional[dict], games: "set[str]", devices: "set[str]") -> dict:
+    """Índice de la configuración vigente, más lo que `previous` sabía de los juegos y dispositivos que ya no están en
+    ella pero siguen teniendo copias (`games` y `devices`)."""
+    old = previous or {"games": {}, "devices": {}}
+    return {
+        "format": FORMAT,
+        "games": {
+            **{g: v for g, v in old["games"].items() if g in games},
+            **{g: {"name": v.name, "steam_appid": v.steam_appid} for g, v in cfg.games.items()},
+        },
+        "devices": {
+            **{d: v for d, v in old["devices"].items() if d in devices},
+            **{d: {"name": v.name} for d, v in cfg.devices.items()},
+        },
+    }
+
+
+def dump(data: dict) -> bytes:
+    return json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")
+
+
+def _named(items) -> dict:
+    if not isinstance(items, dict):
+        return {}
+    return {k: v for k, v in items.items() if isinstance(v, dict) and isinstance(v.get("name"), str)}
+
+
+def parse(raw: bytes) -> Optional[dict]:
+    """Índice leído de disco o de la nube, solo con los campos conocidos; None si no es un índice."""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or data.get("format") != FORMAT:
+        return None
+    games = {
+        g: {"name": v["name"], "steam_appid": v["steam_appid"] if type(v.get("steam_appid")) is int else None}
+        for g, v in _named(data.get("games")).items()
+    }
+    return {
+        "format": FORMAT,
+        "games": games,
+        "devices": {d: {"name": v["name"]} for d, v in _named(data.get("devices")).items()},
+    }

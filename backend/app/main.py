@@ -55,12 +55,14 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
             prune_device_keys, ctx.store, ctx.auth.user
         )  # keys de dispositivos borrados con la config editada a mano
         await run_in_threadpool(ctx.hooks.purge_staging)  # staging abandonado de antes del arranque
+        await run_in_threadpool(ctx.cloud.start)
         task = asyncio.create_task(ctx.scheduler.loop())
         try:
             yield
         finally:
             task.cancel()
             await ctx.watcher.cancel_all()
+            await run_in_threadpool(ctx.cloud.stop)
 
     # La documentación (/api/docs, /api/openapi.json) la monta `docs.install` con la dependencia de sesión.
     app = FastAPI(

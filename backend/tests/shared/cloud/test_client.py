@@ -291,3 +291,79 @@ def test_una_redireccion_a_otro_host_no_genera_otra_peticion(monkeypatch):
         with http_server(307, {"location": f"http://{other}/robado"}) as (first, first_hits):
             code_of(lambda: cli(f"https://{first}", "cubo", region="us-east-1").list(""))
     assert len(first_hits) == 1 and other_hits == []
+
+
+# ---- subir con huella, consultar, copiar y limpiar versiones ocultas ----
+def test_subir_devuelve_la_version_y_consultar_la_huella(endpoint, pool, tmp_path):
+    bucket = make_bucket(endpoint, versioned=True)
+    c = cli(endpoint, bucket)
+    f = tmp_path / "a.zip"
+    f.write_bytes(b"uno")
+    version = c.upload("h/partida ñ.zip", f, "abc123")
+    got = c.stat("h/partida ñ.zip")
+    assert version and (got.size, got.digest) == (3, "abc123") and got.etag and got.modified is not None
+    assert c.stat("h/otra.zip") is None
+    assert [(o.key, o.size, o.modified) for o in c.list("h/")] == [("h/partida ñ.zip", 3, got.modified)]
+
+
+def test_copiar_conserva_contenido_y_huella(endpoint, pool, tmp_path):
+    c = cli(endpoint, make_bucket(endpoint))
+    f = tmp_path / "a"
+    f.write_bytes(b"datos")
+    c.upload("h/ñ a.zip", f, "abc")
+    c.copy("h/ñ a.zip", "h/copia.zip")
+    c.download("h/copia.zip", tmp_path / "b")
+    assert (tmp_path / "b").read_bytes() == b"datos" and c.stat("h/copia.zip").digest == "abc"
+
+
+def test_limpiar_anteriores_solo_toca_esa_clave_y_conserva_la_nueva(endpoint, pool, tmp_path):
+    bucket = make_bucket(endpoint, versioned=True)
+    c = cli(endpoint, bucket)
+    f = tmp_path / "a"
+    for text in (b"1", b"22", b"333"):
+        f.write_bytes(text)
+        last = c.upload("h/g.zip", f)
+        c.upload("h/g.zip.otra", f)
+    c.drop_previous("h/g.zip", last)
+    assert sorted(all_versions(endpoint, bucket)) == ["h/g.zip"] + ["h/g.zip.otra"] * 3
+    assert c.stat("h/g.zip").size == 3
+
+
+def test_limpiar_no_borra_nada_si_la_indicada_no_es_la_vigente(endpoint, pool, tmp_path):
+    bucket = make_bucket(endpoint, versioned=True)
+    c = cli(endpoint, bucket)
+    f = tmp_path / "a"
+    f.write_bytes(b"1")
+    old = c.upload("h/g.zip", f)
+    c.upload("h/g.zip", f)
+    for keep in (old, "inventada", None):
+        c.drop_previous("h/g.zip", keep)
+    assert len(all_versions(endpoint, bucket)) == 2
+
+
+def test_limpiar_sin_versionado_no_borra(endpoint, monkeypatch, tmp_path):
+    bucket = make_bucket(endpoint)
+    monkeypatch.setattr(client, "new_pool", lambda: ErrorPool(501, "NotImplemented", lambda m, url: "versions" in url))
+    c = cli(endpoint, bucket)
+    f = tmp_path / "a"
+    f.write_bytes(b"1")
+    assert c.upload("h/g.zip", f) is None
+    c.drop_previous("h/g.zip", None)
+    c.drop_previous("h/g.zip", "x")
+    assert all_versions(endpoint, bucket) == ["h/g.zip"]
+
+
+def test_cancelar_a_mitad_no_deja_objeto_ni_partes(endpoint, pool, tmp_path):
+    bucket = make_bucket(endpoint)
+    c = cli(endpoint, bucket)
+    f = tmp_path / "a"
+    f.write_bytes(bytes(12 << 20))
+    asked = []
+
+    def cancelled():
+        asked.append(1)
+        return len(asked) > 2
+
+    assert code_of(lambda: c.upload("h/g.zip", f, cancelled=cancelled)) == "err.cloud.failed"
+    assert all_versions(endpoint, bucket) == []
+    assert any(m == "DELETE" and "uploadId" in url for m, url in pool.calls)

@@ -9,13 +9,15 @@ import secrets
 import time
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 from urllib.parse import urlsplit
 
 import certifi
 import urllib3
 from minio import Minio
+from minio.commonconfig import CopySource
 from minio.error import S3Error, ServerError
 from minio.helpers import check_bucket_name
 
@@ -32,6 +34,7 @@ _CODES = {
     "err.cloud.forbidden": ("AccessDenied", "AllAccessDisabled"),
     "err.cloud.no_space": ("QuotaExceeded", "XMinioStorageFull", "XMinioAdminBucketQuotaExceeded", "StorageFull"),
 }
+_DIGEST = "checkpoint-hash"  # metadato propio con la huella del contenido
 _NO_VERSIONS = ("NotImplemented", "MethodNotAllowed")  # servicios sin versionado (R2)
 
 
@@ -56,6 +59,17 @@ class Connection:
 class RemoteObject:
     key: str
     size: int
+    modified: Optional[datetime] = None
+
+
+@dataclass(frozen=True)
+class Stored:
+    """Un objeto de la nube tal como está ahora. `digest`: la huella dada al subirlo, o None."""
+
+    size: int
+    etag: str
+    modified: Optional[datetime]
+    digest: Optional[str]
 
 
 def normalize_endpoint(raw: str) -> str:
@@ -129,6 +143,10 @@ def _errors():
         raise err from None
 
 
+def _is_latest(o) -> bool:
+    return str(o.is_latest).lower() == "true"
+
+
 def _read_probe(response, size: int, deadline: float) -> bytes:
     """Lee como mucho `size` + 1 bytes, comprobando el plazo entre lecturas (`read1`: lo que haya llegado)."""
     got = b""
@@ -140,6 +158,18 @@ def _read_probe(response, size: int, deadline: float) -> bytes:
             break
         got += chunk
     return got
+
+
+class _Watched:
+    """Fichero que deja de leerse cuando `cancelled()`: `minio` aborta entonces la subida y no deja partes sueltas."""
+
+    def __init__(self, f, cancelled: Callable[[], bool]):
+        self._f, self._cancelled = f, cancelled
+
+    def read(self, size: int = -1) -> bytes:
+        if self._cancelled():
+            raise CloudError("err.cloud.failed", reason="Cancelled")
+        return self._f.read(size)
 
 
 class CloudClient:
@@ -161,9 +191,33 @@ class CloudClient:
                 http_client=new_pool(),
             )
 
-    def upload(self, key: str, path: Path) -> None:
+    def upload(
+        self, key: str, path: Path, digest: str = "", cancelled: Callable[[], bool] = lambda: False
+    ) -> Optional[str]:
+        """Sube el fichero y devuelve el id de su versión (None si el contenedor no tiene versionado)."""
+        with _errors(), open(path, "rb") as f:
+            done = self._minio.put_object(
+                self.bucket,
+                key,
+                _Watched(f, cancelled),  # pyright: ignore[reportArgumentType]
+                os.fstat(f.fileno()).st_size,
+                metadata={_DIGEST: digest} if digest else None,
+            )
+            return done.version_id
+
+    def stat(self, key: str) -> Optional[Stored]:
         with _errors():
-            self._minio.fput_object(self.bucket, key, str(path))
+            try:
+                o = self._minio.stat_object(self.bucket, key)
+            except S3Error as e:
+                if e.code == "NoSuchKey":
+                    return None
+                raise
+            return Stored(o.size or 0, o.etag or "", o.last_modified, (o.metadata or {}).get(f"x-amz-meta-{_DIGEST}"))
+
+    def copy(self, source: str, target: str) -> None:
+        with _errors():
+            self._minio.copy_object(self.bucket, target, CopySource(self.bucket, source))
 
     def download(self, key: str, path: Path) -> None:
         with _errors():
@@ -172,7 +226,7 @@ class CloudClient:
     def list(self, prefix: str) -> "list[RemoteObject]":
         with _errors():
             found = self._minio.list_objects(self.bucket, prefix=prefix, recursive=True)
-            return [RemoteObject(o.object_name or "", o.size or 0) for o in found]
+            return [RemoteObject(o.object_name or "", o.size or 0, o.last_modified) for o in found]
 
     def delete(self, key: str) -> None:
         """Borra TODAS las versiones de esa clave exacta (en B2 un borrado simple solo oculta y se sigue cobrando)."""
@@ -186,6 +240,25 @@ class CloudClient:
                 versions = []
             for version in versions or [None]:
                 self._minio.remove_object(self.bucket, key, version_id=version)
+
+    def drop_previous(self, key: str, keep: Optional[str]) -> None:
+        """Borra las versiones ocultas de esa clave exacta. Solo si `keep` (la recién subida) es la vigente: ante
+        cualquier duda no borra nada."""
+        if not keep:
+            return
+        with _errors():
+            try:
+                found = list(self._minio.list_objects(self.bucket, prefix=key, recursive=True, include_version=True))
+            except S3Error as e:
+                if e.code in _NO_VERSIONS:
+                    return
+                raise
+            mine = [o for o in found if o.object_name == key]
+            if not any(o.version_id == keep and _is_latest(o) for o in mine):
+                return
+            for o in mine:
+                if o.version_id and o.version_id != keep:
+                    self._minio.remove_object(self.bucket, key, version_id=o.version_id)
 
     def probe(self, prefix: str) -> None:
         """Escribe, lee y borra un objeto pequeño de nombre aleatorio bajo `prefix`."""

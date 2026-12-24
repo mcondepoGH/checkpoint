@@ -3,6 +3,7 @@ comprobador de actualizaciones. Los routers lo reciben con `Depends(get_ctx)` (v
 
 from typing import Callable, Optional
 
+from app.shared.cloud.worker import CloudWorker
 from app.shared.config.models import Config, describe
 from app.shared.config.store import ConfigStore
 from app.core import updates
@@ -39,6 +40,7 @@ class AppContext:
         self.scheduler.maintenance.append(self.steam.purge)  # sugerencias caducadas y descartes huérfanos
         self.scheduler.maintenance.append(self.purge_trash)  # papelera de datos sin dispositivo ni juego: lo caducado
         self.scheduler.maintenance.append(lambda: purge_logs(settings.DATA_DIR))  # registros de sync de más de 30 días
+        self.cloud = CloudWorker(self.auto_cfg)  # subida de las copias a la nube (hilo propio, solo si está activada)
 
     def purge_trash(self) -> int:
         return orphans.purge_expired()

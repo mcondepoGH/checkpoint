@@ -1,15 +1,12 @@
-"""Conexión de «Copias en la nube»: estado, probar, guardar, activar y política al borrar. Las claves nunca salen."""
+"""Conexión de «Copias en la nube»: estado, probar, guardar, activar, reintentar y política al borrar. Las claves nunca salen."""
 
 from app.shared.cloud import client, settings
+from app.shared.cloud.worker import CloudWorker
 
 _MAX_KEY = 256
 
 
-def _configured(s: settings.CloudSettings) -> bool:
-    return bool(s.endpoint and s.bucket and s.access_key and s.secret_key)
-
-
-def _state(s: settings.CloudSettings) -> dict:
+def _state(worker: CloudWorker, s: settings.CloudSettings) -> dict:
     return {
         "enabled": s.enabled,
         "endpoint": s.endpoint,
@@ -17,12 +14,18 @@ def _state(s: settings.CloudSettings) -> dict:
         "bucket": s.bucket,
         "on_delete": s.on_delete,
         "has_keys": bool(s.access_key and s.secret_key),
-        "configured": _configured(s),
+        "configured": s.configured,
+        "status": worker.status(s),
     }
 
 
-def public_state() -> dict:
-    return _state(settings.load())
+def public_state(worker: CloudWorker) -> dict:
+    return _state(worker, settings.load())
+
+
+def retry(worker: CloudWorker) -> dict:
+    worker.wake()
+    return public_state(worker)
 
 
 def _invalid() -> client.CloudError:
@@ -62,30 +65,32 @@ def test_connection(body: dict) -> client.Connection:
     return conn
 
 
-def save_connection(body: dict) -> dict:
+def save_connection(worker: CloudWorker, body: dict) -> dict:
     conn = test_connection(body)  # si falla, no se guarda nada
-    return _state(
-        settings.update(
-            endpoint=conn.endpoint,
-            region=conn.region,
-            bucket=conn.bucket,
-            access_key=conn.access_key,
-            secret_key=conn.secret_key,
-        )
+    s = settings.update(
+        endpoint=conn.endpoint,
+        region=conn.region,
+        bucket=conn.bucket,
+        access_key=conn.access_key,
+        secret_key=conn.secret_key,
     )
+    worker.wake()
+    return _state(worker, s)
 
 
-def set_enabled(body: dict) -> dict:
+def set_enabled(worker: CloudWorker, body: dict) -> dict:
     enabled = body.get("enabled")
     if not isinstance(enabled, bool):
         raise _invalid()
-    if enabled and not _configured(settings.load()):
+    if enabled and not settings.load().configured:
         raise client.CloudError("err.cloud.not_configured")
-    return _state(settings.update(enabled=enabled))
+    s = settings.update(enabled=enabled)
+    worker.wake()
+    return _state(worker, s)
 
 
-def set_on_delete(body: dict) -> dict:
+def set_on_delete(worker: CloudWorker, body: dict) -> dict:
     on_delete = body.get("on_delete")
     if on_delete not in settings.ON_DELETE:
         raise _invalid()
-    return _state(settings.update(on_delete=on_delete))
+    return _state(worker, settings.update(on_delete=on_delete))
