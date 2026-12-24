@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import threading
+import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,7 +55,8 @@ def _write(path: Path, item: dict) -> None:
 
 
 def _add(data_dir: Path, item: dict) -> None:
-    _write(_dir(data_dir) / f"{uuid.uuid4().hex}.json", item)
+    # La hora va delante: `deletions` los da en el orden en que se apuntaron
+    _write(_dir(data_dir) / f"{time.time_ns():020d}-{uuid.uuid4().hex}.json", item)
 
 
 def mark(data_dir: Path, *games: str) -> None:
@@ -92,8 +94,9 @@ def delete_moved(data_dir: Path, pairs: Iterable[Tuple[str, str]]) -> None:
 
 
 def deletions(data_dir: Path) -> "list[Deletion]":
-    """Borrados pendientes, en cualquier orden."""
-    return [d for d in map(read_deletion, list(_dir(data_dir).glob("*.json"))) if d]
+    """Borrados pendientes, del más antiguo al más nuevo: uno posterior puede deshacer otro, y al revés quedaría
+    en la nube una copia de más."""
+    return [d for d in map(read_deletion, sorted(_dir(data_dir).glob("*.json"))) if d]
 
 
 def read_deletion(f: Path) -> Optional[Deletion]:

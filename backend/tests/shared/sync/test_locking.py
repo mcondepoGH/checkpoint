@@ -127,6 +127,23 @@ def test_excl_concurrencia_solo_uno_gana(tmp_path):
     winners[0].release()
 
 
+def test_excl_soltar_insiste_si_otro_lo_esta_leyendo(tmp_path, monkeypatch):
+    """En Windows no se puede borrar un fichero que otro tiene abierto: sin insistir, el lock se quedaría tomado."""
+    p = tmp_path / "g.lock"
+    h = acquire(p, "excl")
+    real, left = Path.unlink, [3]
+
+    def unlink(self, *a, **k):
+        if self.name == "g.lock.excl" and left[0]:
+            left[0] -= 1
+            raise PermissionError(13, "en uso")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "unlink", unlink)
+    h.release()
+    acquire(p, "excl").release()
+
+
 def test_sin_fcntl_ni_msvcrt_elige_excl(monkeypatch, tmp_path):
     monkeypatch.setattr(locking, "fcntl", None)
     monkeypatch.setattr(locking, "msvcrt", None)

@@ -4,7 +4,9 @@ import json
 import os
 import subprocess
 import sys
+import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -211,3 +213,17 @@ def test_mover_a_la_papelera_con_el_lock_abierto_por_la_subida(data, monkeypatch
     monkeypatch.setattr(Path, "unlink", unlink)
     r = orphans.move_to_trash(lambda: CFG, data, [{"id": it["id"], "token": it["token"]}])
     assert len(r["moved"]) == 1 and all(trash.read_manifest(e) for e in trash.entries(data))
+
+
+def test_los_borrados_salen_en_el_orden_en_que_se_apuntaron(tmp_path, monkeypatch):
+    """El resultado de dos avisos encadenados depende de cuál se mire antes, y el orden de un listado no es fiable."""
+    names = iter(range(99, 0, -1))  # nombres que ordenados quedarían al revés
+    monkeypatch.setattr(queue.uuid, "uuid4", lambda: uuid.UUID(int=next(names) << 96))
+    monkeypatch.setattr(queue.settings, "is_enabled", lambda: True)
+    monkeypatch.setattr(queue.settings, "load", lambda: SimpleNamespace(on_delete="delete", target="t"))
+    real = Path.glob
+    monkeypatch.setattr(Path, "glob", lambda self, pattern: sorted(real(self, pattern)))  # como lista NTFS
+    keys = [f"current/g{i}.zip" for i in range(5)]
+    for key in keys:
+        queue.delete(tmp_path, [key])
+    assert [d.key for d in queue.deletions(tmp_path)] == keys

@@ -208,10 +208,14 @@ def _acquire_excl(path: Path) -> _Handle:
             tmp.unlink(missing_ok=True)
 
         def release():
-            try:
-                lock.unlink()
-            except FileNotFoundError:
-                pass
+            for left in range(50, -1, -1):
+                try:
+                    lock.unlink(missing_ok=True)
+                    return
+                except PermissionError:  # Windows: otro lo está leyendo
+                    if not left:
+                        raise
+                    time.sleep(YIELD_POLL)
 
         return _Handle(release)
     raise LockBusy()
