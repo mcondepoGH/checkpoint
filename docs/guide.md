@@ -56,6 +56,40 @@ API (sesión): `GET /api/orphans` → `{items, ttl_days, games}` (`games` = `[{i
 
 Versiones: `DELETE /api/versions/{juego}/{versión}` (sesión + Origin) mueve una versión guardada a esa misma papelera (`kind: "version"`, con todos sus orígenes) → `{ok, entry}`; se restaura desde la papelera a `data/versions/<juego>/<versión>/`. «Actual» (hub) no se puede mover. Errores `err.versions.*` (invalid 400, unsafe 400, not_found 404, busy 409, move_failed 500).
 
+## Copias en la nube
+
+En **Configuración > Copias en la nube** el hub puede guardar además cada versión y la partida actual de cada juego en un servicio compatible con S3 (Backblaze B2, Cloudflare R2, MinIO…). Es opcional, está apagada por defecto y no cambia nada de lo que ya hace el hub: si la nube falla, las sincronizaciones siguen igual.
+
+1. Crea en el servicio un contenedor (bucket) **privado** y unas claves con permiso para leer, escribir y borrar solo en él.
+2. Escribe la dirección (`https://…`, sin rutas), la región si el servicio la pide, el contenedor y las claves. «Guardar» comprueba antes que se puede leer, escribir y borrar.
+3. Activa la función. Se sube lo que ya hay en el hub y, desde entonces, cada copia nueva. El estado muestra lo que falta, y un punto en la pestaña avisa si hay copias sin subir; se reintentan solas o con «Reintentar ahora».
+
+Las copias se suben **sin cifrado propio**: quien tenga acceso al contenedor puede leerlas.
+
+**Al borrar una copia del hub** se elige si se borra también de la nube (por defecto) o se conserva. Cuenta como borrar tanto vaciar la papelera como que el límite de versiones retire la más antigua. Lo que está en la papelera sigue en la nube hasta que se vacía. Al desactivar la función se deja de subir y no se borra nada.
+
+### Recuperar de la nube
+
+«Recuperar de la nube» descarga las copias que faltan en el hub, sin borrar ni sustituir ninguna. Sirve también en un hub nuevo: configura la misma conexión y, si hay copias de varios hubs, elige de cuál.
+
+- Todo llega a **Versiones**, incluida la partida que era la actual (con la fecha en que se subió). Las partidas en uso no cambian: para usar una copia, restáurala desde Versiones.
+- Los juegos se asocian solos por su identificador. Los demás se listan para elegir a qué juego del hub van, con una propuesta si coinciden en Steam, o «No recuperar». En un hub sin juegos, añádelos antes.
+- Un juego que elegiste a mano deja de listarse cuando todas sus copias están en ese juego. Si alguna no se puede guardar porque ya hay otra con la misma fecha y origen, se seguirá listando.
+- Mientras se recupera no se aplica el límite de versiones. **Después sí**: si un juego queda con más versiones que su límite, la siguiente sincronización retira las más antiguas y, con «Borrarla también de la nube», también de la nube. Para conservarlas todas, sube antes el límite (0 = sin límite).
+- Una copia que esté en la papelera de este hub no se vuelve a descargar: restáurala desde allí. Las recuperadas de **otro** hub sí se ofrecen de nuevo si las borras.
+- Una copia dañada se omite y se avisa. Si dos juegos de la nube van al mismo y coinciden en fecha y origen, solo se recupera la primera.
+
+### Límites
+
+- Las copias las sube el servidor: si solo se usa la línea de órdenes, quedan pendientes hasta que se arranque.
+- Lo que se borre a mano en el contenedor no se detecta. Un borrado hecho en el hub con la función apagada tampoco llega a la nube, y un corte a medio borrar puede dejar allí alguna copia de más.
+- Antes de reemplazar en la nube una partida que no consta como subida por este hub, se guarda como versión. Esas versiones no se borran nunca solas.
+- Las subidas de ficheros grandes que se corten pueden dejar restos ocultos que el servicio cobra: configura en el contenedor una regla que elimine las subidas incompletas.
+- Los enlaces simbólicos y las carpetas vacías no se copian. Una partida con nombres que Windows no admite no se puede recuperar en un hub de Windows.
+- Una partida con decenas de miles de ficheros (más de 16 MiB solo en la lista de ficheros) no se sube.
+
+API (sesión): `GET /api/cloud` (estado; nunca incluye las claves), `POST /api/cloud/test`, `PUT /api/cloud/connection`, `PUT /api/cloud/enabled` con `{enabled}`, `PUT /api/cloud/on-delete` con `{on_delete: "delete" | "keep"}`, `POST /api/cloud/retry`, `GET /api/cloud/recovery[?hub=<id>]` y `POST /api/cloud/recovery` con `{hub, games: {<juego de la nube>: <juego del hub>}}`. Errores `err.cloud.*`.
+
 ## Conflictos
 
 Hay conflicto cuando los dos dispositivos han cambiado desde la última sincronización y su contenido es distinto (o, en la primera sincronización, ya difiere). Checkpoint nunca lo decide por la fecha a ciegas.

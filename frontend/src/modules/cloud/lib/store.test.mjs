@@ -228,3 +228,47 @@ test('sondeo fallido con el estado ya cargado: se conserva el estado y se avisa'
   assert.deepEqual(store.get().state, SAVED);
   assert.equal(store.get().loadError.message, 'sin hub');
 });
+
+test('sondeo: también seguido mientras se recupera', () => {
+  const at = (state) => ({ ...ON, status: status('idle'), recovery: { state } });
+  assert.equal(pollMs(at('running')), pollMs({ ...ON, status: status('uploading') }));
+  for (const s of ['idle', 'done', 'error']) assert.equal(pollMs(at(s)), pollMs({ ...ON, status: status('idle') }));
+});
+
+test('recuperar: ocupado mientras responde y guarda el estado', async () => {
+  const d = deferred();
+  const sent = [];
+  const store = make({ postRecovery: (body) => (sent.push(body), d.promise) });
+  await store.load();
+  const done = store.recover({ hub: 'a', games: {} });
+  assert.equal(store.get().busy, 'recover');
+  store.recover({ hub: 'b', games: {} });
+  d.resolve({ ...SAVED, recovery: { state: 'running' } });
+  await done;
+  assert.deepEqual(sent, [{ hub: 'a', games: {} }]);
+  assert.equal(store.get().busy, '');
+  assert.equal(store.get().state.recovery.state, 'running');
+});
+
+test('recuperar falla: error propio de la tarjeta, que limpia la siguiente acción o un sondeo en marcha', async () => {
+  let state = SAVED;
+  const store = make({
+    getCloud: async () => state,
+    postRecovery: async () => {
+      throw { code: 'err.cloud.recover_busy' };
+    },
+  });
+  await store.load();
+  await store.recover({ hub: 'a', games: {} });
+  assert.equal(store.get().recoverError.code, 'err.cloud.recover_busy');
+  assert.equal(store.get().actionError, null);
+  assert.equal(store.get().busy, '');
+  await store.load();
+  assert.ok(store.get().recoverError, 'un sondeo sin recuperación en marcha no lo borra');
+  state = { ...SAVED, recovery: { state: 'running' } };
+  await store.load();
+  assert.equal(store.get().recoverError, null);
+  await store.recover({ hub: 'a', games: {} });
+  store.saved(SAVED);
+  assert.equal(store.get().recoverError, null);
+});

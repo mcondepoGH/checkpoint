@@ -1,0 +1,43 @@
+@use '../../../../app/styles/variables' as v;
+
+// Tarjeta y ventana «Recuperar de la nube»: cada fila, nombre y desplegable; en móvil, una columna y todo el ancho.
+.cloud-recovery {
+  gap: 0.75rem;
+  max-width: 640px;
+  min-width: 0;
+  @media (max-width: v.$bp-sm) {
+    .row .btn {
+      width: 100%;
+      min-height: v.$touch;
+    }
+  }
+}
+
+.cloud-recovery-window {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-wrap: anywhere; // los nombres de juegos de la nube son datos ajenos
+  label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+  }
+  select {
+    width: 100%;
+    min-width: 0;
+    &[aria-disabled='true'] {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+  @media (max-width: v.$bp-sm) {
+    label {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    select {
+      min-height: v.$touch;
+    }
+  }
+}

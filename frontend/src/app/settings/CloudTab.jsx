@@ -2,6 +2,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   CloudConnection,
   CloudDeletePolicy,
+  CloudRecovery,
   CloudStatus,
   createCloudStore,
   pollMs,
@@ -17,7 +18,11 @@ import Loading from '#src/shared/ui/Loading/Loading.jsx';
 export default function Cloud({ active, store: given }) {
   const { t } = useI18n(); // los errores se traducen al pintar
   const [store] = useState(() => given ?? createCloudStore());
-  const { state, loadError, actionError, policyError, busy, settingUp } = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const { state, loadError, actionError, policyError, recoverError, busy, settingUp } = useSyncExternalStore(
+    store.subscribe,
+    store.get,
+    store.get,
+  );
 
   const ms = pollMs(state);
   useEffect(() => watchCloud(store, active, ms), [store, active, ms]);
@@ -51,6 +56,7 @@ export default function Cloud({ active, store: given }) {
           )}
         </>
       )}
+      {state.configured && <CloudRecovery state={state} busy={busy} error={recoverError} active={active} store={store} />}
     </>
   );
 }

@@ -69,6 +69,40 @@ def test_fechas_fuera_del_rango_de_zip(src, tmp_path):
     assert (tmp_path / "out/a.sav").stat().st_mtime_ns == 0
 
 
+@pytest.mark.parametrize("ns", [-5_000_000_000, 9_000_000_000_000_000_000])
+def test_fechas_que_no_admite_cualquier_sistema_se_acotan(src, tmp_path, monkeypatch, ns):
+    """El sistema de ficheros de la prueba puede no guardarlas: se falsean al leerlas."""
+    real = archive._files
+
+    class Stat:
+        st_size, st_mtime_ns, st_mtime = 3, ns, ns / 1e9
+
+    monkeypatch.setattr(archive, "_files", lambda root: ((r, p, Stat if r == "a.sav" else s) for r, p, s in real(root)))
+    archive.pack(src, tmp_path / "s.zip")
+    monkeypatch.undo()
+    archive.extract(tmp_path / "s.zip", tmp_path / "out")
+    assert (tmp_path / "out/a.sav").stat().st_mtime_ns == (0 if ns < 0 else archive._MAX_MTIME)
+    assert tree(tmp_path / "out") == FILES
+
+
+@pytest.mark.parametrize("ns", [10**27, -(10**27), -1, archive._MAX_MTIME + 1])
+def test_fecha_del_manifiesto_fuera_de_rango(tmp_path, ns):
+    rejected(make(tmp_path, [("files/a", b"x")], [entry("a", mtime_ns=ns)]), tmp_path)
+
+
+def test_no_comprime_lo_que_luego_no_se_podria_extraer(src, tmp_path, monkeypatch):
+    assert archive._MAX_MANIFEST == 16 << 20
+    archive.pack(src, tmp_path / "s.zip")
+    with zipfile.ZipFile(tmp_path / "s.zip") as z:
+        size = z.getinfo("manifest.json").file_size
+    monkeypatch.setattr(archive, "_MAX_MANIFEST", size)  # en bytes, no en letras
+    archive.pack(src, tmp_path / "justo.zip")
+    archive.extract(tmp_path / "justo.zip", tmp_path / "out")
+    monkeypatch.setattr(archive, "_MAX_MANIFEST", size - 1)
+    with pytest.raises(archive.ArchiveError):
+        archive.pack(src, tmp_path / "s2.zip")
+
+
 @sin_symlinks
 def test_los_enlaces_no_se_siguen_ni_se_guardan(src, tmp_path):
     outside = tmp_path / "fuera"

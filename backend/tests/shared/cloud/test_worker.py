@@ -780,6 +780,16 @@ def test_un_fallo_al_comprimir_es_del_hub_y_no_del_servicio(w, data, monkeypatch
     assert status(w)["error"] == copy_failed(type(error).__name__) and status(w)["pending"] == 4
 
 
+def test_una_copia_con_demasiados_ficheros_no_se_sube_ni_bloquea_las_demas(w, data, monkeypatch):
+    for n in range(20):
+        mk(data, f"hub/g1/{n}.sav")
+    mk(data, "hub/g2/s.sav")
+    monkeypatch.setattr(archive, "_MAX_MANIFEST", 1000)
+    w.step()
+    assert "current/g1.zip" not in keys() and "current/g2.zip" in keys()
+    assert status(w)["error"] == copy_failed("ArchiveError") and status(w)["pending"] == 1
+
+
 def test_una_subida_que_no_se_puede_verificar(w, data, monkeypatch):
     seed(data)
     monkeypatch.setattr(client.CloudClient, "stat", lambda *a: None)

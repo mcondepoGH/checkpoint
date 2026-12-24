@@ -46,15 +46,17 @@ La unidad `~/.config/systemd/user/checkpoint.service` que crea `install.sh` fija
 
 | Carpeta | Contenido |
 |---|---|
-| `config/` | `config.yaml` (dispositivos y juegos) |
+| `config/` | `config.yaml` (dispositivos y juegos), `hub.secret` y, si se usan las copias en la nube, `cloud.json` |
 | `keys/` | clave SSH generada y `known_hosts` |
-| `data/` | copias, versiones, logs, registro de la sync automática y la foto de perfil (`data/profile/`) |
+| `data/` | copias, versiones, logs, registro de la sync automática y la foto de perfil (`data/profile/`) y el estado de las copias en la nube (`data/cloud/`) |
 
 Estas carpetas no vienen en el repositorio (están en `.gitignore`): se crean solas al arrancar, con Docker (bind mounts de `docker-compose.yml`) o sin Docker (`CHECKPOINT_HOME_DIR`, ver el README, «Instalación sin Docker»). Con Docker, si no existen en el clon, Docker las crea como root en el primer `docker compose up`; el contenedor arranca como root, las pasa a su usuario `checkpoint` (uid/gid 1000 por defecto, argumentos `PUID`/`PGID` del `Dockerfile`) y deja `keys/` en `0700`, así que funciona igual. Si prefieres que el propietario inicial en el host sea tu usuario, créalas antes del primer arranque:
 
 ```bash
 mkdir -p config data keys && docker compose up -d
 ```
+
+`cloud.json` guarda la conexión de «Copias en la nube», las claves (cifradas con `hub.secret`) y el identificador del hub en la nube. No sale en la web ni en las copias de `config.yaml`, y no hace falta editarlo a mano. Si se pierde, el hub empieza con un identificador nuevo y sus copias anteriores aparecen como las de otro hub en «Recuperar de la nube». `data/cloud/` contiene la cola, el registro de lo subido y los temporales: mientras se sube o se recupera, necesita sitio libre para una copia y su zip.
 
 (El arranque vuelve a asignarlas al uid 1000 del contenedor; si tu usuario del host es el 1000, no cambia nada.) `config.yaml` se edita desde la UI (valida, muestra diff y guarda copias) o a mano; ver [`config.example.yaml`](../config.example.yaml). Ejemplo mínimo:
 

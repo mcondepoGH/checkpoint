@@ -1,11 +1,12 @@
 // Estado de la pestaña «Copias en la nube», sin React: lo lee la pestaña (useSyncExternalStore).
 import { cachedAction, cachedRequest, peekCached } from '#src/shared/lib/viewCache.js';
 import { startPolling } from '#src/shared/lib/poll.js';
-import { getCloud, putEnabled, retryCloud } from '../api/cloud.js';
+import { getCloud, postRecovery, putEnabled, retryCloud } from '../api/cloud.js';
 
 const BUSY_POLL_MS = 3000;
 const IDLE_POLL_MS = 30000;
-export const pollMs = (state) => (state?.status?.state === 'uploading' ? BUSY_POLL_MS : IDLE_POLL_MS);
+const recovering = (state) => state?.recovery?.state === 'running';
+export const pollMs = (state) => (state?.status?.state === 'uploading' || recovering(state) ? BUSY_POLL_MS : IDLE_POLL_MS);
 export const uploadFailed = (state) => !!state?.enabled && state.status?.state === 'error';
 
 // Refresco solo con la subpestaña abierta (`active`) y el navegador a la vista; devuelve cómo pararlo.
@@ -15,9 +16,17 @@ export function watchCloud(store, active, ms, doc, timers) {
 }
 
 export function createCloudStore(over = {}) {
-  const api = { getCloud, putEnabled, retryCloud, ...over };
+  const api = { getCloud, putEnabled, retryCloud, postRecovery, ...over };
   const subs = new Set();
-  let snap = { state: peekCached('cloud'), loadError: null, actionError: null, policyError: null, busy: '', settingUp: false };
+  let snap = {
+    state: peekCached('cloud'),
+    loadError: null,
+    actionError: null,
+    policyError: null,
+    recoverError: null,
+    busy: '',
+    settingUp: false,
+  };
   let reading = null;
   // Sin configurar al llegar: la tarjeta de conexión sigue a la vista tras guardar, hasta que se use el interruptor.
   const settle = (s) => (s.state && !s.state.configured ? { ...s, settingUp: true } : s);
@@ -28,14 +37,21 @@ export function createCloudStore(over = {}) {
   };
 
   // Un error dura hasta la siguiente acción, guardar la conexión o un sondeo que muestre logrado lo que falló (`solved`).
-  const clean = { actionError: null, policyError: null };
+  const clean = { actionError: null, policyError: null, recoverError: null };
   let solved = null;
 
   // `fresh`: tras un cambio fallido no sirve la lectura que ya estuviera en vuelo.
   const load = (fresh = false) => {
     if (reading && !fresh) return reading;
     const mine = cachedRequest('cloud', api.getCloud).then(
-      (state) => set({ state, loadError: null, ...(!fresh && solved?.(state) && { actionError: null }) }),
+      (state) =>
+        set({
+          state,
+          loadError: null,
+          ...(!fresh && solved?.(state) && { actionError: null }),
+          // En marcha: lo que se intentó lanzar ya no ha fallado (o lo lanzó otro).
+          ...(!fresh && recovering(state) && { recoverError: null }),
+        }),
       (e) => set({ loadError: e }),
     );
     reading = mine;
@@ -58,6 +74,20 @@ export function createCloudStore(over = {}) {
     }
   };
 
+  // Su error se muestra en su tarjeta, no en la de estado.
+  const recover = async (body) => {
+    if (snap.busy) return;
+    set({ busy: 'recover', ...clean });
+    try {
+      set({ state: await cachedAction('cloud', () => api.postRecovery(body)) });
+    } catch (e) {
+      set({ recoverError: e });
+      await load(true);
+    } finally {
+      set({ busy: '' });
+    }
+  };
+
   return {
     get: () => snap,
     subscribe(f) {
@@ -65,6 +95,7 @@ export function createCloudStore(over = {}) {
       return () => subs.delete(f);
     },
     load,
+    recover,
     toggle: (enabled) =>
       act(
         'toggle',

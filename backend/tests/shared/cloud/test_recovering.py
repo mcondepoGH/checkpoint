@@ -68,6 +68,20 @@ def test_nombres_de_dispositivos_de_otro_hub(data):
         assert source({}) == {"name": "deck", "unknown": True}
 
 
+def test_si_no_se_pueden_guardar_los_nombres_no_queda_el_temporal(data, monkeypatch):
+    devices.remember(data, {"deck": "Deck"})
+    with pytest.raises(UnicodeEncodeError):
+        devices.remember(data, {"tv": "\ud800"})
+
+    def full(*_args):
+        raise OSError(28, "lleno")
+
+    monkeypatch.setattr(devices.os, "replace", full)
+    with pytest.raises(OSError):
+        devices.remember(data, {"tv": "Tele"})
+    assert [f.name for f in (data / "cloud").iterdir()] == [devices.FILE] and devices.load(data) == {"deck": "Deck"}
+
+
 def test_en_la_consola_tambien_sale_su_nombre(data, monkeypatch, capsys):
     config = data / "config.yaml"
     config.write_text(

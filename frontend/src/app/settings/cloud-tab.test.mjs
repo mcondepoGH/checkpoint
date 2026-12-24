@@ -40,13 +40,21 @@ test('sin respuesta aún: cargando, sin estado ni formulario', { skip }, async (
   assert.ok(!h.includes('Sin configurar') && !h.includes('<input'));
 });
 
-test('sin configurar o activada: estado y conexión; apagada con conexión guardada: solo estado', { skip }, async () => {
+test('sin configurar o activada: estado y conexión; apagada con conexión guardada: sin la conexión', { skip }, async () => {
   for (const state of [EMPTY, { ...SAVED, enabled: true }]) {
     const h = await render(state);
     assert.ok(h.includes('cloud-status-title') && h.includes('cloud-connection-title'));
   }
   const off = await render(SAVED);
   assert.ok(off.includes('cloud-status-title') && !off.includes('cloud-connection-title'));
+});
+
+test('«Recuperar de la nube»: con conexión guardada (también apagada), al final; sin conexión, no', { skip }, async () => {
+  const has = (h) => h.includes('cloud-recovery-title');
+  assert.ok(!has(await render(EMPTY)));
+  assert.ok(has(await render(SAVED)));
+  const on = await render({ ...SAVED, enabled: true });
+  assert.ok(on.indexOf('cloud-recovery-title') > on.indexOf('cloud-delete-title'));
 });
 
 test('error de la primera carga: aviso y botón para reintentar', { skip }, async () => {

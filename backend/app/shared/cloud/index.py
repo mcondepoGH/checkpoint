@@ -39,10 +39,18 @@ def dump(data: dict) -> bytes:
     return json.dumps(data, ensure_ascii=False, sort_keys=True).encode("utf-8")
 
 
+def _is_text(value) -> bool:
+    """¿Se puede escribir en UTF-8? JSON admite medio par suplente (`\\ud800`), que luego no se puede guardar ni enviar."""
+    try:
+        return isinstance(value, str) and value.encode("utf-8") is not None
+    except UnicodeEncodeError:
+        return False
+
+
 def _named(items) -> dict:
     if not isinstance(items, dict):
         return {}
-    return {k: v for k, v in items.items() if isinstance(v, dict) and isinstance(v.get("name"), str)}
+    return {k: v for k, v in items.items() if _is_text(k) and isinstance(v, dict) and _is_text(v.get("name"))}
 
 
 def parse(raw: bytes) -> Optional[dict]:

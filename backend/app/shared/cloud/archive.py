@@ -22,7 +22,8 @@ from app.shared.sync.fingerprint import SHA256_RE, _combine
 FORMAT = 1
 MANIFEST = "manifest.json"
 _PREFIX = "files/"
-_MAX_MANIFEST = 64 << 20
+_MAX_MANIFEST = 16 << 20  # bytes; unos cien mil ficheros
+_MAX_MTIME = 4_102_444_800 * 10**9  # ns; 2100-01-01: la admiten los sistemas de ficheros habituales y `datetime`
 _CHUNK = 1 << 20
 FULL = (errno.ENOSPC, errno.EDQUOT)  # disco lleno
 _WINDOWS = os.name == "nt"
@@ -116,7 +117,8 @@ def pack(src: Path, target: Path) -> str:
     files = []
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for rel, path, st in sorted(_files(src)):
-            date = min(max(time.localtime(max(st.st_mtime, 0))[:6], (1980, 1, 1, 0, 0, 0)), (2107, 12, 31, 23, 59, 58))
+            mtime = min(max(st.st_mtime_ns, 0), _MAX_MTIME)
+            date = max(time.localtime(mtime // 10**9)[:6], (1980, 1, 1, 0, 0, 0))  # las de zip empiezan ahí
             info = zipfile.ZipInfo(_PREFIX + rel, date)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = (stat.S_IFREG | 0o600) << 16
@@ -130,9 +132,12 @@ def pack(src: Path, target: Path) -> str:
                         out.write(chunk)
             except UnicodeEncodeError:
                 raise ArchiveError("nombre que no es Unicode") from None
-            files.append({"path": rel, "size": size, "sha256": digest.hexdigest(), "mtime_ns": st.st_mtime_ns})
+            files.append({"path": rel, "size": size, "sha256": digest.hexdigest(), "mtime_ns": mtime})
         digest = _digest(files)
-        z.writestr(MANIFEST, json.dumps({"format": FORMAT, "hash": digest, "files": files}, ensure_ascii=False))
+        raw = json.dumps({"format": FORMAT, "hash": digest, "files": files}, ensure_ascii=False).encode("utf-8")
+        if len(raw) > _MAX_MANIFEST:  # `extract` no lo admitiría
+            raise ArchiveError("demasiados ficheros")
+        z.writestr(MANIFEST, raw)
     return digest
 
 
@@ -160,6 +165,8 @@ def _manifest(z: zipfile.ZipFile) -> "dict[str, dict]":
         rel = _check_path(f["path"])
         if any(type(f[k]) is not int for k in ("size", "mtime_ns")) or f["size"] < 0:
             raise ArchiveError("manifiesto no válido")
+        if not 0 <= f["mtime_ns"] <= _MAX_MTIME:
+            raise ArchiveError("fecha no válida")
         name = os.path.normcase(rel)  # en Windows «A» y «a» son el mismo fichero
         if name in seen:
             raise ArchiveError("fichero duplicado")

@@ -55,3 +55,9 @@ def test_un_indice_ajeno_o_danado_no_mete_nada_raro():
         "games": {"b": {"name": "B", "steam_appid": None}},
         "devices": {},
     }
+
+
+def test_nombres_e_ids_que_no_se_pueden_escribir_en_utf8():
+    named = {"a": {"name": "\ud800"}, "\ud800": {"name": "A"}, "b": {"name": "B 日本 😀"}}
+    found = index.parse(json.dumps({"format": 1, "games": named, "devices": named}).encode())
+    assert set(found["games"]) == set(found["devices"]) == {"b"} and index.dump(found)

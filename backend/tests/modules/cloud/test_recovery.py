@@ -1,5 +1,6 @@
 """«Recuperar de la nube»: baja lo que falta en este hub sin borrar ni sustituir nada."""
 
+import hashlib
 import io
 import json
 import os
@@ -7,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from datetime import datetime, timezone
 
 import pytest
@@ -251,15 +253,37 @@ def test_asociacion_de_juegos(api, data, tmp_path):
         f"g2/{V1}/pc/sub/s.sav": "g2",
     }
     p = plan(api)
-    assert p["count"] == 0 and {u["id"]: u for u in p["unmatched"]}["otro"]["targets"]["g1"]["count"] == 0
+    # Se siguen ofreciendo: en los demás juegos hay otra versión con el nombre de alguna de las suyas
+    assert p["count"] == 0 and [u["id"] for u in p["unmatched"]] == ["g1", "nombre", "otro"]
     assert recover(api, A, {"otro": "g1"}) == ok(0)
+
+
+@pytest.mark.parametrize(
+    "case,offered", [("todo", False), ("version", True), ("solo la actual", True), ("sin huella", True)]
+)
+def test_un_juego_solo_deja_de_ofrecerse_si_esta_entero(api, data, tmp_path, case, offered):
+    """En g1 hay versiones con los mismos nombres: solo cuentan como recuperadas si todas tienen el mismo contenido."""
+    put(tmp_path, A, "current/otro.zip", "actual")
+    put(tmp_path, A, f"versions/otro/{V1}/pc.zip", "uno")
+    put(tmp_path, A, f"versions/otro/{V2}/pc.zip", "dos", digest=case != "sin huella")
+    if case in ("todo", "sin huella"):
+        assert recover(api, A, {"otro": "g1"}) == ok(3)
+    else:
+        mk(data, "hub/g1/sub/s.sav", "actual")
+        mk(data, f"versions/g1/{V1}/pc/sub/s.sav", "uno" if case == "version" else "otra")
+        mk(data, f"versions/g1/{V2}/pc/sub/s.sav", "otra")
+    found = plan(api)["unmatched"]
+    assert [u["id"] for u in found] == (["otro"] if offered else [])
+    assert not offered or found[0]["targets"]["g1"]["count"] == 0
 
 
 def test_dos_juegos_de_la_nube_en_el_mismo(api, data, tmp_path):
     put(tmp_path, A, "current/uno.zip", "partida 1")
     put(tmp_path, A, "current/dos.zip", "partida 2")
     both = {"uno": "g1", "dos": "g1"}
+    assert len(plan(api)["unmatched"]) == 2
     assert recover(api, A, both) == ok(2) and set(names(data)) == {"partida 1", "partida 2"}
+    assert plan(api)["unmatched"] == []
     assert recover(api, A, both) == ok(0)
 
 
@@ -271,6 +295,16 @@ def test_sin_indice_valido_el_nombre_es_el_id(api, tmp_path, content):
         raw(f"{A}/{index.FILE}", content)
     p = plan(api)
     assert p["count"] == 1 and [(u["id"], u["name"]) for u in p["unmatched"]] == [("otro", "otro")]
+
+
+@pytest.mark.parametrize("kind", ["games", "devices"])
+def test_nombres_del_indice_que_no_son_unicode(api, data, tmp_path, kind):
+    put(tmp_path, A, f"versions/otro/{V1}/deck.zip", "x")
+    items = {"games": {"otro": {"name": "\ud800"}, "\udfff": {"name": "G"}}, "devices": {"deck": {"name": "\ud800"}}}
+    raw(f"{A}/{index.FILE}", json.dumps({"format": 1, kind: items[kind]}).encode())
+    assert [(u["id"], u["name"]) for u in plan(api)["unmatched"]] == [("otro", "otro")]
+    assert recover(api, A, {"otro": "g1"}) == ok(1)
+    assert list((data / "cloud").glob("*.tmp")) == [] and not (data / "cloud" / "devices.json").exists()
 
 
 def test_partida_actual_igual_o_distinta(api, data, tmp_path):
@@ -383,6 +417,20 @@ def test_copia_danada_se_salta(api, data, tmp_path):
     assert set(names(data)) == {"actual", "vieja", "vieja hub"} and not (data / f"versions/g1/{V2}").exists()
 
 
+def test_copia_con_una_fecha_imposible_se_salta(api, data, tmp_path):
+    """Con ella, listar las versiones del juego fallaría."""
+    put(tmp_path, A, f"versions/g1/{V1}/pc.zip", "bien")
+    item = {"path": "a", "size": 1, "sha256": hashlib.sha256(b"x").hexdigest(), "mtime_ns": 10**27}
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w") as z:
+        z.writestr("files/a", b"x")
+        z.writestr(archive.MANIFEST, json.dumps({"format": archive.FORMAT, "files": [item]}))
+    raw(f"{A}/versions/g1/{V2}/pc.zip", packed.getvalue())
+    st = recover(api, A)
+    assert (st["done"], st["damaged"]) == (1, 1) and names(data) == {"bien": f"{V1}/pc"}
+    assert [v["version"] for v in api.get("/api/versions/g1").json()] == [V1]
+
+
 def test_sin_espacio_para_todo_no_empieza(api, data, tmp_path, monkeypatch):
     seed(tmp_path, A)
     monkeypatch.setattr(recovery, "FREE_MARGIN", 1 << 60)
@@ -486,6 +534,19 @@ def test_lo_que_aparece_entretanto_no_se_toca(api, data, tmp_path, monkeypatch):
     at_first_copy(monkeypatch, lambda: mk(data, f"versions/g1/{V1}/pc/s.sav", "de aquí"))
     assert recover(api, A) == ok(0)
     assert versions(data) == {f"g1/{V1}/pc/s.sav": "de aquí"}
+
+
+def test_si_el_destino_tiene_algo_no_se_quitan_ni_sus_carpetas_vacias(api, data, tmp_path, monkeypatch):
+    put(tmp_path, A, f"versions/g1/{V1}/pc.zip", "de la nube")
+    here = data / f"versions/g1/{V1}/pc"
+
+    def appear():
+        mk(here, "con/s.sav", "de aquí")
+        (here / "con" / "vacia" / "otra").mkdir(parents=True)
+
+    at_first_copy(monkeypatch, appear)
+    assert recover(api, A) == ok(0)
+    assert (here / "con/vacia/otra").is_dir() and versions(data) == {f"g1/{V1}/pc/con/s.sav": "de aquí"}
 
 
 def test_juego_quitado_entretanto_se_omite(api, data, tmp_path, monkeypatch):

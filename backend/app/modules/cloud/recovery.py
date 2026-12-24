@@ -14,7 +14,7 @@ import uuid
 from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Callable, Iterable, Optional, TypeVar
 
@@ -84,11 +84,18 @@ def _count(copies: Iterable[_Copy]) -> dict:
 
 
 def _remove_empty(folder: Path) -> bool:
-    """Quita una carpeta sin ficheros. False si no se puede o tiene algo."""
+    """Quita una carpeta sin ficheros. False, sin tocarla, si tiene algo; o si no se puede."""
+
+    def fail(e: OSError) -> None:
+        raise e
+
     if not _is_real_dir(folder):
         return False
     try:
-        for sub, _, _ in list(os.walk(folder, topdown=False)):
+        tree = list(os.walk(folder, topdown=False, onerror=fail))
+        if any(files or not all(_is_real_dir(Path(sub, d)) for d in dirs) for sub, dirs, files in tree):
+            return False
+        for sub, _, _ in tree:
             os.rmdir(sub)
     except OSError:
         return False
@@ -184,13 +191,33 @@ class _Local:
         same = [self._data / f.removesuffix(".zip") for f in self.versions(target) if _is_stamp(f, c.version)]
         if not same and not has_files(self._data / "hub" / target):
             return True
-        if c.key not in self._remote:
-            found = self._client.stat(f"{self._hub}/{c.key}")
-            self._remote[c.key] = found.digest if found else None
-        digest = self._remote[c.key]
+        digest = self._digest(c)
         if digest is None:  # no se sabe qué contiene sin bajarla
             return not same
         return digest not in self._contents(target, c.version, same)
+
+    def _digest(self, c: _Copy) -> Optional[str]:
+        if c.key not in self._remote:
+            found = self._client.stat(f"{self._hub}/{c.key}")
+            self._remote[c.key] = found.digest if found else None
+        return self._remote[c.key]
+
+    def recovered(self, copies: "list[_Copy]", target: str) -> bool:
+        """¿Son de `target` estas copias, que ya no le faltan? Dos juegos sincronizados a la vez tienen versiones con el
+        mismo nombre: hace falta que coincida el contenido de todas. Si no se puede saber, no."""
+        for c in copies:
+            digest = self._digest(c)
+            if not digest:
+                return False
+            if c.current:
+                continue  # `missing` ya la ha comparado
+            folder = self._data / "versions" / target / c.version / c.source
+            try:
+                if self._hold(target, partial(self._digests.of, folder)) != digest:
+                    return False
+            except (locking.LockBusy, OSError):
+                return False
+        return bool(copies)
 
     def _contents(self, target: str, version: str, same: "list[Path]") -> "set[Optional[str]]":
         """Huellas de la partida actual de `target` y de esas versiones."""
@@ -256,10 +283,13 @@ class _Source:
     def unmatched(self) -> "list[dict]":
         out = []
         for game in sorted(self.games.keys() - self.direct):
-            total = _count(self._missing(game, None))
+            lost = self._missing(game, None)
+            total = _count(lost)
             if not total["count"]:
                 continue
             targets = {t: _count(self._missing(game, t)) for t in self._cfg.games}
+            if any(not n["count"] and self._local.recovered(lost, t) for t, n in targets.items()):
+                continue
             out.append(
                 {
                     "id": game,

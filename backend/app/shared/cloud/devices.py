@@ -24,5 +24,9 @@ def remember(data_dir: Path, names: "dict[str, str]") -> None:
     f = Path(data_dir) / "cloud" / FILE
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f".{FILE}.{uuid.uuid4().hex}.tmp")
-    tmp.write_text(json.dumps({**load(data_dir), **names}, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, f)
+    try:
+        tmp.write_text(json.dumps({**load(data_dir), **names}, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, f)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
