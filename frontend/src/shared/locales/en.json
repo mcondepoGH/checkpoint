@@ -291,6 +291,7 @@
       "aria": "Settings sections",
       "general": { "full": "General settings", "short": "General" },
       "library": { "full": "Game library", "short": "Library" },
+      "cloud": { "full": "Cloud backups", "short": "Cloud" },
       "launchers": { "full": "Launchers", "short": "Launchers" },
       "notifications": { "full": "Notifications", "short": "Alerts" },
       "dirty": "Unsaved changes in Library"
@@ -816,7 +817,41 @@
       }
     }
   },
+  "cloud": {
+    "title": "Cloud backups",
+    "intro": "Also stores every copy and the current save in an S3-compatible service. The ones on the hub are kept.",
+    "on": "On",
+    "off": "Off",
+    "unset": "Not set up",
+    "offNote": "Turning it off stops uploads. Copies already in the cloud are not deleted.",
+    "connection": "Connection",
+    "endpoint": "Service address",
+    "region": "Region",
+    "bucket": "Bucket",
+    "accessKey": "Access key",
+    "secretKey": "Secret key",
+    "saved": "Saved",
+    "change": "Change",
+    "keysStored": "They are stored encrypted and never shown again.",
+    "noEncryption": "Copies are uploaded without extra encryption: anyone with access to the bucket can read them.",
+    "test": "Test connection",
+    "ok": "The connection works."
+  },
   "err": {
+    "cloud": {
+      "bad_keys": "The service rejects the keys.",
+      "no_bucket": "That bucket does not exist.",
+      "forbidden": "The keys are not allowed to read, write and delete in the bucket.",
+      "unreachable": "Cannot reach the service. Check the address and the internet connection.",
+      "https_only": "The address must start with https://",
+      "no_space": "There is no space left in the cloud.",
+      "invalid_address": "The address is not valid. Enter just https://host, with no path.",
+      "keys_required": "Enter the access key and the secret key.",
+      "failed": "The service returned an error: {reason}",
+      "body_invalid": "The connection data is not valid.",
+      "not_configured": "Save a connection before turning it on.",
+      "settings_unreadable": "The hub cannot read or write the cloud settings."
+    },
     "main": {
       "session_required": "session required",
       "origin_forbidden": "origin not allowed",

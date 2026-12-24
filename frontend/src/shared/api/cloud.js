@@ -1,0 +1,7 @@
+// Copias en la nube: estado, prueba, guardado de la conexión y activación (las claves nunca vuelven de la API).
+import { api } from '#src/shared/lib/api.js';
+
+export const getCloud = () => api('/api/cloud');
+export const testCloud = (body) => api('/api/cloud/test', { method: 'POST', body });
+export const putConnection = (body) => api('/api/cloud/connection', { method: 'PUT', body });
+export const putEnabled = (enabled) => api('/api/cloud/enabled', { method: 'PUT', body: { enabled } });

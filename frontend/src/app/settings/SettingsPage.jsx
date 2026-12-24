@@ -18,14 +18,15 @@ import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
 import { installedVersion } from '#src/shared/lib/updates.js';
 import General from './GeneralTab.jsx';
 import Library from './LibraryTab.jsx';
+import Cloud from './CloudTab.jsx';
 import Launchers from './LaunchersTab.jsx';
 import Notifications from './NotificationsTab.jsx';
 
-const SUBTABS = ['general', 'library', 'launchers', 'notifications'];
+const SUBTABS = ['general', 'library', 'cloud', 'launchers', 'notifications'];
 
-// Configuración con cuatro subpestañas (General, Biblioteca, Lanzadores, Notificaciones; estado en memoria). Biblioteca edita el borrador de config.yaml
+// Configuración con cinco subpestañas (General, Biblioteca, Copias en la nube, Lanzadores, Notificaciones; estado en memoria). Biblioteca edita el borrador de config.yaml
 // (dispositivos y juegos como tarjetas, validación en vivo con el validador del backend, vista previa antes de guardar) y es la única con
-// barra de guardar. Los paneles se conservan montados (el borrador sobrevive al cambiar de subpestaña) salvo Lanzadores y Notificaciones, que solo se montan
+// barra de guardar. Los paneles se conservan montados (el borrador sobrevive al cambiar de subpestaña) salvo Copias en la nube, Lanzadores y Notificaciones, que solo se montan
 // al abrirlas (sus peticiones no se hacen antes). Abre General; Biblioteca en el primer uso (`firstUse`: aún sin dispositivos).
 export default function Settings({
   loaded,
@@ -64,6 +65,8 @@ export default function Settings({
   const [sub, setSub] = useState(firstUse ? 'library' : 'general');
   const [launchersSeen, setLaunchersSeen] = useState(false); // Lanzadores se monta al abrirla y sigue montada
   if (sub === 'launchers' && !launchersSeen) setLaunchersSeen(true);
+  const [cloudSeen, setCloudSeen] = useState(false); // igual que Lanzadores: conserva lo escrito al cambiar de subpestaña
+  if (sub === 'cloud' && !cloudSeen) setCloudSeen(true);
   // «registro de Ajustes generales» (Lanzadores): cambia a General y, ya visible, baja al registro y le da el foco.
   const logPending = useRef(false);
   const showLog = () => {
@@ -292,6 +295,7 @@ export default function Settings({
               />
             </ErrorBoundary>
           ),
+          cloud: cloudSeen ? <Cloud active={visible && sub === 'cloud'} /> : null,
           launchers: launchersSeen ? <Launchers active={visible && sub === 'launchers'} games={launcherGames} onShowLog={showLog} /> : null,
           notifications: sub === 'notifications' ? <Notifications /> : null,
         }}

@@ -1,0 +1,12 @@
+// Tarjeta de estado de «Copias en la nube».
+.cloud-status {
+  gap: 0.75rem;
+  max-width: 640px;
+  h3,
+  p {
+    margin: 0;
+  }
+  .row {
+    justify-content: space-between;
+  }
+}

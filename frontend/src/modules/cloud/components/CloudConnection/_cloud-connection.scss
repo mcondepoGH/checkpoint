@@ -1,0 +1,33 @@
+@use '../../../../app/styles/variables' as v;
+
+// Tarjeta de conexión de «Copias en la nube»: dos columnas; en móvil, una y botones a todo el ancho.
+.cloud-connection {
+  gap: 0.75rem;
+  max-width: 640px;
+  h3 {
+    margin: 0;
+  }
+  .cloud-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  .cloud-label {
+    font-size: v.$fs-body;
+    color: var(--muted);
+  }
+  .row {
+    align-items: center;
+  }
+  @media (max-width: v.$bp-sm) {
+    .cloud-pair {
+      grid-template-columns: 1fr;
+    }
+    .row .btn {
+      min-height: v.$touch;
+    }
+    .row.end .btn {
+      width: 100%;
+    }
+  }
+}

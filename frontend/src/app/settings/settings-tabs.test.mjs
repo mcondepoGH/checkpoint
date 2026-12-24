@@ -1,4 +1,4 @@
-// Subpestañas de Configuración (General, Biblioteca, Lanzadores, Notificaciones): render a HTML (esbuild + react-dom/server, sin DOM).
+// Subpestañas de Configuración (General, Biblioteca, Copias en la nube, Lanzadores, Notificaciones): render a HTML (esbuild + react-dom/server, sin DOM).
 // Cubre el contenedor (por defecto, paneles conservados, barra de guardar solo en Biblioteca, punto de aviso) y el contrato de ui/Tabs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,14 +52,25 @@ const panelTag = (h, label) => {
   return new RegExp(`<div[^>]*aria-labelledby="${tabId}"[^>]*>`).exec(h)?.[0];
 };
 
-test('Configuración: cuatro subpestañas (las etiquetas largas y cortas, es y en), barra superior intacta', { skip }, () => {
+test('Configuración: cinco subpestañas (las etiquetas largas y cortas, es y en), barra superior intacta', { skip }, () => {
   const h = S();
-  assert.equal((h.match(/role="tab"/g) || []).length, 4);
-  for (const t of ['Ajustes generales', 'Biblioteca de juegos', 'Lanzadores', 'Notificaciones', '>Avisos<', '>General<', '>Biblioteca<'])
+  assert.equal((h.match(/role="tab"/g) || []).length, 5);
+  for (const t of [
+    'Ajustes generales',
+    'Biblioteca de juegos',
+    'Copias en la nube',
+    '>Nube<',
+    'Lanzadores',
+    'Notificaciones',
+    '>Avisos<',
+    '>General<',
+    '>Biblioteca<',
+  ])
     assert.ok(has(h, t), t);
   assert.ok(has(h, 'class="uitabs subnav"') && has(h, 'aria-label="Subpestañas de Configuración"'));
   const e = S({}, 'en');
-  for (const t of ['General settings', 'Game library', '>Library<', 'Launchers', 'Notifications', '>Alerts<']) assert.ok(has(e, t), t);
+  for (const t of ['General settings', 'Game library', '>Library<', 'Cloud backups', '>Cloud<', 'Launchers', 'Notifications', '>Alerts<'])
+    assert.ok(has(e, t), t);
 });
 
 test('Por defecto abre General; con firstUse (sin dispositivos) abre Biblioteca', { skip }, () => {
@@ -80,6 +91,7 @@ test(
     assert.ok(has(h, 'Dispositivos') && has(h, 'Mi PC'), 'Biblioteca montada aunque oculta (el borrador sobrevive)');
     assert.ok(!has(h, 'class="launcher"') && !has(h, 'launchers-panel'), 'Lanzadores sin montar (sin peticiones)');
     assert.ok(has(panelTag(h, 'Lanzadores'), 'hidden=""'));
+    assert.ok(!has(h, 'cloud-status-title') && has(panelTag(h, 'Copias en la nube'), 'hidden=""'), 'Nube sin montar');
     assert.ok(
       !has(h, 'notifications-title') && has(panelTag(h, 'Notificaciones'), 'hidden=""'),
       'Notificaciones sin montar (sin peticiones)',

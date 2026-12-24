@@ -291,6 +291,7 @@
       "aria": "Subpestañas de Configuración",
       "general": { "full": "Ajustes generales", "short": "General" },
       "library": { "full": "Biblioteca de juegos", "short": "Biblioteca" },
+      "cloud": { "full": "Copias en la nube", "short": "Nube" },
       "launchers": { "full": "Lanzadores", "short": "Lanzadores" },
       "notifications": { "full": "Notificaciones", "short": "Avisos" },
       "dirty": "Cambios sin guardar en Biblioteca"
@@ -816,7 +817,41 @@
       }
     }
   },
+  "cloud": {
+    "title": "Copias en la nube",
+    "intro": "Guarda además cada copia y la partida actual en un servicio compatible con S3. Las del hub se mantienen.",
+    "on": "Activada",
+    "off": "Desactivada",
+    "unset": "Sin configurar",
+    "offNote": "Al desactivarla se dejan de subir copias. Las que ya están en la nube no se borran.",
+    "connection": "Conexión",
+    "endpoint": "Dirección del servicio",
+    "region": "Región",
+    "bucket": "Contenedor (bucket)",
+    "accessKey": "Clave de acceso",
+    "secretKey": "Clave secreta",
+    "saved": "Guardada",
+    "change": "Cambiar",
+    "keysStored": "Se guardan cifradas y no se vuelven a mostrar.",
+    "noEncryption": "Las copias se suben sin cifrado propio: quien tenga acceso al contenedor podrá leerlas.",
+    "test": "Probar conexión",
+    "ok": "La conexión funciona."
+  },
   "err": {
+    "cloud": {
+      "bad_keys": "El servicio rechaza las claves.",
+      "no_bucket": "No existe ese contenedor.",
+      "forbidden": "Las claves no tienen permiso para leer, escribir y borrar en el contenedor.",
+      "unreachable": "No se puede conectar con el servicio. Revisa la dirección y la conexión a internet.",
+      "https_only": "La dirección debe empezar por https://",
+      "no_space": "No queda espacio en la nube.",
+      "invalid_address": "La dirección no es válida. Escribe solo https://servidor, sin rutas.",
+      "keys_required": "Escribe la clave de acceso y la clave secreta.",
+      "failed": "El servicio ha respondido con un error: {reason}",
+      "body_invalid": "Los datos de la conexión no son válidos.",
+      "not_configured": "Antes de activarla hay que guardar una conexión.",
+      "settings_unreadable": "El hub no puede leer o escribir los ajustes de la nube."
+    },
     "main": {
       "session_required": "sesión requerida",
       "origin_forbidden": "origen no permitido",
