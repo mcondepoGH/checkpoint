@@ -462,7 +462,9 @@ class HookService:
                 out["hub_manifest"] = hub_entries
             await run_in_threadpool(self._forget_conflict, game, dev)  # ya no hay conflicto: nada pendiente
         else:
-            forced, reason = self._conflict_step(game, dev, d["reason"], hub_fp.hash, dev_fp.hash)
+            forced, reason = await run_in_threadpool(
+                self._conflict_step, game, dev, d["reason"], hub_fp.hash, dev_fp.hash
+            )
             if forced:  # resolución vigente y huellas como cuando se pidió: se aplica en vez de dar el conflicto
                 out.update(action="download" if forced == "hub" else "upload", reason="resolution", resolution=forced)
                 if forced == "hub" and hub_entries is not None:

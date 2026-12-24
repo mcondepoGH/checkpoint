@@ -234,6 +234,8 @@ class CloudClient:
             try:
                 found = self._minio.list_objects(self.bucket, prefix=key, recursive=True, include_version=True)
                 versions: "list[Optional[str]]" = [o.version_id for o in found if o.object_name == key]
+                if not versions and self.stat(key) is None:
+                    return  # ya no existe: un borrado simple dejaría una marca
             except S3Error as e:
                 if e.code not in _NO_VERSIONS:
                     raise

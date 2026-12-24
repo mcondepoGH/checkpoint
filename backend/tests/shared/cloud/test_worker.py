@@ -512,7 +512,7 @@ def test_sin_espacio_local_no_copia_y_lo_dice(w, data, monkeypatch):
     monkeypatch.setattr(worker_module.shutil, "disk_usage", lambda p: usage._replace(free=1000))
     w.step()
     st = status(w)
-    assert st["error"] == {"code": "err.cloud.failed", "params": {"reason": "NoLocalSpace"}} and st["pending"] == 4
+    assert st["error"] == {"code": "err.cloud.no_local_space", "params": {}} and st["pending"] == 4
     assert keys() == {"indice.json"}
 
 
@@ -732,6 +732,10 @@ def test_parar_no_espera_a_una_subida_larga(w, data, monkeypatch):
         release.set()
 
 
+def copy_failed(reason):
+    return {"code": "err.cloud.copy_failed", "params": {"reason": reason}}
+
+
 def test_un_fallo_inesperado_no_mata_el_hilo_ni_dice_al_dia(w, data, monkeypatch):
     seed(data)
 
@@ -740,7 +744,114 @@ def test_un_fallo_inesperado_no_mata_el_hilo_ni_dice_al_dia(w, data, monkeypatch
 
     monkeypatch.setattr(CloudWorker, "_games", boom)
     w.step()
-    assert status(w)["state"] == "error" and status(w)["error"]["code"] == "err.cloud.failed"
+    assert status(w)["state"] == "error" and status(w)["error"] == copy_failed("RuntimeError")
+
+
+@pytest.mark.parametrize("error", [ValueError("x"), PermissionError("x")])
+def test_un_juego_que_no_se_puede_comparar_no_detiene_a_los_demas(w, data, monkeypatch, clock, error):
+    seed(data)
+    mk(data, "hub/g2/s.sav", "dos")
+    real = CloudWorker._plan
+
+    def plan(self, game, reg):
+        if game == "g1":
+            raise error
+        return real(self, game, reg)
+
+    monkeypatch.setattr(CloudWorker, "_plan", plan)
+    w.step()
+    assert keys() == {"current/g2.zip", "indice.json"}
+    assert status(w)["state"] == "error" and status(w)["error"] == copy_failed(type(error).__name__)
+    monkeypatch.setattr(CloudWorker, "_plan", real)
+    clock.now += worker_module.RETRY_FIRST
+    w.step()
+    assert keys() == SEEDED | {"current/g2.zip"} and status(w)["state"] == "idle"
+
+
+@pytest.mark.parametrize("error", [archive.ArchiveError("x"), OSError("x"), KeyError("x")])
+def test_un_fallo_al_comprimir_es_del_hub_y_no_del_servicio(w, data, monkeypatch, error):
+    seed(data)
+
+    def pack(*a):
+        raise error
+
+    monkeypatch.setattr(archive, "pack", pack)
+    w.step()
+    assert status(w)["error"] == copy_failed(type(error).__name__) and status(w)["pending"] == 4
+
+
+def test_una_subida_que_no_se_puede_verificar(w, data, monkeypatch):
+    seed(data)
+    monkeypatch.setattr(client.CloudClient, "stat", lambda *a: None)
+    w.step()
+    assert status(w)["error"] == copy_failed("VerifyFailed")
+
+
+def test_un_error_inesperado_no_para_el_hilo(w, data, monkeypatch):
+    seed(data)
+    real, calls = CloudWorker.step, []
+
+    def boom(self):
+        calls.append(1)
+        if len(calls) > 3:
+            return real(self)
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(CloudWorker, "step", boom)
+    monkeypatch.setattr(worker_module, "RETRY_FIRST", 0.2)
+    t = time.monotonic()
+    w.start()
+    try:
+        wait(lambda: calls and w._general)
+        assert status(w)["state"] == "error" and status(w)["error"] == copy_failed("RuntimeError")
+        w._clock.now += 3600
+        wait(lambda: len(calls) > 3 and status(w)["state"] == "idle")
+        assert time.monotonic() - t >= 0.2 + 0.4 + 0.8  # espera creciente, sin bucle continuo
+        assert keys() == SEEDED
+    finally:
+        w.stop()
+
+
+def test_tras_un_error_inesperado_wake_no_espera(w, data, monkeypatch):
+    seed(data)
+    real, calls = CloudWorker.step, []
+
+    def boom(self):
+        calls.append(1)
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(CloudWorker, "step", boom)
+    w.start()
+    try:
+        wait(lambda: calls and w._general)
+        time.sleep(0.2)
+        assert len(calls) == 1
+        monkeypatch.setattr(CloudWorker, "step", real)
+        w.wake()
+        wait(lambda: status(w)["state"] == "idle")
+        assert keys() == SEEDED
+    finally:
+        w.stop()
+
+
+def test_un_wake_justo_cuando_el_hilo_se_cae_no_se_pierde(w, data, monkeypatch):
+    seed(data)
+    real, calls = CloudWorker.step, []
+
+    def boom_once(self):
+        calls.append(1)
+        if len(calls) > 1:
+            return real(self)
+        self.wake()
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(CloudWorker, "step", boom_once)
+    w.start()
+    try:
+        wait(lambda: status(w)["state"] == "idle")
+        assert keys() == SEEDED
+    finally:
+        w.stop()
 
 
 def test_config_no_valida_no_impide_subir_las_copias(data):

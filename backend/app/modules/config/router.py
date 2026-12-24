@@ -3,6 +3,7 @@
 import logging
 
 from fastapi import Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from app.shared.config.models import validate_config
@@ -119,8 +120,9 @@ async def put_config(request: Request, ctx: AppContext = Depends(get_ctx)):
         return conflict_response(e)
     api_log.debug("config guardada: base=%s", base)
     prune_device_keys(store, ctx.auth.user)  # fuera las keys de dispositivos borrados o que dejaron de ser `http`
-    prune_removed_device_data(before, store)  # y sus metadatos (nunca versiones ni hub)
-    prune_all(store.snapshot().cfg)  # un límite de versiones más bajo se aplica al guardar
+    # En un hilo: pueden esperar el lock de un juego.
+    await run_in_threadpool(prune_removed_device_data, before, store)  # y sus metadatos (nunca versiones ni hub)
+    await run_in_threadpool(prune_all, store.snapshot().cfg)  # un límite de versiones más bajo se aplica al guardar
     return {**res, "config": store.snapshot().as_dict()}
 
 
@@ -152,8 +154,9 @@ async def restore_config(request: Request, ctx: AppContext = Depends(get_ctx)):
         return conflict_response(e)
     api_log.debug("config restaurada: backup=%r base=%s", body.get("name"), base)
     prune_device_keys(store, ctx.auth.user)  # fuera las keys de dispositivos borrados o que dejaron de ser `http`
-    prune_removed_device_data(before, store)  # y sus metadatos (nunca versiones ni hub)
-    prune_all(store.snapshot().cfg)  # un límite de versiones más bajo se aplica al guardar
+    # En un hilo: pueden esperar el lock de un juego.
+    await run_in_threadpool(prune_removed_device_data, before, store)  # y sus metadatos (nunca versiones ni hub)
+    await run_in_threadpool(prune_all, store.snapshot().cfg)  # un límite de versiones más bajo se aplica al guardar
     return {**res, "config": store.snapshot().as_dict()}
 
 

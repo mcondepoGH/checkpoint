@@ -1,6 +1,7 @@
 """Versiones (copias) de los saves de un juego."""
 
 from fastapi import Depends, Request
+from fastapi.concurrency import run_in_threadpool
 
 from app.modules.versions import service as versions_svc
 from app.context import AppContext
@@ -27,7 +28,7 @@ def versions_limit(game: str, ctx: AppContext = Depends(get_ctx)):
 async def restore(game: str, request: Request, ctx: AppContext = Depends(get_ctx)):
     body = await body_json(request)
     cfg = ctx.cfg()
-    return versions_svc.restore(cfg, game, body)
+    return await run_in_threadpool(versions_svc.restore, cfg, game, body)  # puede esperar el lock del juego
 
 
 @router.delete("/api/versions/{game}/{version}")

@@ -1,6 +1,7 @@
 """Datos sin dispositivo ni juego en la config: detección, papelera y restauración (solo con sesión)."""
 
 from fastapi import Depends, Request
+from fastapi.concurrency import run_in_threadpool
 
 from app.core import settings
 from app.core.errors import ApiError
@@ -47,7 +48,9 @@ async def trash_orphans(request: Request, ctx: AppContext = Depends(get_ctx)):
         if not (isinstance(i, dict) and isinstance(i.get("id"), str) and isinstance(i.get("token"), str)):
             raise _invalid()
     ctx.cfg()  # config inválida: 500 antes de tocar nada
-    return svc.move_to_trash(ctx.cfg, settings.DATA_DIR, [{"id": i["id"], "token": i["token"]} for i in items])
+    # En un hilo, como las dos de abajo: pueden esperar el lock de un juego.
+    wanted = [{"id": i["id"], "token": i["token"]} for i in items]
+    return await run_in_threadpool(svc.move_to_trash, ctx.cfg, settings.DATA_DIR, wanted)
 
 
 @router.post("/api/orphans/relocate")
@@ -59,7 +62,7 @@ async def relocate_orphan(request: Request, ctx: AppContext = Depends(get_ctx)):
         raise _invalid()
     ctx.cfg()  # config inválida: 500 antes de tocar nada
     try:
-        return svc.relocate(ctx.cfg, settings.DATA_DIR, item_id, token, target)
+        return await run_in_threadpool(svc.relocate, ctx.cfg, settings.DATA_DIR, item_id, token, target)
     except svc.TrashError as e:
         raise ApiError(_STATUS.get(e.code, 400), e.code, **e.params) from None
 
@@ -83,7 +86,7 @@ async def restore_trash(request: Request, ctx: AppContext = Depends(get_ctx)):
             return None
 
     try:
-        svc.restore_from_trash(settings.DATA_DIR, entry, item, cfg_or_none)
+        await run_in_threadpool(svc.restore_from_trash, settings.DATA_DIR, entry, item, cfg_or_none)
     except svc.TrashError as e:
         raise ApiError(_STATUS.get(e.code, 400), e.code, **e.params) from None
     return {"ok": True}

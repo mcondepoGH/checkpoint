@@ -201,7 +201,7 @@ def move_to_trash(cfg_fn: Callable[[], Config], data_dir, requested: List[dict])
         finally:
             handle.release()
         if first["kind"] == "game":  # el fichero de lock (vacío) de un juego que ya no existe no se queda suelto
-            for suffix in ("", ".excl"):
+            for suffix in locking.FILES:
                 with suppress(OSError):  # en Windows, la subida a la nube puede tenerlo abierto un instante
                     (data / "locks" / f"{first['game']}.lock{suffix}").unlink()
     if entry is not None:
@@ -356,7 +356,8 @@ def relocate(cfg_fn: Callable[[], Config], data_dir, item_id: str, token: str, t
     finally:
         for h in handles:
             h.release()
-    for suffix in ("", ".excl"):  # el lock (vacío) de un juego que ya no existe no se queda suelto
+    # el lock (vacío) de un juego que ya no existe no se queda suelto
+    for suffix in locking.FILES:
         with suppress(OSError):  # en Windows, la subida a la nube puede tenerlo abierto un instante
             (data / "locks" / f"{game}.lock{suffix}").unlink()
     api_log.info("datos sin dispositivo: un juego reubicado (%d versiones, %d bytes)", item["versions"], item["size"])
@@ -400,7 +401,11 @@ def restore_from_trash(data_dir, entry_name: str, index: int, cfg_fn: Optional[C
     """Devuelve a `data/` el elemento `index` de la entrada `entry_name`. No pisa nada: si algún destino existe,
     `err.orphans.restore_conflict`. Con el lock del juego (`err.orphans.busy` si hay una operación en curso).
     Con `cfg_fn`, si el juego sigue en la config se poda a su límite de versiones tras restaurar."""
-    data = Path(data_dir)
+    with trash.lock:
+        _restore(Path(data_dir), entry_name, index, cfg_fn)
+
+
+def _restore(data: Path, entry_name: str, index: int, cfg_fn: Optional[Callable[[], Config]]) -> None:
     if not isinstance(entry_name, str) or not VERSION_RE.match(entry_name):
         raise TrashError("err.orphans.trash_unknown")
     entry = trash.root(data) / entry_name

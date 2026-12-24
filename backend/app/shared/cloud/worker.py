@@ -5,7 +5,7 @@ Funciona por comparación: lo que hay en `hub/` y `versions/` contra el registro
 
 Reglas que no se pueden romper: nunca borra nada de la nube, salvo las versiones ocultas de la clave que acaba de
 reemplazar; una partida actual desconocida se guarda como versión antes de reemplazarla; y un fallo de la nube no llega
-nunca a una sincronización (lo único que esta puede ver es el lock del juego ocupado mientras se copia)."""
+nunca a una sincronización: mientras se copia un juego se tiene su lock, pero se cede en cuanto otro lo pide."""
 
 import logging
 import os
@@ -30,7 +30,7 @@ from app.shared.time import iso_z, utcnow
 
 log = logging.getLogger("checkpoint.sync")
 
-POLL = 30  # s entre miradas a la cola
+POLL = 30  # s entre miradas a la cola, y sin tocar un juego cuyo lock se ha cedido
 SWEEP = 3600  # s entre repasos completos
 RETRY_FIRST, RETRY_MAX = 60, 3600  # s
 STOP_WAIT = 3  # s que se espera al hilo al parar
@@ -77,9 +77,16 @@ def _wait(attempts: int) -> int:
     return min(RETRY_FIRST * 2 ** min(attempts - 1, 10), RETRY_MAX)
 
 
-def _hub_signature(path: Path) -> Optional[str]:
+def _describe(e: Exception) -> "tuple[str, dict]":
+    """Código y parámetros de un fallo. Lo que no viene del servicio es del propio hub."""
+    if isinstance(e, CloudError):
+        return e.code, e.params
+    return "err.cloud.copy_failed", {"reason": type(e).__name__}
+
+
+def _hub_signature(path: Path, check: Callable[[], None]) -> Optional[str]:
     """Con la fecha de cambio de la carpeta: cada sync la sustituye entera, aunque los ficheros conserven la suya."""
-    sig = archive.signature(path)
+    sig = archive.signature(path, check)
     return sig and f"{sig}-{path.stat().st_ctime_ns}"
 
 
@@ -103,6 +110,7 @@ class CloudWorker:
             self._plans: "dict[str, list[_Item]]" = {}  # lo que falta por subir de cada juego
             self._failed: "dict[str, _Failure]" = {}  # por clave; por juego si no se pudo ni comparar
             self._general: Optional[_Failure] = None
+            self._held: "dict[str, float]" = {}  # juegos cuyo lock se ha cedido: hasta cuándo no se tocan
             self._blamed: "dict[str, int]" = {}  # fallos generales de cada clave: las que los dan van al final
             self._done = 0  # subidas desde que no quedaba nada pendiente
             self._sweep_soon()
@@ -152,14 +160,24 @@ class CloudWorker:
             self._thread.start()
 
     def _loop(self) -> None:
+        crashes = 0
         while True:
             self._event.clear()
-            on = self.step()
+            on, pause = True, POLL
+            try:
+                on = self.step()
+                crashes = 0
+            except Exception as e:  # nada debe matar el hilo; wake() acorta la espera
+                crashes += 1
+                pause = _wait(crashes)
+                log.error("nube: error inesperado en la subida (%s); se reintenta en %d s", type(e).__name__, pause)
+                with self._lock:
+                    self._general = _Failure(*_describe(e), crashes, self._clock() + pause)
             with self._lock:
                 if self._stopping or not (on or self._event.is_set()):
                     self._thread = None
                     return
-            self._event.wait(POLL)
+            self._event.wait(pause)
 
     # --- estado ---
 
@@ -245,9 +263,10 @@ class CloudWorker:
             item = self._next(tried)
             if item is None:
                 break
-            tried.add(item.key)
             if not self._attempt(s, epoch, item.key, partial(self._send, cloud, s, reg, item), item):
                 return
+            if not self._is_held(item.game):  # lo cedido se repite en esta misma pasada si dura lo bastante
+                tried.add(item.key)
         with self._lock:
             if self._epoch == epoch:
                 self._general = None
@@ -263,6 +282,10 @@ class CloudWorker:
             return True
         try:
             send()
+        except locking.Yielded:
+            if item:
+                self._hold(item.game)
+            return True
         except locking.LockBusy:
             return True  # el juego se está sincronizando: en la siguiente pasada
         except Exception as e:
@@ -281,10 +304,7 @@ class CloudWorker:
         """Apunta el fallo y su espera. False si afecta a todo (sin `key`: no se llegó a ninguna copia)."""
         if not self._current(s):
             return False  # parada, desactivada o con otra conexión: la subida se abortó, no falló
-        if isinstance(e, CloudError):
-            code, params = e.code, e.params
-        else:
-            code, params = "err.cloud.failed", {"reason": type(e).__name__}
+        code, params = _describe(e)
         general = not key or code in _GENERAL
         with self._lock:
             if self._epoch != epoch:
@@ -299,6 +319,13 @@ class CloudWorker:
                 self._failed[key] = failure
         log.warning("nube: %s %s; se reintenta en %d s", code, params.get("reason", ""), _wait(attempts))
         return not general
+
+    def _hold(self, game: str) -> None:
+        with self._lock:
+            self._held[game] = self._clock() + POLL
+
+    def _is_held(self, game: str) -> bool:
+        return self._clock() < self._held.get(game, float("-inf"))
 
     def _current(self, s: settings.CloudSettings) -> bool:
         """¿Sigue activada y con la conexión con la que empezó la pasada?"""
@@ -331,18 +358,21 @@ class CloudWorker:
                 self._dirty |= games | set(self._plans)
         for game in sorted(self._dirty):
             failed = self._failed.get(game)
-            if failed and now < failed.at:
+            if (failed and now < failed.at) or self._is_held(game):
                 continue
             try:
                 plan = self._plan(game, reg)
+            except locking.Yielded:
+                self._hold(game)
+                continue
             except locking.LockBusy:
                 continue
-            except OSError as e:
+            except Exception as e:  # es de este juego: los demás siguen
                 attempts = failed.attempts + 1 if failed else 1
+                code, params = _describe(e)
                 with self._lock:
-                    self._failed[game] = _Failure(
-                        "err.cloud.failed", {"reason": type(e).__name__}, attempts, now + _wait(attempts)
-                    )
+                    self._failed[game] = _Failure(code, params, attempts, now + _wait(attempts))
+                log.warning("nube: no se puede mirar un juego (%s)", type(e).__name__)
                 continue
             with self._lock:
                 self._dirty.discard(game)
@@ -355,7 +385,8 @@ class CloudWorker:
                 for key in gone:
                     self._failed.pop(key, None)
         with self._lock:
-            if not self._dirty and now < self._next_sweep:  # un wake() entretanto pide otro repaso
+            # lo que falla ya está mirado: que conste el fallo. Un wake() entretanto pide otro repaso
+            if self._dirty <= set(self._failed) and now < self._next_sweep:
                 self._checked = True
         return sweep
 
@@ -369,9 +400,9 @@ class CloudWorker:
         if not (_is_real_dir(hub) or _is_real_dir(versions)):
             return []
         items = []
-        with locking.locked(self._data / "locks" / f"{game}.lock"):
+        with locking.yielding(self._data / "locks" / f"{game}.lock") as check:
             key = registry.current_key(game)
-            sig = _hub_signature(hub) if _is_real_dir(hub) else None
+            sig = _hub_signature(hub, check) if _is_real_dir(hub) else None
             if sig and reg.copies.get(key, {}).get("sig") != sig:
                 items.append(_Item(key, game, hub))
             for vdir in _subdirs(versions) if _is_real_dir(versions) else []:
@@ -379,7 +410,7 @@ class CloudWorker:
                     continue
                 for src in _subdirs(vdir):
                     key = registry.version_key(game, vdir.name, src.name)
-                    if key not in reg.copies and archive.signature(src):
+                    if key not in reg.copies and archive.signature(src, check):
                         items.append(_Item(key, game, src, vdir.name))
         return items
 
@@ -388,6 +419,7 @@ class CloudWorker:
         now = self._clock()
         with self._lock:
             items = [i for plan in self._plans.values() for i in plan if i.key not in tried]
+            items = [i for i in items if not self._is_held(i.game)]
             items = [i for i in items if i.key not in self._failed or now >= self._failed[i.key].at]
             items.sort(key=lambda i: _version_key(i.version), reverse=True)
             return min(items, key=lambda i: (self._blamed.get(i.key, 0), bool(i.version)), default=None)
@@ -433,18 +465,19 @@ class CloudWorker:
         self._clean(cloud, s, reg, index.FILE)
 
     def _snapshot(self, item: _Item, dst: Path) -> Optional[str]:
-        """Copia consistente en `dst`, con el lock del juego solo mientras se copia. None si ya no está."""
+        """Copia consistente en `dst`, con el lock del juego solo mientras se copia. None si ya no está. Yielded si
+        alguien lo ha necesitado: lo copiado no vale."""
         if not _is_real_dir(item.path):
             return None  # podada o borrada: no es un error
-        with locking.locked(self._data / "locks" / f"{item.game}.lock"):
+        with locking.yielding(self._data / "locks" / f"{item.game}.lock") as check:
             if not _is_real_dir(item.path):
                 return None
-            sig = archive.signature(item.path) if item.version else _hub_signature(item.path)
+            sig = archive.signature(item.path, check) if item.version else _hub_signature(item.path, check)
             if sig is None:
                 return None
-            if shutil.disk_usage(self._data).free < 2 * archive.total_size(item.path) + FREE_MARGIN:
-                raise CloudError("err.cloud.failed", reason="NoLocalSpace")
-            archive.copy_tree(item.path, dst)
+            if shutil.disk_usage(self._data).free < 2 * archive.total_size(item.path, check) + FREE_MARGIN:
+                raise CloudError("err.cloud.no_local_space")
+            archive.copy_tree(item.path, dst, check)
             return sig
 
     def _send(self, cloud: CloudClient, s: settings.CloudSettings, reg: registry.Registry, item: _Item) -> None:
@@ -479,7 +512,7 @@ class CloudWorker:
     def _verified(cloud: CloudClient, key: str, size: int) -> Stored:
         stored = cloud.stat(key)
         if stored is None or stored.size != size:
-            raise CloudError("err.cloud.failed", reason="VerifyFailed")
+            raise CloudError("err.cloud.copy_failed", reason="VerifyFailed")
         return stored
 
     def _rescue(

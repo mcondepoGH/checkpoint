@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import shutil
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
@@ -22,6 +23,9 @@ log = logging.getLogger("checkpoint.sync")
 # Carpetas de `data/` donde puede haber datos de un juego (la primera ruta de un movimiento debe ser una de ellas).
 TOP = ("hub", "versions", "state", "status", "logs", "staging", "resolutions")
 MANIFEST = "manifest.json"
+# Quien lee una entrada y luego la cambia o la vacía (restaurar, purgar): si no, dos a la vez se pisan el manifiesto.
+# Basta entre hilos: solo lo hace el servidor. Se toma ANTES que el lock de un juego, nunca al revés.
+lock = threading.Lock()
 
 
 class TrashError(Exception):
@@ -149,13 +153,14 @@ def purge_expired(data_dir: Path, ttl_days: float, now: Optional[datetime] = Non
     now = now or datetime.now(timezone.utc)
     n = 0
     for d in entries(data_dir):
-        if now - created_of(d, read_manifest(d)) <= timedelta(days=ttl_days):
-            continue
-        try:
-            shutil.rmtree(d)
-            n += 1
-        except OSError as e:
-            log.warning("papelera: no se pudo vaciar una entrada caducada (%s)", e.__class__.__name__)
+        with lock:
+            if now - created_of(d, read_manifest(d)) <= timedelta(days=ttl_days):
+                continue
+            try:
+                shutil.rmtree(d)
+                n += 1
+            except OSError as e:
+                log.warning("papelera: no se pudo vaciar una entrada caducada (%s)", e.__class__.__name__)
     if n:
         log.info("papelera: %d entradas caducadas vaciadas", n)
     return n

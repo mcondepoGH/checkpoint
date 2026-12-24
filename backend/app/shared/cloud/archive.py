@@ -14,15 +14,16 @@ import time
 import zipfile
 import zlib
 from pathlib import Path
-from typing import Iterator, Optional, Tuple
+from typing import Callable, Iterator, Optional, Tuple
 
-from app.shared.sync.fingerprint import ManifestError, fingerprint_from_manifest
+from app.shared.sync.fingerprint import SHA256_RE, _combine
 
 FORMAT = 1
 MANIFEST = "manifest.json"
 _PREFIX = "files/"
 _MAX_MANIFEST = 64 << 20
 _CHUNK = 1 << 20
+_WINDOWS = os.name == "nt"
 # Lo que Windows no admite o cambia al crear el fichero («a.» acaba siendo «a»; «nul» no es un fichero)
 _WINDOWS_BAD = re.compile(r'[<>:"|?*\x00-\x1f]|[. ]$|^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)', re.IGNORECASE)
 
@@ -31,15 +32,21 @@ class ArchiveError(Exception):
     """No se puede comprimir, o el zip no es una copia válida."""
 
 
-def _files(root: Path) -> Iterator[Tuple[str, Path, os.stat_result]]:
+def _no_check() -> None:
+    pass
+
+
+def _files(root: Path, check: Callable[[], None] = _no_check) -> Iterator[Tuple[str, Path, os.stat_result]]:
     """(ruta relativa, fichero, stat) de los ficheros normales de `root`. Un error de lectura se propaga: una copia a
-    medias no puede pasar por completa."""
+    medias no puede pasar por completa. `check` se llama a menudo y puede lanzar para interrumpir, aquí y en lo que
+    sigue."""
     pending = [("", Path(root))]
     while pending:
         prefix, folder = pending.pop()
         with os.scandir(folder) as entries:
             found = list(entries)
         for e in found:
+            check()
             if e.is_symlink() or e.is_junction():
                 continue
             if e.is_dir(follow_symlinks=False):
@@ -48,35 +55,39 @@ def _files(root: Path) -> Iterator[Tuple[str, Path, os.stat_result]]:
                 yield prefix + e.name, Path(e.path), os.stat(e.path, follow_symlinks=False)
 
 
-def total_size(root: Path) -> int:
-    return sum(st.st_size for _, _, st in _files(root))
+def total_size(root: Path, check: Callable[[], None] = _no_check) -> int:
+    return sum(st.st_size for _, _, st in _files(root, check))
 
 
-def signature(root: Path) -> Optional[str]:
+def signature(root: Path, check: Callable[[], None] = _no_check) -> Optional[str]:
     """Huella barata (nombres, tamaños y fechas, sin leer contenido); None si no hay ningún fichero."""
     if not Path(root).is_dir():
         return None
-    lines = sorted(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}" for rel, _, st in _files(root))
+    lines = sorted(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}" for rel, _, st in _files(root, check))
     return hashlib.sha256("\n".join(lines).encode("utf-8", "surrogatepass")).hexdigest() if lines else None
 
 
-def copy_tree(src: Path, dst: Path) -> None:
+def copy_tree(src: Path, dst: Path, check: Callable[[], None] = _no_check) -> None:
     """Copia los ficheros normales de `src` en `dst`, que no existe todavía, con sus fechas."""
     dst.mkdir(parents=True)
-    for rel, path, _ in _files(src):
+    for rel, path, _ in _files(src, check):
         target = dst / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, target, follow_symlinks=False)
+        with open(path, "rb") as f, open(target, "xb") as out:
+            while chunk := f.read(_CHUNK):
+                check()
+                out.write(chunk)
+        shutil.copystat(path, target)
 
 
 def _check_path(rel) -> str:
-    """Ruta relativa que se queda dentro de la carpeta en cualquier sistema; si no, ArchiveError."""
-    if not isinstance(rel, str) or "\\" in rel or "\0" in rel or re.match(r"[A-Za-z]:", rel):
+    """Ruta relativa que se queda dentro de la carpeta y que este sistema admite; si no, ArchiveError."""
+    if not isinstance(rel, str) or "\0" in rel:
         raise ArchiveError("ruta no válida")
     parts = rel.split("/")
     if any(p in ("", ".", "..") for p in parts):
         raise ArchiveError("ruta no válida")
-    if os.name == "nt" and any(_WINDOWS_BAD.search(p) for p in parts):
+    if _WINDOWS and ("\\" in rel or any(_WINDOWS_BAD.search(p) for p in parts)):  # en POSIX son nombres normales
         raise ArchiveError("ruta no válida en Windows")
     return rel
 
@@ -86,7 +97,6 @@ def pack(src: Path, target: Path) -> str:
     files = []
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for rel, path, st in sorted(_files(src)):
-            _check_path(rel)  # lo que no se podría extraer se dice ahora, no el día que haga falta
             date = min(max(time.localtime(max(st.st_mtime, 0))[:6], (1980, 1, 1, 0, 0, 0)), (2107, 12, 31, 23, 59, 58))
             info = zipfile.ZipInfo(_PREFIX + rel, date)
             info.compress_type = zipfile.ZIP_DEFLATED
@@ -108,10 +118,11 @@ def pack(src: Path, target: Path) -> str:
 
 
 def _digest(files) -> str:
-    try:
-        return fingerprint_from_manifest({**f, "mtime": 0} for f in files).hash or ""
-    except ManifestError:
-        raise ArchiveError("manifiesto no válido") from None
+    """La misma huella que `fingerprint`. No vale `fingerprint_from_manifest`, que toma `\\` por separador."""
+    if not all(isinstance(f["sha256"], str) and SHA256_RE.match(f["sha256"]) for f in files):
+        raise ArchiveError("manifiesto no válido")
+    lines = [f"{f['path']}\0{f['sha256']}" for f in sorted(files, key=lambda f: f["path"].split("/"))]
+    return _combine(lines) if lines else ""
 
 
 def _manifest(z: zipfile.ZipFile) -> "dict[str, dict]":
