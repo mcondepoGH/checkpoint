@@ -41,8 +41,6 @@ Checkpoint sincroniza las partidas guardadas de un juego entre dos dispositivos,
 - **Sincronizar**: descarga los guardados, compara con el estado tras la última sincronización y propaga el lado que cambió. Si solo hay un dispositivo conectado, lo compara con la copia del hub.
 - **Versiones**: se conservan las últimas N de cada juego (`max_versions`, 20 por defecto, 0 = sin límite; `keep_versions` lo sustituye por juego) y se restauran desde la pestaña Versiones.
 
-- **Copias en la nube** (opcional, apagada por defecto): guarda además cada versión y la partida actual en un servicio compatible con S3 (Backblaze B2, Cloudflare R2, MinIO…), y permite recuperarlas en este hub o en uno nuevo. Ver [la guía](docs/guide.md#copias-en-la-nube).
-
 Solo la opción «gana el más reciente» de los conflictos usa fechas de modificación: mantén la hora sincronizada (NTP) en el servidor y los dispositivos.
 
 ## Instalación con Docker
@@ -305,14 +303,13 @@ Define también `CHECKPOINT_COOKIE_SECURE=true` y `CHECKPOINT_TRUST_PROXY` (ver 
 - **Límite de intentos** en el login y en `/api/hook/*`, por IP de origen y en memoria: los 2 primeros fallos seguidos no esperan, el 3.º bloquea 5 s y cada nuevo fallo duplica la espera hasta 15 min, con `429` y `Retry-After`. Tras un proxy, `CHECKPOINT_TRUST_PROXY=1` hace que cuente la IP real (la última entrada de `X-Forwarded-For`): el proxy debe añadir esa cabecera y el hub no debe ser accesible sin pasar por él. Sin la variable, todos los clientes comparten la IP del proxy; con ella y sin proxy delante, un cliente podría falsear su IP.
 - La clave privada vive en `keys/`; no la compartas ni la subas a un repositorio. Si cambia la huella de un dispositivo, la conexión falla: revisa `keys/known_hosts` antes de borrar la entrada.
 - Las API keys se guardan cifradas en `data/`; su secreto, `hub.secret`, vive junto a `config.yaml`, fuera de `data/`. Trata las keys como contraseñas, regenera la que se filtre y excluye `hub.secret` de las copias de seguridad (ver [`docs/api.md`](docs/api.md)).
-- **Copias en la nube**: se suben sin cifrado propio, así que quien tenga acceso al contenedor puede leerlas. Usa un contenedor privado y unas claves limitadas a él. Las claves se guardan cifradas en `cloud.json`, junto a `config.yaml`, y la web no las vuelve a mostrar.
 - Usa una cuenta limitada en los dispositivos. «Este equipo» da acceso al sistema de ficheros de quien ejecuta Checkpoint: no lo ejecutes como administrador o root; sin Docker, `serve` solo escucha en `127.0.0.1` hasta que lo abras a la red.
 
 ## Más documentación
 
 | Documento | Contenido |
 |---|---|
-| [`docs/guide.md`](docs/guide.md) | Sincronización automática, nuevas versiones, un solo dispositivo, desactivar un juego, datos sin dispositivo, copias en la nube, conflictos, cierre automático, idioma, perfil y PWA |
+| [`docs/guide.md`](docs/guide.md) | Sincronización automática, nuevas versiones, un solo dispositivo, desactivar un juego, datos sin dispositivo, conflictos, cierre automático, idioma, perfil y PWA |
 | [`docs/configuration.md`](docs/configuration.md) | Variables de entorno, carpetas y `config.yaml` |
 | [`docs/api.md`](docs/api.md) | API keys, vinculación, Steam, OpenAPI, hooks y dispositivos `http` |
 | [`docs/development.md`](docs/development.md) | Pruebas, lint, auditorías, publicación de versiones y componentes de UI |

@@ -14,7 +14,6 @@ from typing import Callable, Dict, Optional
 
 from app.shared.sync import locking
 from app.core import settings
-from app.shared.cloud import queue as cloud_queue
 from app.core.errors import describe_code, error_body
 from app.shared.config.models import ON_CONFLICT, Config, ConfigError, classic_devices, resolve_ref
 from app.core.redact import redact
@@ -233,7 +232,6 @@ def _save_version(data_dir: Path, game: str, sources: Dict[str, Path]) -> Path:
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    cloud_queue.mark(data_dir, game)
     return vdir
 
 
@@ -258,7 +256,6 @@ def write_winner_to_hub(
             L(f"versión guardada: {vdir.name}/{dn(k)}")
     if replace_hub:
         _replace_dir(src, Path(data_dir) / "hub" / game)
-        cloud_queue.mark(data_dir, game)
         L("hub actualizado")
     return new_version
 
@@ -565,7 +562,6 @@ def restore_version(cfg: Config, game: str, version: str, source: str, data_dir:
             if p.is_file():
                 os.utime(p, (now, now))
         _replace_dir(tmp, hub, move=True)  # tmp se mueve: una sola copia de los datos
-        cloud_queue.mark(data_dir, game)
         prune_versions(data_dir, game, cfg.versions_limit(game), protect=new_version)
     src_name = cfg.devices[source].name if source in cfg.devices else source
     return error_body("err.sync.restored", version=version, source=src_name)

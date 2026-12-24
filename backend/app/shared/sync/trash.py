@@ -9,25 +9,18 @@ import json
 import logging
 import os
 import shutil
-import threading
-from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
 
-from app.shared.cloud import queue as cloud_queue
 from app.shared.time import iso_z as iso
-from app.shared.sync.versions import VERSION_RE, cloud_keys, has_files
+from app.shared.sync.versions import VERSION_RE
 
 log = logging.getLogger("checkpoint.sync")
 
 # Carpetas de `data/` donde puede haber datos de un juego (la primera ruta de un movimiento debe ser una de ellas).
 TOP = ("hub", "versions", "state", "status", "logs", "staging", "resolutions")
 MANIFEST = "manifest.json"
-# Quien lee una entrada y luego la cambia o la vacía (restaurar, purgar): si no, dos a la vez se pisan el manifiesto.
-# También quien mueve datos y escribe el manifiesto al final, para que la subida a la nube no los dé por perdidos.
-# Basta entre hilos: solo lo hace el servidor. Se toma ANTES que el lock de un juego, nunca al revés.
-lock = threading.Lock()
 
 
 class TrashError(Exception):
@@ -155,17 +148,13 @@ def purge_expired(data_dir: Path, ttl_days: float, now: Optional[datetime] = Non
     now = now or datetime.now(timezone.utc)
     n = 0
     for d in entries(data_dir):
-        with lock:
-            man = read_manifest(d)
-            if now - created_of(d, man) <= timedelta(days=ttl_days):
-                continue
-            keys = copies_in(d, man)
-            try:
-                shutil.rmtree(d)
-                n += 1
-                cloud_queue.delete(data_dir, keys)
-            except OSError as e:
-                log.warning("papelera: no se pudo vaciar una entrada caducada (%s)", e.__class__.__name__)
+        if now - created_of(d, read_manifest(d)) <= timedelta(days=ttl_days):
+            continue
+        try:
+            shutil.rmtree(d)
+            n += 1
+        except OSError as e:
+            log.warning("papelera: no se pudo vaciar una entrada caducada (%s)", e.__class__.__name__)
     if n:
         log.info("papelera: %d entradas caducadas vaciadas", n)
     return n
@@ -201,56 +190,16 @@ def checked_moves(moves, entry: Path, kind: Optional[str] = None, game: Optional
     return out
 
 
-def copies_in(entry: Path, manifest: Optional[dict]) -> List[str]:
-    """Claves en la nube de las copias sin restaurar que guarda la entrada. Lo que no se entiende o no es del juego de
-    su elemento no cuenta: el manifiesto se puede haber tocado a mano."""
-    keys: List[str] = []
-    for item in manifest["items"] if manifest else ():
-        if not isinstance(item, dict) or item.get("restored") or not isinstance(item.get("moves"), list):
-            continue
-        for m in item["moves"]:
-            try:
-                [(f, t)] = checked_moves([m], entry, item.get("kind"), item.get("game"))
-            except (TrashError, OSError, ValueError):
-                continue
-            top, game, *version = f.split("/")
-            src = entry / t
-            if game != item.get("game") or not has_files(src):
-                continue
-            if top == "hub":
-                keys.append(cloud_queue.current_key(game))
-            elif version:
-                keys.append(cloud_queue.version_key(game, *version))
-            elif top == "versions":
-                with suppress(OSError):
-                    for vdir in src.iterdir():
-                        if VERSION_RE.match(vdir.name) and not vdir.is_symlink():
-                            keys += cloud_keys(game, vdir.name, vdir)
-    return keys
-
-
-def reserved_versions(data_dir: Path, game: str) -> "set[str]":
-    """Nombres de versión de `game` que no se pueden dar a otra copia aunque no estén en `versions/`: los de la papelera
-    sin restaurar y los de los borrados pendientes en la nube. Con `lock` tomado."""
-    keys = [k for e in entries(data_dir) for k in copies_in(e, read_manifest(e))]
-    keys += [k for d in cloud_queue.deletions(data_dir) for k in (d.key, d.new)]
-    folder = f"versions/{game}/"
-    return {k.removeprefix(folder).split("/")[0] for k in keys if k.startswith(folder)}
-
-
 def restore_moves(data_dir: Path, entry: Path, moves: List[Tuple[str, str]]) -> None:
     """Devuelve los movimientos a su sitio original. Si ALGÚN destino ya existe no mueve nada (409 para el llamador)."""
     data = Path(data_dir).resolve()
     for f, _ in moves:
         if os.path.lexists(data / f):
             raise TrashError("err.orphans.restore_conflict")
-    try:
-        for f, t in moves:
-            dst = data / f
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                shutil.move(str(entry / t), str(dst))
-            except OSError:
-                raise TrashError("err.orphans.restore_failed") from None
-    finally:  # también si se queda a medias: lo ya devuelto son copias del juego
-        cloud_queue.mark(data, *{f.split("/")[1] for f, _ in moves if f.startswith(("hub/", "versions/"))})
+    for f, t in moves:
+        dst = data / f
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.move(str(entry / t), str(dst))
+        except OSError:
+            raise TrashError("err.orphans.restore_failed") from None

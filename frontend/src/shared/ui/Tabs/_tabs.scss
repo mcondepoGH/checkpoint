@@ -108,7 +108,7 @@
 @media (max-width: v.$bp-sm) {
   .uitabs.subnav .uitab {
     font-size: v.$fs-hint;
-    padding: 0 0.35rem; // cinco subpestañas caben desde 401 px
+    padding: 0 0.6rem;
   }
   .uitab-full {
     display: none;
@@ -117,14 +117,9 @@
     display: inline;
   }
 }
-@media (max-width: v.$bp-xs-tabs) {
-  .uitabs.subnav .uitab {
-    font-size: v.$fs-tab-narrow;
-    padding: 0 0.45rem;
-  }
-}
 @media (max-width: v.$bp-xs) {
   .uitabs.subnav .uitab {
-    padding: 0 0.2rem; // cinco subpestañas caben a 320 px sin scroll lateral
+    font-size: v.$fs-tab-narrow; // cuatro subpestañas caben a 320 px sin scroll lateral
+    padding: 0 0.45rem;
   }
 }

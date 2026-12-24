@@ -1,4 +1,4 @@
-// Subpestañas de Configuración (General, Biblioteca, Copias en la nube, Lanzadores, Notificaciones): render a HTML (esbuild + react-dom/server, sin DOM).
+// Subpestañas de Configuración (General, Biblioteca, Lanzadores, Notificaciones): render a HTML (esbuild + react-dom/server, sin DOM).
 // Cubre el contenedor (por defecto, paneles conservados, barra de guardar solo en Biblioteca, punto de aviso) y el contrato de ui/Tabs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,8 +12,7 @@ const { mod: m, skip } = await bundle(
   import Launchers from '#src/app/settings/LaunchersTab.jsx';
   import Notifications from '#src/app/settings/NotificationsTab.jsx';
   import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
-  import { cachedAction, clearViewCache } from '#src/shared/lib/viewCache.js';
-  export { React, renderToStaticMarkup, i18n, Settings, Launchers, Notifications, Tabs, cachedAction, clearViewCache };`,
+  export { React, renderToStaticMarkup, i18n, Settings, Launchers, Notifications, Tabs };`,
   { navigator: true, tag: 'ckpt-subtabs' },
 );
 
@@ -53,25 +52,14 @@ const panelTag = (h, label) => {
   return new RegExp(`<div[^>]*aria-labelledby="${tabId}"[^>]*>`).exec(h)?.[0];
 };
 
-test('Configuración: cinco subpestañas (las etiquetas largas y cortas, es y en), barra superior intacta', { skip }, () => {
+test('Configuración: cuatro subpestañas (las etiquetas largas y cortas, es y en), barra superior intacta', { skip }, () => {
   const h = S();
-  assert.equal((h.match(/role="tab"/g) || []).length, 5);
-  for (const t of [
-    'Ajustes generales',
-    'Biblioteca de juegos',
-    'Copias en la nube',
-    '>Nube<',
-    'Lanzadores',
-    'Notificaciones',
-    '>Avisos<',
-    '>General<',
-    '>Biblioteca<',
-  ])
+  assert.equal((h.match(/role="tab"/g) || []).length, 4);
+  for (const t of ['Ajustes generales', 'Biblioteca de juegos', 'Lanzadores', 'Notificaciones', '>Avisos<', '>General<', '>Biblioteca<'])
     assert.ok(has(h, t), t);
   assert.ok(has(h, 'class="uitabs subnav"') && has(h, 'aria-label="Subpestañas de Configuración"'));
   const e = S({}, 'en');
-  for (const t of ['General settings', 'Game library', '>Library<', 'Cloud backups', '>Cloud<', 'Launchers', 'Notifications', '>Alerts<'])
-    assert.ok(has(e, t), t);
+  for (const t of ['General settings', 'Game library', '>Library<', 'Launchers', 'Notifications', '>Alerts<']) assert.ok(has(e, t), t);
 });
 
 test('Por defecto abre General; con firstUse (sin dispositivos) abre Biblioteca', { skip }, () => {
@@ -92,7 +80,6 @@ test(
     assert.ok(has(h, 'Dispositivos') && has(h, 'Mi PC'), 'Biblioteca montada aunque oculta (el borrador sobrevive)');
     assert.ok(!has(h, 'class="launcher"') && !has(h, 'launchers-panel'), 'Lanzadores sin montar (sin peticiones)');
     assert.ok(has(panelTag(h, 'Lanzadores'), 'hidden=""'));
-    assert.ok(!has(h, 'cloud-status-title') && has(panelTag(h, 'Copias en la nube'), 'hidden=""'), 'Nube sin montar');
     assert.ok(
       !has(h, 'notifications-title') && has(panelTag(h, 'Notificaciones'), 'hidden=""'),
       'Notificaciones sin montar (sin peticiones)',
@@ -117,17 +104,6 @@ test('Punto de aviso accesible en Biblioteca solo con cambios sin guardar', { sk
   assert.ok(has(d, 'class="uitab-dot" aria-hidden="true"') && has(d, '<span class="sr-only">Cambios sin guardar en Biblioteca</span>'));
   assert.equal((d.match(/uitab-dot/g) || []).length, 1);
   assert.ok(has(S({ loaded: DIRTY }, 'en'), 'Unsaved changes in Library'));
-});
-
-test('Punto de aviso en Copias en la nube: activada y con error', { skip }, async () => {
-  const state = (s) => ({ enabled: true, configured: true, status: { state: s } });
-  m.clearViewCache();
-  await m.cachedAction('cloud', async () => state('idle'));
-  assert.ok(!has(S(), 'uitab-dot'));
-  await m.cachedAction('cloud', async () => state('error'));
-  assert.ok(has(S(), '<span class="sr-only">Hay copias sin subir</span>'));
-  assert.ok(has(S({}, 'en'), '<span class="sr-only">Some copies are not uploaded</span>'));
-  m.clearViewCache();
 });
 
 test('Lanzadores: solo el contenido (sin plegado Mostrar/Ocultar) y el botón de GameCard ya no existe', { skip }, () => {
@@ -184,25 +160,4 @@ test('Lanzadores enlaza al registro de General: callback desde Settings, id en e
     !/autosync/.test(readSrc('modules', 'launchers', 'components', 'LauncherBlock', 'LauncherBlock.jsx')),
     'launchers no importa autosync',
   );
-});
-
-test('Configuración lee la nube al mostrarse (para el punto de aviso); oculta, no', { skip }, () => {
-  const real = m.React.useEffect;
-  const realFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (url) => (calls.push(url), { ok: true, json: async () => ({ enabled: false }) });
-  let effects = [];
-  m.React.useEffect = (fn, deps) => effects.push({ fn, deps });
-  try {
-    for (const visible of [false, true]) {
-      effects = [];
-      m.clearViewCache();
-      S({ visible });
-      effects.filter((e) => e.deps?.[1]?.load).forEach((e) => e.fn());
-      assert.deepEqual(calls, visible ? ['/api/cloud'] : []);
-    }
-  } finally {
-    m.React.useEffect = real;
-    globalThis.fetch = realFetch;
-  }
 });

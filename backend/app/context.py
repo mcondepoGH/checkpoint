@@ -3,7 +3,6 @@ comprobador de actualizaciones. Los routers lo reciben con `Depends(get_ctx)` (v
 
 from typing import Callable, Optional
 
-from app.shared.cloud.worker import CloudWorker
 from app.shared.config.models import Config, describe
 from app.shared.config.store import ConfigStore
 from app.core import updates
@@ -11,7 +10,6 @@ from app.core.errors import ApiError
 from app.core import settings
 from app.shared.sync.engine import purge_logs
 from app.shared.sync.scheduler import Scheduler
-from app.modules.cloud.recovery import Recovery
 from app.modules.games.service import resolve_game_id
 from app.modules.orphans import service as orphans
 from app.modules.hook.service import HookService
@@ -41,8 +39,6 @@ class AppContext:
         self.scheduler.maintenance.append(self.steam.purge)  # sugerencias caducadas y descartes huérfanos
         self.scheduler.maintenance.append(self.purge_trash)  # papelera de datos sin dispositivo ni juego: lo caducado
         self.scheduler.maintenance.append(lambda: purge_logs(settings.DATA_DIR))  # registros de sync de más de 30 días
-        self.cloud = CloudWorker(self.auto_cfg)  # subida de las copias a la nube (hilo propio, solo si está activada)
-        self.recovery = Recovery(self.auto_cfg)  # baja de la nube lo que falte, cuando se pide
 
     def purge_trash(self) -> int:
         return orphans.purge_expired()

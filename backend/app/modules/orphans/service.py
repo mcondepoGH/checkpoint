@@ -11,19 +11,16 @@ import hashlib
 import logging
 import os
 import shutil
-from contextlib import suppress
 from datetime import datetime, timezone
-from functools import wraps
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from app.shared.config.models import Config
 from app.core import settings
-from app.shared.cloud import queue as cloud_queue
 from app.shared.sync import locking
 from app.shared.sync import trash
 from app.shared.sync.trash import TrashError as TrashError, plain_name
-from app.shared.sync.versions import VERSION_RE, _fmt, _version_key, cloud_keys, prune_versions
+from app.shared.sync.versions import VERSION_RE, _fmt, _version_key, prune_versions
 
 api_log = logging.getLogger("checkpoint.api")
 
@@ -141,22 +138,10 @@ def scan(cfg: Config, data_dir) -> List[dict]:
     return [{k: v for k, v in i.items() if not k.startswith("_")} for i in _scan(cfg, data_dir)]
 
 
-def _one_at_a_time(fn):
-    """Con `trash.lock` tomado de principio a fin."""
-
-    @wraps(fn)
-    def locked(*args, **kwargs):
-        with trash.lock:
-            return fn(*args, **kwargs)
-
-    return locked
-
-
 def _skip(item_id, code, **params) -> dict:
     return {"id": item_id, "code": code, "params": params}
 
 
-@_one_at_a_time
 def move_to_trash(cfg_fn: Callable[[], Config], data_dir, requested: List[dict]) -> dict:
     """Mueve a la papelera los huérfanos `requested` ([{id, token}]). `cfg_fn` se vuelve a leer con el lock del juego
     tomado. Devuelve {moved, skipped}: nada vigente se mueve y un elemento que falla no impide los demás."""
@@ -214,9 +199,8 @@ def move_to_trash(cfg_fn: Callable[[], Config], data_dir, requested: List[dict])
         finally:
             handle.release()
         if first["kind"] == "game":  # el fichero de lock (vacío) de un juego que ya no existe no se queda suelto
-            for suffix in locking.FILES:
-                with suppress(OSError):  # en Windows, la subida a la nube puede tenerlo abierto un instante
-                    (data / "locks" / f"{first['game']}.lock{suffix}").unlink()
+            for suffix in ("", ".excl"):
+                (data / "locks" / f"{first['game']}.lock{suffix}").unlink(missing_ok=True)
     if entry is not None:
         trash.write_manifest(entry, created, manifest_items)
     if moved:
@@ -263,15 +247,13 @@ def _undo(done: List[tuple], made: List[Path], entry) -> None:
                 pass
 
 
-@_one_at_a_time
 def relocate(cfg_fn: Callable[[], Config], data_dir, item_id: str, token: str, target: str) -> dict:
     """Reubica un huérfano de tipo JUEGO en el juego `target` de la config. Semántica:
 
     - `hub/<target>` NO se toca: el destino conserva sus partidas actuales.
     - Cada versión del huérfano (`versions/<huérfano>/<ts>/<origen>/`) se SUMA al historial del destino como carpeta
       entera. Nunca se mezcla con una versión que ya exista: si `<ts>` ya está en el destino, la versión llega con el
-      siguiente `<ts>-<n>` libre (no se pisa nada, no se pierde nada). Tampoco usa un nombre reservado por la papelera
-      o por un borrado pendiente en la nube.
+      siguiente `<ts>-<n>` libre (no se pisa nada, no se pierde nada).
     - El hub actual del huérfano (`hub/<huérfano>`) se suma también al historial del destino como una versión nueva
       (fecha de la reubicación, origen `hub`): se puede restaurar desde Versiones como cualquier otra.
     - Lo demás (state, status, logs, staging, resolutions) va a la papelera, restaurable hasta que caduque.
@@ -309,10 +291,8 @@ def relocate(cfg_fn: Callable[[], Config], data_dir, item_id: str, token: str, t
         if vroot.is_symlink() or (data / "versions").is_symlink():
             raise TrashError("err.orphans.unsafe")
         taken = {p.name for p in vroot.iterdir()} if vroot.is_dir() else set()
-        taken |= trash.reserved_versions(data, target)
         done: List[tuple] = []
         made: List[Path] = []
-        moved_keys: List[tuple] = []  # (clave en la nube antigua, nueva)
         entry = None
         try:
             for vdir in sorted(_subdirs(data / "versions" / game), key=lambda p: _version_key(p.name)):
@@ -322,7 +302,6 @@ def relocate(cfg_fn: Callable[[], Config], data_dir, item_id: str, token: str, t
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(vdir), str(dst))
                 done.append((vdir, dst))
-                moved_keys += zip(cloud_keys(game, vdir.name, dst), cloud_keys(target, dst.name, dst))
             hub = data / "hub" / game
             hub_in = hub.is_dir() and not hub.is_symlink() and bool(trash.tree_stats(hub)[0])
             if hub_in:
@@ -331,8 +310,6 @@ def relocate(cfg_fn: Callable[[], Config], data_dir, item_id: str, token: str, t
                 made.append(dst.parent)
                 shutil.move(str(hub), str(dst))
                 done.append((hub, dst))
-                new_key = cloud_queue.version_key(target, dst.parent.name, "hub")
-                moved_keys.append((cloud_queue.current_key(game), new_key))
             try:  # si no queda nada dentro, la carpeta de versiones vacía del huérfano se quita
                 (data / "versions" / game).rmdir()
             except OSError:
@@ -370,17 +347,12 @@ def relocate(cfg_fn: Callable[[], Config], data_dir, item_id: str, token: str, t
         except (OSError, TrashError, shutil.Error):
             _undo(done, made, entry)
             raise TrashError("err.orphans.relocate_failed") from None
-        finally:  # hecho o deshecho, los datos de los dos juegos han cambiado de sitio
-            cloud_queue.mark(data, game, target)
-        cloud_queue.delete_moved(data, moved_keys)  # antes de podar: lo que se pode ya no llegará a la nube
         prune_versions(data, target, cfg.versions_limit(target), api_log.info)  # las sumadas no deben pasar del límite
     finally:
         for h in handles:
             h.release()
-    # el lock (vacío) de un juego que ya no existe no se queda suelto
-    for suffix in locking.FILES:
-        with suppress(OSError):  # en Windows, la subida a la nube puede tenerlo abierto un instante
-            (data / "locks" / f"{game}.lock{suffix}").unlink()
+    for suffix in ("", ".excl"):  # el lock (vacío) de un juego que ya no existe no se queda suelto
+        (data / "locks" / f"{game}.lock{suffix}").unlink(missing_ok=True)
     api_log.info("datos sin dispositivo: un juego reubicado (%d versiones, %d bytes)", item["versions"], item["size"])
     return {
         "ok": True,
@@ -418,7 +390,6 @@ def list_trash(data_dir, ttl_days: float) -> List[dict]:
     return out
 
 
-@_one_at_a_time
 def restore_from_trash(data_dir, entry_name: str, index: int, cfg_fn: Optional[Callable[[], Config]] = None) -> None:
     """Devuelve a `data/` el elemento `index` de la entrada `entry_name`. No pisa nada: si algún destino existe,
     `err.orphans.restore_conflict`. Con el lock del juego (`err.orphans.busy` si hay una operación en curso).

@@ -9,5 +9,3 @@ cryptography==50.0.2
 opentelemetry-api==1.45.3
 # Avisos Web Push (VAPID). Trae aiohttp, requests, py-vapid y http-ece; exige cryptography>=47.
 pywebpush==2.5.0
-# Copias en la nube: cliente de servicios compatibles con S3.
-minio==7.2.20

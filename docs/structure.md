@@ -19,8 +19,6 @@ backend/app/
 │   ├── users/           datos por usuario: apikey (keys `ck_` y `ckd_`, almacén cifrado), avatar, history
 │   ├── sync/            motor de sincronización: engine, decide, fingerprint, versions, baseline, cleanup, trash, resolution, safepath,
 │   │                    locking, runs, status, errors, scheduler, watcher y `transport/` (base, posix, windows, local)
-│   ├── cloud/           copias en la nube: settings (`cloud.json`), client (S3), archive (zip con manifiesto), queue (avisos en disco), registry (lo subido),
-│   │                    index (`indice.json`), worker (hilo que sube y borra), pause (no podar al recuperar) y devices (nombres de otros hubs)
 │   └── api/             auth, deps (dependencias de FastAPI), middleware y `docs/` comunes de OpenAPI (`install.py`, `models.py`, `common.py`)
 └── modules/             un módulo por área; cada uno tiene `router.py` y, si hace falta, `service.py` y `docs.py`
     ├── versions/        versiones guardadas (router, service)
@@ -36,13 +34,10 @@ backend/app/
     ├── hook/            avisos y API de los lanzadores (router, service, hookfiles, docs)
     ├── notifications/   notificaciones Web Push de fallos de sync (router, service, texts, webpush)
     ├── sync/            sincronización manual y planificador (router)
-    ├── cloud/           ajustes y estado de las copias en la nube, y recuperarlas (router, service, recovery)
     └── session/         login, sesión y perfil (router, profile)
 ```
 
 Notificaciones Web Push (`modules/notifications/`): `service.py` guarda los ajustes en `DATA_DIR/notifications.json` (0600: eventos, estado por juego, `last_result` y las suscripciones, cuyos `endpoint` y claves son secretos y nunca salen de la API; `public_state` devuelve `events`, `vapid_public_key`, `devices` y `last_result`), gestiona los dispositivos (`subscribe` idempotente por endpoint, máximo 20, `unsubscribe`), envía a todos en un hilo daemon sin propagar excepciones (borra las suscripciones que responden 404/410) y decide qué avisar en `notify_entry` (dedupe por juego: avisa al cambiar de estado y en la recuperación; `skipped` no cambia el estado; varios juegos, un solo mensaje). `webpush.py` guarda la clave VAPID P-256 en `DATA_DIR/vapid_private.pem` (0600, se crea en el primer uso) y envía con `pywebpush` (TTL 24 h, 10 s de espera; en logs solo el id de la suscripción). `texts.py` renderiza título y cuerpo es/en con el idioma del hub. `router.py` expone `GET`/`PUT /api/notifications` (eventos), `POST /api/notifications/subscriptions`, `DELETE /api/notifications/subscriptions/{id}` y `POST /api/notifications/test`, y los errores son `err.notify.*`. En el frontend, `public/sw.js` muestra la notificación (`push`) y enfoca la app al pulsarla (`notificationclick`), y `modules/notifications/lib/push.js` gestiona soporte, permiso y suscripción del navegador. El enganche con el historial es un listener: `shared/users/history.py` ofrece `add_listener` y avisa tras cada `append` sin romper la escritura; como `shared` no puede importar `modules`, el registro (`history.add_listener(notifications_service.notify_entry)`) se hace en `main.py`, que sí conoce todos los módulos (idempotente: varias apps en tests).
-
-Copias en la nube: `shared/sync/` no espera nunca a la red. Al crear, mover o borrar una copia solo deja un aviso en `DATA_DIR/cloud/` (`shared/cloud/queue.py`), que también vale desde `cli.py`; el hilo de `worker.py` compara el juego con el registro de lo subido y sube lo que falte. Para copiar una partida toma el lock del juego con `locking.yielding`, que lo cede en cuanto otro lo pide. Lo que ha dejado de estar en local no se borra de la nube por comparación: solo con un aviso de borrado. Claves: `<id del hub>/versions/<juego>/<fecha>/<origen>.zip`, `<id del hub>/current/<juego>.zip` e `<id del hub>/indice.json`.
 
 Los tests reflejan el código: `backend/tests/core/`, `backend/tests/shared/<carpeta>/` y `backend/tests/modules/<módulo>/`. En la raíz de `backend/tests/` quedan los que cruzan capas o no son de la app: `conftest.py` y `fakes.py` (fixtures y dobles comunes), la API entera (`test_api*.py`, `test_contract.py`, `test_no_login.py`, `test_lang.py`, `test_debug_logs.py`, `test_main_listeners.py`), el empaquetado (`test_linux_*.py`, `test_windows_*.py`) y las guardas del repositorio (`test_text_encoding.py`, `test_dev_agents.py`).
 
@@ -89,7 +84,7 @@ Estructura «react-modular» (skill `warden-react-structure` de repo-warden; con
 ```
 frontend/src/
 ├── app/                     main.jsx (arranque), App.jsx (pestañas, sesión, cabecera); cualquier fichero va aquí
-│   ├── settings/            pantalla de Ajustes: SettingsPage (contenedor de las subpestañas), GeneralTab, LibraryTab (con la barra de guardar), LaunchersTab, NotificationsTab y CloudTab (montaje perezoso)
+│   ├── settings/            pantalla de Ajustes: SettingsPage (contenedor de las subpestañas), GeneralTab, LibraryTab (con la barra de guardar), LaunchersTab y NotificationsTab (montaje perezoso)
 │   │                        (solo componen paneles de los módulos), SaveDialog, YamlDialog, BackupsDialog y DiffView; sus tests al lado
 │   ├── hooks/               useTheme
 │   ├── lib/                 pwa (registro del service worker)
@@ -108,8 +103,6 @@ frontend/src/
 │   ├── sshkey/              components SshConnection (bloque «Conexión SSH»), KeyHelp (los 3 pasos y los comandos por sistema); lib keyhelpSteps
 │   ├── autosync/            components AutoSync, AutoSyncLog; lib runLog
 │   ├── notifications/       components PushPrompt, NotificationsPanel (subpestaña Notificaciones de Ajustes: activar este dispositivo, eventos, lista de dispositivos y envío de prueba), lib push.js (soporte, permiso y suscripción Web Push), device; lib notifications (lógica pura del formulario)
-│   ├── cloud/               components CloudStatus (estado e interruptor), CloudConnection, CloudDeletePolicy, CloudRecovery (tarjeta y ventana);
-│   │                        lib store (estado y sondeo), cloud, connection, policy, recovery, blockable; api cloud
 │   ├── updates/             components UpdateCheck, UpdateDialog, UpdateBadge, Autostart; hooks useUpdateInstall; api system
 │   └── profile/             components ProfileMenu, ApiKeySection, Avatar, LanguageSelect; lib photo
 └── shared/

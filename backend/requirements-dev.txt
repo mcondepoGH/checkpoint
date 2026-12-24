@@ -6,5 +6,3 @@ ruff==0.17.6
 pytest-xdist==3.8.0
 import-linter==2.17
 pyright==1.1.414
-# Servidor S3 falso para las pruebas de las copias en la nube (el extra `server` trae flask).
-moto[server]==5.2.7

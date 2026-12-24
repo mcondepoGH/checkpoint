@@ -4,9 +4,6 @@ Todo en tmp_path con datos sintéticos; ningún test toca el `data/` real."""
 import json
 import os
 import sys
-import threading
-import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -805,59 +802,3 @@ def test_api_restaurar_de_papelera_poda_el_juego_al_limite(cl):
     assert r.status_code == 200, r.text
     names = sorted(p.name for p in (cl.data / "versions/g").iterdir())
     assert names == ["2026-03-01_000000", "2026-03-02_000000"]
-
-
-# --- varias operaciones a la vez sobre la misma entrada ---
-
-
-def two_games_entry(data):
-    entry = trash.new_entry(data)
-    items = []
-    for g in ("a", "b"):
-        mk(data, f"hub/{g}/s.sav", g)
-        moves = [trash.move_in(data, entry, f"hub/{g}", f"hub/{g}")]
-        items.append({"kind": "game", "game": g, "source": None, "moves": moves, "restored": False})
-    trash.write_manifest(entry, datetime.now(timezone.utc), items)
-    return entry
-
-
-def slow_reads(monkeypatch):
-    """Lee el manifiesto y se entretiene: da tiempo a que otro hilo lea lo mismo."""
-    real, seen = trash.read_manifest, threading.Event()
-
-    def read(entry):
-        man = real(entry)
-        seen.set()
-        time.sleep(0.3)
-        return man
-
-    monkeypatch.setattr(trash, "read_manifest", read)
-    return seen
-
-
-def test_dos_restauraciones_de_la_misma_entrada_no_se_pisan(tmp_path, monkeypatch):
-    entry = two_games_entry(tmp_path)
-    slow_reads(monkeypatch)
-    with ThreadPoolExecutor(2) as pool:
-        for f in [pool.submit(orphans.restore_from_trash, tmp_path, entry.name, i) for i in (0, 1)]:
-            f.result()
-    assert (tmp_path / "hub/a/s.sav").is_file() and (tmp_path / "hub/b/s.sav").is_file()
-    assert not entry.exists()
-
-
-def test_la_purga_espera_a_que_acabe_una_restauracion(tmp_path, monkeypatch):
-    """Si no, vaciaría la entrada a medio devolver."""
-    entry = two_games_entry(tmp_path)
-    seen = slow_reads(monkeypatch)
-    order = []
-    rmtree = trash.shutil.rmtree
-    monkeypatch.setattr(trash.shutil, "rmtree", lambda *a, **k: (order.append("purga"), rmtree(*a, **k)))
-    later = datetime.now(timezone.utc) + timedelta(days=60)
-    with ThreadPoolExecutor(2) as pool:
-        back = pool.submit(orphans.restore_from_trash, tmp_path, entry.name, 0)
-        back.add_done_callback(lambda _: order.append("restaurada"))
-        assert seen.wait(5)
-        assert pool.submit(trash.purge_expired, tmp_path, 30, later).result() == 1
-        back.result()
-    assert order == ["restaurada", "purga"]
-    assert (tmp_path / "hub/a/s.sav").is_file() and not entry.exists()

@@ -42,8 +42,7 @@ hidden = (
     + collect_submodules("starlette")
     + collect_submodules("anyio")
     + collect_submodules("checkpoint_core")
-    + collect_submodules("minio")
-    + ["bcrypt", "cryptography", "yaml", "ruamel.yaml", "certifi", "tray", "pystray", "pystray._win32", "PIL"]
+    + ["bcrypt", "cryptography", "yaml", "ruamel.yaml", "tray", "pystray", "pystray._win32", "PIL"]
 )
 
 a = Analysis(

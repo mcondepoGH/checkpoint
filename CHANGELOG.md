@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+### Cambios
+
+- Copias en la nube: se retira la función, que solo llegó a la versión preliminar 2.17.0-rc.1. Las copias del hub siguen igual. Lo que ya se subió a tu servicio S3 no se borra: si no lo quieres, bórralo allí y revoca la clave que usaba Checkpoint. En el hub puedes borrar `cloud.json` (junto a `config.yaml`) y la carpeta `cloud` de los datos; si se quedan, no molestan.
+
 ## 2.17.0-rc.1 (2026-12-24)
 
 Versión preliminar. El cliente sigue en 0.4.3 y el plugin de la Deck en 1.7.7.

@@ -7,7 +7,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Union
 
-from app.shared.cloud import devices as cloud_devices, pause as cloud_pause, queue as cloud_queue
 from app.shared.sync.fingerprint import tree_stats
 
 VERSION_RE = re.compile(
@@ -28,10 +27,9 @@ def _version_key(name: str):
 def list_versions(data_dir: Path, game: str, names: Optional[Dict[str, str]] = None) -> List[dict]:
     """Versiones guardadas de `game` (id). `names` ({id de origen: nombre}) añade el nombre visible a cada origen y,
     si se pasa, marca `unknown: True` en los orígenes que ya no son un dispositivo de la config (borrado o con el nombre
-    antiguo; `hub` nunca lo es): se siguen pudiendo restaurar al hub. De los recuperados de otro hub sale su nombre."""
+    antiguo; `hub` nunca lo es): se siguen pudiendo restaurar al hub."""
     marks = names is not None
     names = names or {}
-    shown = {**cloud_devices.load(data_dir), **names} if marks else {}
     base = Path(data_dir) / "versions" / game
     out = []
     if base.is_dir():
@@ -43,7 +41,7 @@ def list_versions(data_dir: Path, game: str, names: Optional[Dict[str, str]] = N
                         files, mtime = tree_stats(s)
                         item = {
                             "source": s.name,
-                            "name": shown.get(s.name, s.name),
+                            "name": names.get(s.name, s.name),
                             "files": files,
                             "mtime": _fmt(mtime),
                         }
@@ -93,21 +91,6 @@ def current_state(data_dir: Path, game: str) -> Optional[dict]:
     return {"id": f"{mt}-{files}-{size}", "mtime": _fmt(mt), "files": files, "size": size}
 
 
-def has_files(path: Path) -> bool:
-    """¿Es una carpeta real con algún fichero? Sin él no hay copia que guardar en la nube."""
-    if path.is_symlink():
-        return False
-    return any(not os.path.islink(os.path.join(d, f)) for d, _, files in os.walk(path) for f in files)
-
-
-def cloud_keys(game: str, version: str, vdir: Path) -> List[str]:
-    """Claves en la nube de las copias que hay en la carpeta `vdir` de una versión."""
-    try:
-        return [cloud_queue.version_key(game, version, s.name) for s in sorted(vdir.iterdir()) if has_files(s)]
-    except OSError:
-        return []
-
-
 def prune_versions(
     data_dir: Path, game: str, keep: int, log=lambda m: None, protect: Union[str, Iterable[str], None] = None
 ) -> List[str]:
@@ -115,13 +98,9 @@ def prune_versions(
 
     Orden por el nombre de la versión (no por mtime). Nunca borra `protect` (la recién creada, o un conjunto de nombres, p. ej. las restauradas de la papelera) ni deja
     menos de 1. Solo toca directorios reales dentro de data/versions/<slug>/ (symlinks se ignoran).
-    Devuelve los nombres borrados. El llamador debe tener el lock del juego. Mientras se recuperan copias de la nube no
-    borra nada: lo hará la siguiente.
+    Devuelve los nombres borrados. El llamador debe tener el lock del juego.
     """
     if keep <= 0:
-        return []
-    if cloud_pause.active(data_dir):
-        log(f"poda (máx. {keep}): se deja para después, se están recuperando copias de la nube")
         return []
     protected = {protect} if isinstance(protect, str) else set(protect or ())
     base = Path(data_dir) / "versions" / game
@@ -134,23 +113,19 @@ def prune_versions(
         key=lambda d: _version_key(d.name),
     )
     done: List[str] = []
-    gone: List[str] = []
     left = len(dirs)
     for d in dirs:  # de la más antigua a la más reciente; si un borrado falla se sigue con la siguiente
         if left <= keep:
             break
         if d.name in protected or d.resolve().parent != base:
             continue
-        keys = cloud_keys(game, d.name, d)
         try:
             shutil.rmtree(d)
         except OSError as e:
             log(f"no se pudo eliminar la versión {d.name}: {e}")
             continue
         done.append(d.name)
-        gone += keys
         left -= 1
-    cloud_queue.delete(data_dir, gone)
     if done:
         log(f"poda (máx. {keep}): eliminadas {len(done)} versiones antiguas: {', '.join(done)}")
     if left > keep:

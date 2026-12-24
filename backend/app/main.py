@@ -31,7 +31,6 @@ from app.modules.steam import docs as steam_docs
 from app.modules.steam import router as steam
 from app.modules.hook import docs as hook_docs
 from app.modules.hook import router as hook
-from app.modules.cloud import router as cloud
 from app.modules.notifications import router as notifications
 from app.modules.notifications import service as notifications_service
 from app.modules.sync import router as sync
@@ -55,16 +54,12 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
             prune_device_keys, ctx.store, ctx.auth.user
         )  # keys de dispositivos borrados con la config editada a mano
         await run_in_threadpool(ctx.hooks.purge_staging)  # staging abandonado de antes del arranque
-        await run_in_threadpool(ctx.cloud.start)
-        await run_in_threadpool(ctx.recovery.start)
         task = asyncio.create_task(ctx.scheduler.loop())
         try:
             yield
         finally:
             task.cancel()
             await ctx.watcher.cancel_all()
-            await run_in_threadpool(ctx.recovery.stop)
-            await run_in_threadpool(ctx.cloud.stop)
 
     # La documentación (/api/docs, /api/openapi.json) la monta `docs.install` con la dependencia de sesión.
     app = FastAPI(
@@ -104,7 +99,6 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
         system.router,
         sync.router,
         notifications.router,
-        cloud.router,
         versions.router,
         orphans.router,
         hook.router,
