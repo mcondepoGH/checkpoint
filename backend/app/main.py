@@ -31,6 +31,7 @@ from app.modules.steam import docs as steam_docs
 from app.modules.steam import router as steam
 from app.modules.hook import docs as hook_docs
 from app.modules.hook import router as hook
+from app.modules.cloud import router as cloud
 from app.modules.notifications import router as notifications
 from app.modules.notifications import service as notifications_service
 from app.modules.sync import router as sync
@@ -99,6 +100,7 @@ def create_app(auth: Optional[Auth] = None) -> FastAPI:
         system.router,
         sync.router,
         notifications.router,
+        cloud.router,
         versions.router,
         orphans.router,
         hook.router,
