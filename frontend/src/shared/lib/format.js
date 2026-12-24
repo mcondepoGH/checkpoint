@@ -9,7 +9,7 @@ export function parseRun(s) {
 }
 
 // Fecha ISO -> texto local en el idioma activo (`locale`); '—' si falta.
-export const fmtDateTime = (iso, locale) => (iso ? new Date(iso).toLocaleString(locale) : '—');
+export const fmtDateTime = (iso, locale, options) => (iso ? new Date(iso).toLocaleString(locale, options) : '—');
 
 // Resultado de una sincronización: clase del distintivo y clave de texto (se traduce con resultText o t()).
 export const RESULT_CLASS = { ok: 'ok', error: 'error', aborted: 'aborted', skipped: 'aborted', conflict: 'conflict', partial: 'aborted' };

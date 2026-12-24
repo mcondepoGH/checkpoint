@@ -119,6 +119,8 @@ export default function CloudConnection({ saved, onSaved, busy, onBusy }) {
   if (seen !== saved) {
     setSeen(saved);
     setForm(rebase(form, seen, saved));
+    // El éxito de antes ya no vale cuando la subida pasa a fallar; uno probado estando ya en error, sí.
+    if (msg?.kind === 'ok' && saved.status?.state === 'error' && seen.status?.state !== 'error') setMsg(null);
   }
 
   const deps = { form, saved, onBusy, setMsg };

@@ -1,7 +1,7 @@
 // Tarjeta y ventana «Recuperar de la nube»: render a HTML sin DOM, manejadores y cliente de la API.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../../../../test/helpers/bundle.mjs';
+import { bundle, readSrc } from '../../../../../test/helpers/bundle.mjs';
 import { findAll } from '../../../../../test/helpers/tree.mjs';
 
 const { mod: m, skip } = await bundle(
@@ -96,15 +96,21 @@ test('ventana con un solo hub: resumen, sin selector ni filas', { skip }, () => 
 test('ventana con varios hubs: selector con este hub y la fecha del otro', { skip }, () => {
   const h = win({ plan: { ...PLAN, hubs: HUBS } });
   assert.ok(h.includes('Copias del hub') && h.includes('>Este hub</option>'));
-  assert.match(h, /Hub b, última subida [^<]+2026/);
+  assert.match(h, /<option value="b">b · [^<]+2026, \d{1,2}:\d{2}<\/option>/);
   assert.match(h, /<option value="a" selected="">/);
 });
 
-test('pidiendo otro hub: el selector muestra el pedido y «Recuperar» está bloqueado', { skip }, () => {
+test('pidiendo otro hub: el selector muestra el pedido y sigue activo; «Recuperar», bloqueado', { skip }, () => {
   const h = win({ plan: { ...PLAN, hubs: HUBS }, pending: 'b' });
   assert.match(h, /<option value="b" selected="">/);
   assert.ok(off(button(h, 'Recuperar')));
-  assert.ok(off(/<select[^>]*>/.exec(h)[0]));
+  const select = /<select[^>]*>/.exec(h)[0];
+  assert.ok(!select.includes('aria-disabled') && select.includes('aria-busy="true"'));
+  assert.ok(off(/<select[^>]*>/.exec(win({ plan: { ...PLAN, hubs: HUBS }, pending: 'b' }, { blocked: true }))[0]));
+  const picked = [];
+  const props = { ...flow({ plan: { ...PLAN, hubs: HUBS }, pending: 'b' }), blocked: false, onHub: (id) => picked.push(id) };
+  findAll(treeOf(m.RecoveryWindow, props), (n) => n.props?.options)[0].props.onChange({ target: { value: 'a' } });
+  assert.deepEqual(picked, ['a']);
 });
 
 test('filas sin asociar: nombres como texto, juegos del hub, propuesta elegida y total', { skip }, () => {
@@ -230,4 +236,75 @@ test('la ventana se bloquea con la pestaña ocupada y con una recuperación en m
   assert.equal(blocked({ busy: 'toggle' }), true);
   assert.equal(blocked({ state: { recovery: { ...IDLE, state: 'running' } } }), true);
   assert.ok(off(button(win({}, { blocked: true }), 'Recuperar')));
+});
+
+test('tarjeta: una sola región de estado, vacía sin avisos y sin ocupar hueco', { skip }, () => {
+  for (const h of [card(), card({ state: 'done', done: 2, total: 2 }, { nothing: true })]) {
+    assert.equal(h.split('role="status"').length, 2);
+  }
+  assert.ok(card().includes('<div role="status" aria-live="polite"></div>'));
+  const scss = readSrc('modules', 'cloud', 'components', 'CloudRecovery', '_cloud-recovery.scss');
+  assert.match(scss, /> \[role='status'\]:empty \{\s*position: absolute;/);
+});
+
+test('buscando el primer plan: aviso en la tarjeta, sin el resultado anterior', { skip }, () => {
+  const old = { state: 'error', done: 2, total: 5, damaged: 1, error: { code: 'err.cloud.recover_no_space', params: {} } };
+  const h = card(old, { searching: true, blocked: true });
+  assert.match(h, /<div role="status" aria-live="polite"><p>Buscando copias…<\/p><\/div>/);
+  for (const s of ['recuperadas', 'No hay espacio', 'dañada']) assert.ok(!h.includes(s), s);
+  assert.ok(card(old, { searching: true }, 'en').includes('Looking for copies…'));
+  const searching = (snap) => propsOf(run(snap).tree, m.RecoveryCard).searching;
+  assert.deepEqual([searching({}), searching({ pending: '' }), searching({ pending: 'b', open: true, plan: PLAN })], [false, true, false]);
+});
+
+test('cambiando de hub: «Buscando copias…» en lugar del resumen y las filas, con el desplegable', { skip }, () => {
+  const h = win({ plan: { ...PLAN, hubs: HUBS, unmatched: ROWS }, pending: 'b', choice: { hades: 'h' } });
+  assert.match(h, /<div role="status" aria-live="polite"><p>Buscando copias…<\/p><\/div>/);
+  for (const s of ['Se descargarán', 'sin asociar', 'Hades (14', 'No recuperar']) assert.ok(!h.includes(s), s);
+  assert.equal(h.split('<select').length, 2, 'solo el de hub');
+});
+
+test('desplegable de hub: 8 primeros caracteres en la etiqueta, id entero como valor', { skip }, () => {
+  const id = '0123456789abcdef';
+  const h = win({ plan: { ...PLAN, hubs: [HUBS[0], { ...HUBS[1], id }] } });
+  assert.match(h, /<option value="0123456789abcdef">01234567 · [^<]+2026/);
+  assert.match(win({ plan: { ...PLAN, hubs: [HUBS[0], { ...HUBS[1], id }] } }, {}, 'en'), />01234567 · [^<]+2026/);
+});
+
+test('tarjeta y ventana: entre títulos y párrafos solo manda el `gap`', { skip }, () => {
+  const scss = readSrc('modules', 'cloud', 'components', 'CloudRecovery', '_cloud-recovery.scss');
+  assert.match(scss, /\.cloud-recovery \{[^}]*h3,\s*p \{\s*margin: 0;/);
+  assert.match(scss, /\.cloud-recovery-window \{[^}]*?\n {2}p \{\s*margin: 0;/);
+});
+
+test('aviso del límite de versiones: tras el resumen, según «Al borrar», solo con algo que descargar', { skip }, () => {
+  const cloud = 'Si un juego supera el límite de versiones, después se retirarán las que sobren, también de la nube.';
+  const local = 'Si un juego supera el límite de versiones, después se retirarán las que sobren.';
+  const line = (s) => `</p></div><p class="muted">${s}</p>`; // fuera de la región de estado
+  assert.ok(win({}, { onDelete: 'delete' }).includes(line(cloud)));
+  assert.ok(win({}, { onDelete: 'keep' }).includes(line(local)));
+  assert.ok(
+    win({}, { onDelete: 'delete' }, 'en').includes(
+      line('If a game exceeds the version limit, the extra ones will be removed later, from the cloud too.'),
+    ),
+  );
+  assert.ok(
+    win({}, { onDelete: 'keep' }, 'en').includes(line('If a game exceeds the version limit, the extra ones will be removed later.')),
+  );
+  for (const over of [{ pending: 'b' }, { plan: { ...PLAN, count: 0, size: 0 } }]) {
+    assert.ok(!win(over, { onDelete: 'delete' }).includes('límite de versiones'));
+  }
+  const { tree } = run({ open: true, plan: PLAN }, { state: { on_delete: 'keep' } });
+  assert.equal(propsOf(tree, m.RecoveryWindow).onDelete, 'keep');
+});
+
+test('desplegable de hub: fecha sin segundos y con el ancho que deja su rótulo', { skip }, () => {
+  for (const lang of ['es', 'en']) {
+    const h = win({ plan: { ...PLAN, hubs: HUBS } }, {}, lang);
+    assert.doesNotMatch(/<option value="b">[^<]*/.exec(h)[0], /\d:\d\d:\d\d/);
+  }
+  assert.match(win({ plan: { ...PLAN, hubs: HUBS } }), /<label class="cloud-recovery-hub">Copias del hub/);
+  const scss = readSrc('modules', 'cloud', 'components', 'CloudRecovery', '_cloud-recovery.scss');
+  assert.match(scss, /label\.cloud-recovery-hub \{\s*grid-template-columns: auto minmax\(0, 1fr\);/);
+  assert.match(scss, /label,\s*label\.cloud-recovery-hub \{\s*grid-template-columns: minmax\(0, 1fr\);/);
 });

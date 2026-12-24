@@ -153,3 +153,37 @@ test('otra acción de la pestaña quita el error y «no falta nada», sin cerrar
   empty.dismiss();
   assert.equal(empty.get().nothing, false);
 });
+
+test('nada que falte en el hub propuesto pero hay copias de otros: se abre la ventana para elegir hub', async () => {
+  const hubs = [...PLAN.hubs, { id: 'b', current: false, last_upload: null }];
+  const flow = flowOf(async () => ({ ...PLAN, hubs, count: 0, size: 0, unmatched: [] }));
+  await flow.start();
+  assert.deepEqual([flow.get().open, flow.get().nothing], [true, false]);
+});
+
+test('elegir B y luego C antes de que responda B deja C, llegue primero la que llegue; si falla C, vuelve el plan mostrado', async () => {
+  const run = async (order, fail) => {
+    const waiting = {};
+    let first = true;
+    const flow = flowOf((hub) => {
+      if (first) return ((first = false), Promise.resolve({ ...PLAN, hub: 'a' }));
+      return new Promise((resolve, reject) => (waiting[hub] = { resolve, reject }));
+    });
+    await flow.start();
+    const asked = [flow.pickHub('b'), flow.pickHub('c')];
+    for (const hub of order) {
+      if (hub === 'c' && fail) waiting.c.reject({ code: 'x' });
+      else waiting[hub].resolve({ ...PLAN, hub });
+    }
+    await Promise.all(asked);
+    const { plan, pending, error } = flow.get();
+    return [plan.hub, pending, error?.code];
+  };
+  for (const order of [
+    ['b', 'c'],
+    ['c', 'b'],
+  ]) {
+    assert.deepEqual(await run(order), ['c', null, undefined]);
+    assert.deepEqual(await run(order, true), ['a', null, 'x']);
+  }
+});

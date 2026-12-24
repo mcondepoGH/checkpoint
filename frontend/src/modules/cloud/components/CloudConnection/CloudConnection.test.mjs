@@ -8,11 +8,11 @@ const { mod: m, skip } = await bundle(
   `import React from 'react';
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
-  import { ConnectionForm } from '#src/modules/cloud/components/CloudConnection/CloudConnection.jsx';
+  import CloudConnection, { ConnectionForm } from '#src/modules/cloud/components/CloudConnection/CloudConnection.jsx';
   import CloudStatus from '#src/modules/cloud/components/CloudStatus/CloudStatus.jsx';
   import { formOf } from '#src/modules/cloud/lib/cloud.js';
   import { getCloud, testCloud, putConnection, putEnabled, retryCloud } from '#src/modules/cloud/api/cloud.js';
-  export { React, renderToStaticMarkup, i18n, ConnectionForm, CloudStatus, formOf, getCloud, testCloud, putConnection, putEnabled, retryCloud };`,
+  export { React, renderToStaticMarkup, i18n, CloudConnection, ConnectionForm, CloudStatus, formOf, getCloud, testCloud, putConnection, putEnabled, retryCloud };`,
   { navigator: true, tag: 'ckpt-cloud' },
 );
 const has = (h, s) => h.includes(s);
@@ -348,4 +348,42 @@ const keyReplaced = (leave) => {
 test('al sustituirse el campo que tenía el foco, va a su «Cambiar»; si ya había salido, no', { skip }, () => {
   assert.deepEqual(keyReplaced(false), ['cloud-secret_key']);
   assert.deepEqual(keyReplaced(true), []);
+});
+
+// El contenedor llamado como función, con su estado de mentira: devuelve con qué se llamó a `setMsg`.
+const msgSet = (msg, before, after) => {
+  const real = m.React.useState;
+  const values = [m.formOf(before), before, msg];
+  const sets = [];
+  let i = 0;
+  m.React.useState = () => {
+    const at = i++;
+    return [values[at], (next) => at === 2 && sets.push(next)];
+  };
+  try {
+    m.CloudConnection({ saved: after, onSaved() {}, busy: '', onBusy() {} });
+  } finally {
+    m.React.useState = real;
+  }
+  return sets;
+};
+
+test('al pasar la subida a error se quita «La conexión funciona.»; probada con éxito estando en error, se queda', { skip }, () => {
+  const ok = { kind: 'ok', body: { code: 'cloud.ok', params: {} } };
+  const bad = { kind: 'error', body: { code: 'err.cloud.bad_keys', params: {} } };
+  const failed = on({ state: 'error' });
+  assert.deepEqual(msgSet(ok, on(), failed), [null]);
+  assert.deepEqual(msgSet(ok, on({ state: 'uploading' }), failed), [null]);
+  assert.deepEqual(msgSet(ok, failed, on({ state: 'error', pending: 2 })), [], 'ya estaba en error');
+  assert.deepEqual(msgSet(bad, on(), failed), [], 'un error de la prueba no se toca');
+  assert.deepEqual(msgSet(ok, on(), on({ state: 'uploading' })), []);
+  assert.deepEqual(msgSet(ok, failed, failed), []);
+});
+
+test('reintentando: botón bloqueado sin `disabled` y con «Reintentando…»', { skip }, () => {
+  const h = status(on({ state: 'error' }), { retrying: true });
+  assert.ok(inert(button(h, 'Reintentando…')));
+  assert.ok(button(status(on({ state: 'error' }), { retrying: true }, 'en'), 'Retrying…'));
+  assert.ok(button(status(on({ state: 'error' })), 'Reintentar ahora'));
+  assert.doesNotMatch(/<input[^>]*>/.exec(h)[0], /disabled/, 'el interruptor no se bloquea');
 });

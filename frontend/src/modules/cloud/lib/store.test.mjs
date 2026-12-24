@@ -272,3 +272,49 @@ test('recuperar falla: error propio de la tarjeta, que limpia la siguiente acci�
   store.saved(SAVED);
   assert.equal(store.get().recoverError, null);
 });
+
+test('«Reintentando…» desde que se pulsa hasta la primera lectura posterior al reintento, sondeando a 3 s', async () => {
+  const post = deferred();
+  const stale = deferred();
+  let calls = 0;
+  let next = () => at('error');
+  const store = make({ getCloud: async () => next(), retryCloud: () => ((calls += 1), post.promise) });
+  await store.load();
+  const first = store.retry();
+  assert.equal(store.get().retrying, true);
+  assert.equal(pollMs(store.get().state, store.get().retrying), pollMs(at('uploading')));
+  next = () => stale.promise;
+  const early = store.load(); // empezada antes de que responda el reintento: no cuenta
+  stale.resolve(at('error'));
+  await early;
+  assert.equal(store.get().retrying, true);
+  post.resolve(at('error'));
+  await first;
+  assert.deepEqual([store.get().busy, store.get().retrying], ['', true]);
+  await store.retry(); // bloqueado mientras tanto
+  assert.equal(calls, 1);
+  next = () => at('error');
+  await store.load();
+  assert.equal(store.get().retrying, false);
+  assert.equal(pollMs(store.get().state, store.get().retrying), pollMs(at('idle')));
+});
+
+test('«Reintentando…» también se quita si fallan el reintento o la lectura', async () => {
+  const failed = failing([at('error')]);
+  await failed.load();
+  await failed.retry();
+  assert.equal(failed.get().retrying, false);
+  let fail = false;
+  const store = make({
+    getCloud: async () => {
+      if (fail) throw new Error('sin hub');
+      return at('error');
+    },
+    retryCloud: async () => at('error'),
+  });
+  await store.load();
+  await store.retry();
+  fail = true;
+  await store.load();
+  assert.equal(store.get().retrying, false);
+});

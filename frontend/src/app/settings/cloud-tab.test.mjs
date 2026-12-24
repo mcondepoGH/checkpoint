@@ -109,3 +109,12 @@ test('con la subpestaña abierta carga y sondea; cerrada, no; al soltarla para',
     globalThis.clearInterval = realClear;
   }
 });
+
+test('reintentando: la pestaña pasa el estado del almacén a la tarjeta', { skip }, async () => {
+  const failed = { ...SAVED, enabled: true, status: { ...SAVED.status, state: 'error' } };
+  m.clearViewCache();
+  const store = m.createCloudStore({ getCloud: async () => failed, retryCloud: () => new Promise(() => {}) });
+  await store.load();
+  store.retry();
+  assert.match(show(store), /<button[^>]*aria-disabled="true"[^>]*>Reintentando…<\/button>/);
+});

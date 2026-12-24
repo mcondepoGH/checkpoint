@@ -6,7 +6,8 @@ import { getCloud, postRecovery, putEnabled, retryCloud } from '../api/cloud.js'
 const BUSY_POLL_MS = 3000;
 const IDLE_POLL_MS = 30000;
 const recovering = (state) => state?.recovery?.state === 'running';
-export const pollMs = (state) => (state?.status?.state === 'uploading' || recovering(state) ? BUSY_POLL_MS : IDLE_POLL_MS);
+export const pollMs = (state, retrying) =>
+  retrying || state?.status?.state === 'uploading' || recovering(state) ? BUSY_POLL_MS : IDLE_POLL_MS;
 export const uploadFailed = (state) => !!state?.enabled && state.status?.state === 'error';
 
 // Refresco solo con la subpestaña abierta (`active`) y el navegador a la vista; devuelve cómo pararlo.
@@ -26,8 +27,10 @@ export function createCloudStore(over = {}) {
     recoverError: null,
     busy: '',
     settingUp: false,
+    retrying: false, // «Reintentar ahora»: hasta la primera lectura posterior a su respuesta
   };
   let reading = null;
+  let retried = false;
   // Sin configurar al llegar: la tarjeta de conexión sigue a la vista tras guardar, hasta que se use el interruptor.
   const settle = (s) => (s.state && !s.state.configured ? { ...s, settingUp: true } : s);
   snap = settle(snap);
@@ -43,6 +46,7 @@ export function createCloudStore(over = {}) {
   // `fresh`: tras un cambio fallido no sirve la lectura que ya estuviera en vuelo.
   const load = (fresh = false) => {
     if (reading && !fresh) return reading;
+    const after = retried && { retrying: false };
     const mine = cachedRequest('cloud', api.getCloud).then(
       (state) =>
         set({
@@ -51,8 +55,9 @@ export function createCloudStore(over = {}) {
           ...(!fresh && solved?.(state) && { actionError: null }),
           // En marcha: lo que se intentó lanzar ya no ha fallado (o lo lanzó otro).
           ...(!fresh && recovering(state) && { recoverError: null }),
+          ...after,
         }),
-      (e) => set({ loadError: e }),
+      (e) => set({ loadError: e, ...after }),
     );
     reading = mine;
     return mine.finally(() => {
@@ -66,12 +71,22 @@ export function createCloudStore(over = {}) {
     set({ busy: kind, ...clean });
     try {
       set({ state: await cachedAction('cloud', request), ...after });
+      return true;
     } catch (e) {
       set({ actionError: e });
       await load(true);
+      return false;
     } finally {
       set({ busy: '' });
     }
+  };
+
+  const retry = async () => {
+    if (snap.busy || snap.retrying) return;
+    retried = false;
+    set({ retrying: true });
+    if (await act('retry', api.retryCloud, (s) => ['idle', 'off'].includes(s.status?.state))) retried = true;
+    else set({ retrying: false }); // `act` ya ha releído el estado
   };
 
   // Su error se muestra en su tarjeta, no en la de estado.
@@ -103,7 +118,7 @@ export function createCloudStore(over = {}) {
         (s) => s.enabled === enabled,
         { settingUp: false },
       ),
-    retry: () => act('retry', api.retryCloud, (s) => ['idle', 'off'].includes(s.status?.state)),
+    retry,
     setBusy: (busy) => set({ busy, ...(busy && clean) }),
     setPolicyError: (policyError) => set({ policyError }),
     saved: (state) => set({ state, ...clean }),

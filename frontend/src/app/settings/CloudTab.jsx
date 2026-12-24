@@ -18,13 +18,13 @@ import Loading from '#src/shared/ui/Loading/Loading.jsx';
 export default function Cloud({ active, store: given }) {
   const { t } = useI18n(); // los errores se traducen al pintar
   const [store] = useState(() => given ?? createCloudStore());
-  const { state, loadError, actionError, policyError, recoverError, busy, settingUp } = useSyncExternalStore(
+  const { state, loadError, actionError, policyError, recoverError, busy, settingUp, retrying } = useSyncExternalStore(
     store.subscribe,
     store.get,
     store.get,
   );
 
-  const ms = pollMs(state);
+  const ms = pollMs(state, retrying);
   useEffect(() => watchCloud(store, active, ms), [store, active, ms]);
 
   const failed = loadError && (
@@ -39,7 +39,7 @@ export default function Cloud({ active, store: given }) {
   return (
     <>
       {failed}
-      <CloudStatus state={state} busy={!!busy} error={actionError} onToggle={store.toggle} onRetry={store.retry} />
+      <CloudStatus state={state} busy={!!busy} retrying={retrying} error={actionError} onToggle={store.toggle} onRetry={store.retry} />
       {showsConnection(state, settingUp) && (
         <>
           <CloudConnection saved={state} onSaved={store.saved} busy={busy} onBusy={store.setBusy} />

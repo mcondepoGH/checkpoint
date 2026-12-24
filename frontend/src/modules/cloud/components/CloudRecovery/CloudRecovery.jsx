@@ -11,22 +11,27 @@ import { createRecoveryFlow, requestOf, totalOf } from '#src/modules/cloud/lib/r
 
 const DAMAGED = 'err.cloud.recover_damaged';
 
-// Progreso o resultado de la última recuperación, según el servidor. `preparing`: se está lanzando otra.
-function Outcome({ recovery, preparing, nothing }) {
+// Tarjeta (presentacional). `preparing`: se está lanzando una recuperación; `searching`: se pide el primer plan;
+// `nothing`: el último plan no tenía nada; `blocked`: no se puede pedir el plan ahora.
+export function RecoveryCard({ recovery, preparing, searching, blocked, nothing, error, onStart }) {
   const { t } = useI18n();
-  const { state, done, total, damaged, error } = preparing ? {} : recovery;
+  // Mientras se busca o se lanza, el resultado anterior no se enseña.
+  const { state, done, total, damaged, error: failure } = preparing || searching ? {} : (recovery ?? {});
   const ended = state === 'done' || state === 'error';
   return (
-    <>
+    <section className="card cloud-recovery" aria-labelledby="cloud-recovery-title">
+      <h3 id="cloud-recovery-title">{t('cloud.recoverTitle')}</h3>
+      <p className="muted">{t('cloud.recoverIntro')}</p>
       <div role="status" aria-live="polite">
         {preparing && <p>{t('cloud.recoverPreparing')}</p>}
+        {searching && <p>{t('cloud.recoverSearching')}</p>}
         {state === 'running' && <p>{t('cloud.recovering', { done, count: total })}</p>}
         {ended && done > 0 && <p>{t('cloud.recoverDone', { count: done })}</p>}
-        {state === 'done' && !done && !damaged && !nothing && <p>{t('cloud.recoverNothing')}</p>}
+        {(nothing || (state === 'done' && !done && !damaged)) && <p>{t('cloud.recoverNothing')}</p>}
       </div>
-      {ended && error && error.code !== DAMAGED && (
+      {ended && failure && failure.code !== DAMAGED && (
         <Alert variant="error" role="alert">
-          {errText(error)}
+          {errText(failure)}
         </Alert>
       )}
       {ended && damaged > 0 && (
@@ -34,21 +39,6 @@ function Outcome({ recovery, preparing, nothing }) {
           {errText({ code: DAMAGED })}
         </Alert>
       )}
-    </>
-  );
-}
-
-// Tarjeta (presentacional). `blocked`: no se puede pedir el plan ahora. `nothing`: el último plan no tenía nada.
-export function RecoveryCard({ recovery, preparing, blocked, nothing, error, onStart }) {
-  const { t } = useI18n();
-  return (
-    <section className="card cloud-recovery" aria-labelledby="cloud-recovery-title">
-      <h3 id="cloud-recovery-title">{t('cloud.recoverTitle')}</h3>
-      <p className="muted">{t('cloud.recoverIntro')}</p>
-      <Outcome recovery={recovery ?? {}} preparing={preparing} nothing={nothing} />
-      <div role="status" aria-live="polite">
-        {nothing && <p>{t('cloud.recoverNothing')}</p>}
-      </div>
       {error && (
         <Alert variant="error" role="alert">
           {errText(error)}
@@ -61,35 +51,45 @@ export function RecoveryCard({ recovery, preparing, blocked, nothing, error, onS
   );
 }
 
+// Sin segundos: con ellos la opción no cabe en el desplegable de un móvil.
+const HUB_DATE = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+
 // Ventana (presentacional): qué se va a descargar, de qué hub y con qué juego va lo que no encaja solo.
-export function RecoveryWindow({ plan, games, choice, pending, error, blocked, onHub, onPick, onClose, onRecover }) {
+export function RecoveryWindow({ plan, games, choice, pending, error, blocked, onDelete, onHub, onPick, onClose, onRecover }) {
   const { t, locale } = useI18n();
   const total = totalOf(plan, choice);
   const hubLabel = (h) =>
-    h.current ? t('cloud.recoverThisHub') : t('cloud.recoverOtherHub', { id: h.id, date: fmtDateTime(h.last_upload, locale) });
+    h.current
+      ? t('cloud.recoverThisHub')
+      : t('cloud.recoverOtherHub', { id: h.id.slice(0, 8), date: fmtDateTime(h.last_upload, locale, HUB_DATE) });
   const loading = pending !== null;
   return (
     <Modal title={t('cloud.recoverTitle')} onClose={onClose}>
       <div className="cloud-recovery-window">
         {plan.hubs.length > 1 && (
-          <label>
+          <label className="cloud-recovery-hub">
             {t('cloud.recoverHub')}
             <Select
               value={pending || plan.hub}
               aria-busy={loading || undefined}
-              {...blockable(loading || blocked, { onChange: (e) => onHub(e.target.value) })}
+              {...blockable(blocked, { onChange: (e) => onHub(e.target.value) })}
               options={plan.hubs.map((h) => ({ value: h.id, label: hubLabel(h) }))}
             />
           </label>
         )}
         <div role="status" aria-live="polite">
           <p>
-            {total.count || plan.unmatched.length
-              ? t('cloud.recoverSummary', { count: total.count, size: fmtSize(total.size, locale) })
-              : t('cloud.recoverNothing')}
+            {loading
+              ? t('cloud.recoverSearching')
+              : total.count || plan.unmatched.length
+                ? t('cloud.recoverSummary', { count: total.count, size: fmtSize(total.size, locale) })
+                : t('cloud.recoverNothing')}
           </p>
         </div>
-        {plan.unmatched.length > 0 && (
+        {!loading && total.count > 0 && (
+          <p className="muted">{t(onDelete === 'keep' ? 'cloud.recoverLimit' : 'cloud.recoverLimitCloud')}</p>
+        )}
+        {!loading && plan.unmatched.length > 0 && (
           <>
             <p>{t('cloud.recoverUnmatched', { count: plan.unmatched.length })}</p>
             {plan.unmatched.map((row) => (
@@ -98,7 +98,7 @@ export function RecoveryWindow({ plan, games, choice, pending, error, blocked, o
                 <Select
                   value={choice[row.id] ?? ''}
                   placeholder={t('cloud.recoverSkip')}
-                  {...blockable(loading || blocked, { onChange: (e) => onPick(row.id, e.target.value) })}
+                  {...blockable(blocked, { onChange: (e) => onPick(row.id, e.target.value) })}
                   options={games}
                 />
               </label>
@@ -139,6 +139,7 @@ export default function CloudRecovery({ state, busy, error, active, store, flow:
       <RecoveryCard
         recovery={state.recovery}
         preparing={busy === 'recover'}
+        searching={s.pending !== null && !s.open}
         blocked={!!busy || s.pending !== null}
         nothing={s.nothing}
         error={s.open ? undefined : (s.error ?? error)}
@@ -148,6 +149,7 @@ export default function CloudRecovery({ state, busy, error, active, store, flow:
         <RecoveryWindow
           {...s}
           blocked={!!busy || running}
+          onDelete={state.on_delete}
           onHub={flow.pickHub}
           onPick={flow.pick}
           onClose={flow.close}

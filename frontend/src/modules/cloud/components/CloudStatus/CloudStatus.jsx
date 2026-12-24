@@ -13,7 +13,7 @@ import { statusOf } from '#src/modules/cloud/lib/cloud.js';
 const BADGE = { idle: 'ok', uploading: 'running', error: 'error' };
 
 // Tarjeta de estado: descripción, interruptor (solo con conexión guardada), qué hay en la nube y cómo va la subida.
-export default function CloudStatus({ state, busy, error, onToggle, onRetry }) {
+export default function CloudStatus({ state, busy, retrying, error, onToggle, onRetry }) {
   const { t, locale } = useI18n();
   const on = statusOf(state) === 'on';
   const { state: phase, count, size, last_upload, done, total, pending, error: failure } = state.status;
@@ -48,12 +48,12 @@ export default function CloudStatus({ state, busy, error, onToggle, onRetry }) {
           {failure && <p>{t('cloud.reason', { reason: errText(failure) })}</p>}
           <div className="row">
             <Button
-              {...blockable(busy, { onClick: onRetry })}
+              {...blockable(busy || retrying, { onClick: onRetry })}
               onFocus={() => (retryFocused.current = true)}
               // Al perder el foco solo la ventana, el botón sigue siendo activeElement y el rescate vale.
               onBlur={(e) => (retryFocused.current = e.target.ownerDocument.activeElement === e.target)}
             >
-              {t('cloud.retry')}
+              {t(retrying ? 'cloud.retrying' : 'cloud.retry')}
             </Button>
           </div>
         </>

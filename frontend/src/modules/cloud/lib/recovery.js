@@ -45,7 +45,9 @@ export function createRecoveryFlow(over = {}) {
       if (mine !== turn) return;
       const games = Object.entries(config?.games ?? {}).map(([value, g]) => ({ value, label: g.name }));
       const empty = !plan.count && !plan.unmatched.length;
-      set({ pending: null, plan, games, choice: proposed(plan, games), open: snap.open || !empty, nothing: !snap.open && empty });
+      // Con copias de otros hubs la ventana se abre aunque a este no le falte nada: es donde se cambia de hub.
+      const open = snap.open || !empty || plan.hubs.length > 1;
+      set({ pending: null, plan, games, choice: proposed(plan, games), open, nothing: !open });
     } catch (e) {
       if (mine === turn) set({ pending: null, error: e });
     }

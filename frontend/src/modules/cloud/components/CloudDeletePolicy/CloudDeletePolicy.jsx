@@ -12,8 +12,8 @@ export function DeletePolicyForm({ saved, value, onChange, onSave, busy, error }
   const { t } = useI18n();
   const saving = busy === 'policy';
   return (
-    <fieldset className="card cloud-delete-policy">
-      <legend id="cloud-delete-title">{t('cloud.deleteTitle')}</legend>
+    <section className="card cloud-delete-policy" aria-labelledby="cloud-delete-title">
+      <h3 id="cloud-delete-title">{t('cloud.deleteTitle')}</h3>
       <Select
         aria-labelledby="cloud-delete-title"
         aria-describedby="cloud-delete-note"
@@ -36,7 +36,7 @@ export function DeletePolicyForm({ saved, value, onChange, onSave, busy, error }
           {saving ? t('save.saving') : t('common.save')}
         </Button>
       </div>
-    </fieldset>
+    </section>
   );
 }
 

@@ -33,8 +33,8 @@ jobs:
       - run: pytest -n 0 --cov=app --cov-fail-under=90
 
   backend-windows:
-    # Motor de sincronización en Windows (bloqueo de juego con msvcrt, «Este equipo», detección con tasklist).
-    # Solo las pruebas del motor: sin ruff ni umbral de cobertura (ya los pasa el job backend en Linux).
+    # Motor de sincronización en Windows (bloqueo de juego con msvcrt, «Este equipo», detección con tasklist) y copias en la nube.
+    # Solo esas pruebas: sin ruff ni umbral de cobertura (ya los pasa el job backend en Linux).
     runs-on: windows-latest
     defaults:
       run:
@@ -53,6 +53,8 @@ jobs:
           tests/modules/devices/test_local_api.py tests/shared/config/test_local_config.py
           tests/shared/sync/test_sync.py tests/shared/sync/test_sync_codes.py tests/shared/sync/test_sync_one_device.py
           tests/shared/sync/test_conflicts.py tests/modules/orphans/test_orphans.py tests/shared/sync/test_fingerprint_manifest.py tests/shared/sync/test_game_running.py
+          tests/shared/cloud/test_archive.py tests/shared/cloud/test_queue.py tests/shared/cloud/test_worker.py tests/shared/cloud/test_deletes.py
+          tests/shared/cloud/test_yield.py tests/shared/cloud/test_recovering.py tests/modules/cloud/test_recovery.py
 
   frontend:
     runs-on: ubuntu-latest

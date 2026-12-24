@@ -58,10 +58,12 @@ test('textos aprobados en es y en, y las dos opciones', { skip }, () => {
 
 test('grupo con nombre, desplegable con nombre y nota, región de estado siempre montada', { skip }, () => {
   const h = card();
-  const legend = /<fieldset[^>]*><legend id="([^"]+)">Al borrar una copia del hub<\/legend>/.exec(h)?.[1];
-  assert.ok(legend, 'fieldset con legend');
+  const title = /<section class="card cloud-delete-policy" aria-labelledby="([^"]+)"><h3 id="\1">Al borrar una copia del hub<\/h3>/.exec(
+    h,
+  )?.[1];
+  assert.ok(title, 'sección con su h3, como las demás tarjetas');
   const select = /<select[^>]*>/.exec(h)[0];
-  assert.ok(select.includes(`aria-labelledby="${legend}"`));
+  assert.ok(select.includes(`aria-labelledby="${title}"`));
   const note = /aria-describedby="([^"]+)"/.exec(select)[1];
   assert.ok(h.includes(`id="${note}"`));
   assert.match(h, /<div role="status" aria-live="polite"><\/div>/);
