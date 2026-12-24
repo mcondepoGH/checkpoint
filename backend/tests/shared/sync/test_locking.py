@@ -372,6 +372,27 @@ def test_una_peticion_vieja_no_impide_copiar(tmp_path):
             check()
 
 
+def test_si_quien_copia_lo_suelta_y_lo_coge_otro_que_esperaba_se_sigue_esperando(tmp_path, monkeypatch):
+    """Entre encontrarlo ocupado y mirar el marcador, quien copia cede y otro que esperaba se adelanta: ya no hay
+    marcador y el lock sigue ocupado, pero por poco."""
+    p = tmp_path / "g.lock"
+    real, other = locking._try_acquire, []
+    copy = locking.yielding(p)
+    copy.__enter__()
+
+    def first(path, backend):
+        monkeypatch.setattr(locking, "_try_acquire", real)
+        try:
+            return real(path, backend)  # ocupado por quien copia
+        finally:
+            copy.__exit__(None, None, None)
+            other.append(real(path, backend))
+            threading.Timer(0.2, other[0].release).start()
+
+    monkeypatch.setattr(locking, "_try_acquire", first)
+    acquire(p).release()
+
+
 def test_quien_se_cansa_de_esperar_deja_dicho_que_lo_necesita(tmp_path, monkeypatch):
     """Quien copia puede estar vivo con un trozo muy lento: lo soltará en cuanto pueda."""
     monkeypatch.setattr(locking, "YIELD_WAIT", 0.1)

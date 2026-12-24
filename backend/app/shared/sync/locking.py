@@ -74,10 +74,12 @@ def acquire(path: Path, backend: Optional[str] = None) -> _Handle:
     'excl' (tests)."""
     path = Path(path)
     marker, want = _beside(path, YIELD_SUFFIX), _beside(path, WANT_SUFFIX)
+    # Antes de probar: si no, quien copia puede cederlo y otro que esperaba adelantarse, y al mirar ya no habría marcador
+    copying = os.path.lexists(marker)
     try:
         return _try_acquire(path, backend)
     except LockBusy:
-        if not os.path.lexists(marker):
+        if not copying and not os.path.lexists(marker):
             return _try_acquire(path, backend)  # pudo soltarlo, y quitar el marcador, entre una cosa y otra
     end = time.monotonic() + YIELD_WAIT
     while True:
