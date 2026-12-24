@@ -17,7 +17,7 @@ export function watchCloud(store, active, ms, doc, timers) {
 export function createCloudStore(over = {}) {
   const api = { getCloud, putEnabled, retryCloud, ...over };
   const subs = new Set();
-  let snap = { state: peekCached('cloud'), loadError: null, actionError: null, busy: '', settingUp: false };
+  let snap = { state: peekCached('cloud'), loadError: null, actionError: null, policyError: null, busy: '', settingUp: false };
   let reading = null;
   // Sin configurar al llegar: la tarjeta de conexión sigue a la vista tras guardar, hasta que se use el interruptor.
   const settle = (s) => (s.state && !s.state.configured ? { ...s, settingUp: true } : s);
@@ -27,11 +27,15 @@ export function createCloudStore(over = {}) {
     subs.forEach((f) => f());
   };
 
+  // Un error dura hasta la siguiente acción, guardar la conexión o un sondeo que muestre logrado lo que falló (`solved`).
+  const clean = { actionError: null, policyError: null };
+  let solved = null;
+
   // `fresh`: tras un cambio fallido no sirve la lectura que ya estuviera en vuelo.
   const load = (fresh = false) => {
     if (reading && !fresh) return reading;
     const mine = cachedRequest('cloud', api.getCloud).then(
-      (state) => set({ state, loadError: null }),
+      (state) => set({ state, loadError: null, ...(!fresh && solved?.(state) && { actionError: null }) }),
       (e) => set({ loadError: e }),
     );
     reading = mine;
@@ -40,9 +44,10 @@ export function createCloudStore(over = {}) {
     });
   };
 
-  const act = async (kind, request, after) => {
+  const act = async (kind, request, done, after) => {
     if (snap.busy) return;
-    set({ busy: kind, actionError: null });
+    solved = done;
+    set({ busy: kind, ...clean });
     try {
       set({ state: await cachedAction('cloud', request), ...after });
     } catch (e) {
@@ -60,9 +65,16 @@ export function createCloudStore(over = {}) {
       return () => subs.delete(f);
     },
     load,
-    toggle: (enabled) => act('toggle', () => api.putEnabled(enabled), { settingUp: false }),
-    retry: () => act('retry', api.retryCloud),
-    setBusy: (busy) => set({ busy }),
-    saved: (state) => set({ state }),
+    toggle: (enabled) =>
+      act(
+        'toggle',
+        () => api.putEnabled(enabled),
+        (s) => s.enabled === enabled,
+        { settingUp: false },
+      ),
+    retry: () => act('retry', api.retryCloud, (s) => ['idle', 'off'].includes(s.status?.state)),
+    setBusy: (busy) => set({ busy, ...(busy && clean) }),
+    setPolicyError: (policyError) => set({ policyError }),
+    saved: (state) => set({ state, ...clean }),
   };
 }

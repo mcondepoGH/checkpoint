@@ -185,3 +185,24 @@ test('Lanzadores enlaza al registro de General: callback desde Settings, id en e
     'launchers no importa autosync',
   );
 });
+
+test('Configuración lee la nube al mostrarse (para el punto de aviso); oculta, no', { skip }, () => {
+  const real = m.React.useEffect;
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => (calls.push(url), { ok: true, json: async () => ({ enabled: false }) });
+  let effects = [];
+  m.React.useEffect = (fn, deps) => effects.push({ fn, deps });
+  try {
+    for (const visible of [false, true]) {
+      effects = [];
+      m.clearViewCache();
+      S({ visible });
+      effects.filter((e) => e.deps?.[1]?.load).forEach((e) => e.fn());
+      assert.deepEqual(calls, visible ? ['/api/cloud'] : []);
+    }
+  } finally {
+    m.React.useEffect = real;
+    globalThis.fetch = realFetch;
+  }
+});

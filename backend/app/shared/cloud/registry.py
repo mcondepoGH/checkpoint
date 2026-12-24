@@ -3,7 +3,6 @@
 Vale solo para un servicio, un contenedor y un id de hub. Es prescindible: si falta, está dañado o es de otro destino,
 se rehace con `rebuild` a partir del listado de la nube."""
 
-import hashlib
 import json
 import os
 import threading
@@ -14,7 +13,6 @@ from typing import Iterable, Optional
 
 from app.shared.cloud import index
 from app.shared.cloud.client import RemoteObject
-from app.shared.cloud.settings import CloudSettings
 from app.shared.sync.trash import plain_name
 from app.shared.sync.versions import VERSION_RE
 from app.shared.time import iso_z
@@ -24,29 +22,27 @@ FORMAT = 1
 _lock = threading.Lock()  # en Windows no se puede reemplazar un fichero que otro hilo está leyendo
 
 
-def current_key(game: str) -> str:
-    return f"current/{game}.zip"
-
-
-def version_key(game: str, version: str, source: str) -> str:
-    return f"versions/{game}/{version}/{source}.zip"
-
-
 @dataclass
 class Registry:
     """Las claves son relativas a `<hub>/`."""
 
     target: str
-    # {clave: {"size"} y, si lo subió este hub: "hash" del contenido, "etag" y "sig" (huella barata) de la actual}
+    # {clave: {"size"} y, si lo subió este hub: "hash" del contenido, "etag" y "sig" (huella barata) de la actual}.
+    # Con "redo" sigue ocupando sitio en la nube, pero ya no vale como copia subida
     copies: "dict[str, dict]" = field(default_factory=dict)
     index: Optional[dict] = None  # el índice tal como está en la nube
     rescued: "dict[str, str]" = field(default_factory=dict)  # {clave: etag desconocido ya guardado como versión}
     stale: "dict[str, str]" = field(default_factory=dict)  # {clave: versión vigente}: quedan ocultas por limpiar
     last_upload: Optional[str] = None
 
+    def has(self, key: str) -> bool:
+        """¿Está subida esa copia?"""
+        return key in self.copies and not self.copies[key].get("redo")
 
-def target(s: CloudSettings) -> str:
-    return hashlib.sha256("\0".join((s.endpoint, s.bucket, s.hub_id)).encode()).hexdigest()
+    def redo(self, key: str) -> None:
+        """Lo que haya en la nube en esa clave deja de valer: si la copia está en local, hay que volver a subirla."""
+        if key in self.copies:
+            self.copies[key] = {"size": self.copies[key]["size"], "redo": True}
 
 
 def load(data_dir: Path, wanted: str) -> Optional[Registry]:
@@ -79,7 +75,8 @@ def save(data_dir: Path, reg: Registry) -> None:
         os.replace(tmp, d / FILE)
 
 
-def _is_copy(rel: str) -> bool:
+def is_copy(rel: str) -> bool:
+    """¿Es la clave (relativa a `<hub>/`) de una copia?"""
     if not rel.endswith(".zip"):
         return False
     kind, *parts = rel.removesuffix(".zip").split("/")
@@ -96,7 +93,7 @@ def rebuild(wanted: str, prefix: str, objects: Iterable[RemoteObject]) -> Regist
     dates: "list[datetime]" = []
     for o in objects:
         rel = o.key.removeprefix(prefix)
-        if _is_copy(rel):
+        if is_copy(rel):
             reg.copies[rel] = {"size": o.size}
             if o.modified:
                 dates.append(o.modified)

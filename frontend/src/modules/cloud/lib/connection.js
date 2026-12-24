@@ -4,7 +4,7 @@ import { cachedAction } from '#src/shared/lib/viewCache.js';
 import { putConnection, testCloud } from '../api/cloud.js';
 import { bodyOf, formOf } from './cloud.js';
 
-async function run(kind, { onBusy, setMsg }, fn) {
+export async function run(kind, { onBusy, setMsg }, fn) {
   onBusy(kind);
   setMsg(null);
   try {
@@ -35,4 +35,11 @@ export const focusPending = (pending, k) => (el) => {
   if (!el || pending.current !== k) return;
   pending.current = null;
   el.focus();
+};
+
+// El botón con el foco (`held`, un ref) desaparece: el foco va a su tarjeta y no al body, salvo que ya esté en otro sitio.
+export const rescueFocus = (held, card, doc) => {
+  if (!held.current) return;
+  held.current = false;
+  if (!doc.activeElement || doc.activeElement === doc.body) card?.focus({ preventScroll: true });
 };

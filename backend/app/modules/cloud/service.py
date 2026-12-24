@@ -1,6 +1,9 @@
 """Conexión de «Copias en la nube»: estado, probar, guardar, activar, reintentar y política al borrar. Las claves nunca salen."""
 
-from app.shared.cloud import client, settings
+from pathlib import Path
+
+from app.core import settings as core
+from app.shared.cloud import client, queue, settings
 from app.shared.cloud.worker import CloudWorker
 
 _MAX_KEY = 256
@@ -93,4 +96,7 @@ def set_on_delete(worker: CloudWorker, body: dict) -> dict:
     on_delete = body.get("on_delete")
     if on_delete not in settings.ON_DELETE:
         raise _invalid()
-    return _state(worker, settings.update(on_delete=on_delete))
+    s = settings.update(on_delete=on_delete)
+    if on_delete == "keep":  # volver a «delete» no debe ejecutar los borrados de antes
+        queue.forget_deletions(Path(core.DATA_DIR))
+    return _state(worker, s)

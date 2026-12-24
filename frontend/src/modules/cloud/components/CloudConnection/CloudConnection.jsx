@@ -5,6 +5,7 @@ import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Field from '#src/shared/ui/Field/Field.jsx';
 import Input from '#src/shared/ui/Input/Input.jsx';
+import { blockable } from '#src/modules/cloud/lib/blockable.js';
 import { asksKeys, cancelChange, formOf, isComplete, isDirty, rebase } from '#src/modules/cloud/lib/cloud.js';
 import { focusPending, saveConnection, testConnection } from '#src/modules/cloud/lib/connection.js';
 
@@ -15,9 +16,9 @@ export function ConnectionForm({ saved, form, onForm, busy, msg, onTest, onSave 
   const ready = !busy && isComplete(form, saved);
   const set = (k, v) => onForm({ ...form, [k]: v });
   const saving = busy === 'save';
-  const pending = useRef(null); // clave que se acaba de pedir con «Cambiar»
+  const pending = useRef(null); // a dónde va el foco: la clave pedida con «Cambiar» o, si su campo desaparece, ese botón
   const text = (k, label) => (
-    <Field label={t(label)}>{(p) => <Input {...p} disabled={saving} value={form[k]} onChange={(e) => set(k, e.target.value)} />}</Field>
+    <Field label={t(label)}>{(p) => <Input {...p} readOnly={saving} value={form[k]} onChange={(e) => set(k, e.target.value)} />}</Field>
   );
   const key = (k, label, props) => {
     const chosen = !asks && form[`change_${k}`]; // escribe porque pulsó «Cambiar», no porque la dirección lo obligue
@@ -25,17 +26,32 @@ export function ConnectionForm({ saved, form, onForm, busy, msg, onTest, onSave 
       return (
         <Field label={t(label)}>
           {(p) => (
-            <div className="row">
+            /* Con el foco aquí, si el campo se va (cancelar o guardado), pasa a «Cambiar». */
+            <div
+              className="row"
+              onFocus={() => (pending.current = `change_${k}`)}
+              onBlur={(e) => {
+                if (e.target.ownerDocument.activeElement !== e.target) pending.current = null;
+              }}
+            >
               <Input
                 {...p}
                 {...props}
                 ref={focusPending(pending, k)}
-                disabled={saving}
+                readOnly={saving}
                 value={form[k]}
                 onChange={(e) => set(k, e.target.value)}
               />
               {chosen && (
-                <Button disabled={saving} aria-describedby={p.id} onClick={() => onForm(cancelChange(form, k))}>
+                <Button
+                  aria-describedby={p.id}
+                  {...blockable(saving, {
+                    onClick: () => {
+                      pending.current = `change_${k}`;
+                      onForm(cancelChange(form, k));
+                    },
+                  })}
+                >
                   {t('common.cancel')}
                 </Button>
               )}
@@ -51,12 +67,14 @@ export function ConnectionForm({ saved, form, onForm, busy, msg, onTest, onSave 
         <div className="row">
           {t('cloud.saved')}
           <Button
-            disabled={saving}
+            ref={focusPending(pending, `change_${k}`)}
             aria-describedby={`cloud-${k}`}
-            onClick={() => {
-              pending.current = k;
-              set(`change_${k}`, true);
-            }}
+            {...blockable(saving, {
+              onClick: () => {
+                pending.current = k;
+                set(`change_${k}`, true);
+              },
+            })}
           >
             {t('cloud.change')}
           </Button>
@@ -82,10 +100,8 @@ export function ConnectionForm({ saved, form, onForm, busy, msg, onTest, onSave 
         {msg && <Alert variant={msg.kind}>{errText(msg.body)}</Alert>}
       </div>
       <div className="row end">
-        <Button disabled={!ready} onClick={onTest}>
-          {busy === 'test' ? t('device.testing') : t('cloud.test')}
-        </Button>
-        <Button variant="primary" disabled={!ready || !isDirty(form, saved)} onClick={onSave}>
+        <Button {...blockable(!ready, { onClick: onTest })}>{busy === 'test' ? t('device.testing') : t('cloud.test')}</Button>
+        <Button variant="primary" {...blockable(!ready || !isDirty(form, saved), { onClick: onSave })}>
           {busy === 'save' ? t('save.saving') : t('common.save')}
         </Button>
       </div>

@@ -1,11 +1,14 @@
-"""Sube a la nube, en un hilo propio, cada versión guardada y la partida actual de cada juego.
+"""Sube a la nube, en un hilo propio, cada versión guardada y la partida actual de cada juego, y borra de ella las copias
+que se borran en local a propósito.
 
 Funciona por comparación: lo que hay en `hub/` y `versions/` contra el registro de lo subido (`registry`). Las marcas de
 `queue` dicen qué juegos mirar enseguida; un repaso completo al arrancar, al activar y cada hora recoge el resto.
 
-Reglas que no se pueden romper: nunca borra nada de la nube, salvo las versiones ocultas de la clave que acaba de
-reemplazar; una partida actual desconocida se guarda como versión antes de reemplazarla; y un fallo de la nube no llega
-nunca a una sincronización: mientras se copia un juego se tiene su lock, pero se cede en cuanto otro lo pide."""
+Reglas que no se pueden romper: solo borra de la nube las versiones ocultas de la clave que acaba de reemplazar y las
+copias con un aviso de borrado en `queue`, nunca por comparar (unos datos sin montar no son un borrado); nunca borra la
+última copia de algo que no se ha borrado a propósito (ante la duda, sobra una copia); una partida actual desconocida se
+guarda como versión antes de reemplazarla; y un fallo de la nube no llega nunca a una sincronización: mientras se copia
+un juego se tiene su lock, pero se cede en cuanto otro lo pide."""
 
 import logging
 import os
@@ -13,7 +16,7 @@ import shutil
 import threading
 import time
 import uuid
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -23,7 +26,7 @@ from app.core import settings as core
 from app.shared.cloud import archive, index, queue, registry, settings
 from app.shared.cloud.client import CloudClient, CloudError, Connection, Stored
 from app.shared.config.models import Config
-from app.shared.sync import locking
+from app.shared.sync import locking, trash
 from app.shared.sync.trash import plain_name
 from app.shared.sync.versions import VERSION_RE, _version_key
 from app.shared.time import iso_z, utcnow
@@ -34,6 +37,7 @@ POLL = 30  # s entre miradas a la cola, y sin tocar un juego cuyo lock se ha ced
 SWEEP = 3600  # s entre repasos completos
 RETRY_FIRST, RETRY_MAX = 60, 3600  # s
 STOP_WAIT = 3  # s que se espera al hilo al parar
+DELETES = "delete/"  # delante de la clave, en los fallos al borrar
 FREE_MARGIN = 100 << 20  # bytes que deben quedar libres además de la copia y su zip
 # Fallos que afectan a todo: seguir con otra copia daría lo mismo
 _GENERAL = {
@@ -184,7 +188,7 @@ class CloudWorker:
     def status(self, s: settings.CloudSettings) -> dict:
         """Estado para la API, sin tocar la red ni recorrer las partidas. «idle» es que está todo subido: antes del
         primer repaso, con avisos sin recoger o con copias aplazadas es «uploading»."""
-        reg = registry.load(self._data, registry.target(s))
+        reg = registry.load(self._data, s.target)
         copies = reg.copies.values() if reg else ()
         out = {
             "state": "off" if s.configured else "unconfigured",
@@ -237,7 +241,7 @@ class CloudWorker:
         return True
 
     def _pass(self, s: settings.CloudSettings, epoch: int) -> None:
-        target = registry.target(s)
+        target = s.target
         with self._lock:
             if self._target != target:
                 self._forget(target)
@@ -255,6 +259,7 @@ class CloudWorker:
         if self._collect(reg):
             for key in list(reg.stale):
                 self._clean(cloud, s, reg, key)
+        self._delete_pending(cloud, s, epoch, reg)  # antes de subir: puede ser lo que haga sitio
         if not self._attempt(s, epoch, index.FILE, lambda: self._send_index(cloud, s, reg)):
             return
         tried: "set[str]" = set()
@@ -301,11 +306,15 @@ class CloudWorker:
         return True
 
     def _failure(self, s: settings.CloudSettings, epoch: int, key: str, e: Exception) -> bool:
-        """Apunta el fallo y su espera. False si afecta a todo (sin `key`: no se llegó a ninguna copia)."""
+        """Apunta el fallo y su espera. False si afecta a todo (sin `key`: no se llegó a ninguna copia). Uno al borrar
+        afecta como mucho a los demás borrados: sin permiso para borrar se puede seguir subiendo."""
         if not self._current(s):
             return False  # parada, desactivada o con otra conexión: la subida se abortó, no falló
         code, params = _describe(e)
-        general = not key or code in _GENERAL
+        common = not key or code in _GENERAL
+        general = common and not key.startswith(DELETES)
+        if common and not general:
+            key = DELETES
         with self._lock:
             if self._epoch != epoch:
                 return True
@@ -318,7 +327,7 @@ class CloudWorker:
             else:
                 self._failed[key] = failure
         log.warning("nube: %s %s; se reintenta en %d s", code, params.get("reason", ""), _wait(attempts))
-        return not general
+        return not common
 
     def _hold(self, game: str) -> None:
         with self._lock:
@@ -379,7 +388,7 @@ class CloudWorker:
                 self._plans.pop(game, None)
                 if plan:
                     self._plans[game] = plan
-                gone = {game, registry.current_key(game)} - {i.key for i in plan}
+                gone = {game, queue.current_key(game)} - {i.key for i in plan}
                 old = f"versions/{game}/"
                 gone |= {k for k in self._failed if k.startswith(old)} - {i.key for i in plan}
                 for key in gone:
@@ -401,7 +410,7 @@ class CloudWorker:
             return []
         items = []
         with locking.yielding(self._data / "locks" / f"{game}.lock") as check:
-            key = registry.current_key(game)
+            key = queue.current_key(game)
             sig = _hub_signature(hub, check) if _is_real_dir(hub) else None
             if sig and reg.copies.get(key, {}).get("sig") != sig:
                 items.append(_Item(key, game, hub))
@@ -409,8 +418,8 @@ class CloudWorker:
                 if not VERSION_RE.match(vdir.name):
                     continue
                 for src in _subdirs(vdir):
-                    key = registry.version_key(game, vdir.name, src.name)
-                    if key not in reg.copies and archive.signature(src, check):
+                    key = queue.version_key(game, vdir.name, src.name)
+                    if not reg.has(key) and archive.signature(src, check):
                         items.append(_Item(key, game, src, vdir.name))
         return items
 
@@ -424,6 +433,133 @@ class CloudWorker:
             items.sort(key=lambda i: _version_key(i.version), reverse=True)
             return min(items, key=lambda i: (self._blamed.get(i.key, 0), bool(i.version)), default=None)
 
+    # --- borrar ---
+
+    def _delete_pending(
+        self, cloud: CloudClient, s: settings.CloudSettings, epoch: int, reg: registry.Registry
+    ) -> None:
+        pending = queue.deletions(self._data)
+        alive = {DELETES + d.key for d in pending} | ({DELETES} if pending else set())
+        with self._lock:
+            for key in [k for k in self._failed if k.startswith(DELETES) and k not in alive]:
+                del self._failed[key]
+            failed = self._failed.get(DELETES)
+        if failed and self._clock() < failed.at:
+            return
+        for d in pending:
+            if not self._current(s):
+                return
+            if not self._attempt(s, epoch, DELETES + d.key, partial(self._delete, cloud, s, reg, d.path)):
+                return
+        with self._lock:
+            self._failed.pop(DELETES, None)
+
+    def _delete(self, cloud: CloudClient, s: settings.CloudSettings, reg: registry.Registry, notice: Path) -> None:
+        """Borra de la nube la copia de un aviso, lo descarta si ya no procede o lo deja para otra pasada."""
+        d = queue.read_deletion(notice)  # el borrado de otra copia de esta pasada puede haberlo cambiado
+        if d is None:
+            return
+        valid = registry.is_copy(d.key) and (not d.new or registry.is_copy(d.new)) and d.key != d.new
+        # Lo pensado para otro destino no se borra en este
+        if not valid or d.target != s.target or settings.load().on_delete != "delete":
+            queue.drop(d)
+            return
+        # Lo reubicado está a salvo si consta su clave nueva: da igual que la papelera guarde otra copia con la antigua
+        if self._kept(d.key, in_trash=not d.new):
+            for key in filter(None, (d.key, "" if d.ready else d.new)):  # pueden tener otro contenido que en la nube
+                reg.redo(key)
+                self._mark_dirty(key)
+            registry.save(self._data, reg)
+            queue.drop(d)
+            return
+        others = [o for o in queue.deletions(self._data) if o.path != d.path]
+        if d.new:
+            if not d.ready:
+                # Lo que hubiera ya en la nube con ese nombre puede ser otra copia: no vale como confirmación
+                reg.redo(d.new)
+                registry.save(self._data, reg)
+                d = replace(d, ready=True)
+                queue.rewrite(d)
+                self._mark_dirty(d.new)
+            if not reg.has(d.new):
+                if self._lost(d, others, reg):
+                    self._keep_old(reg, d)
+                return
+            old = cloud.stat(f"{s.hub_id}/{d.key}")
+            if old and (not old.digest or old.digest != reg.copies[d.new].get("hash")):
+                self._keep_old(reg, d)  # lo subido con la clave nueva no es esta copia: puede ser la única
+                return
+        elif any(o.key == d.key and o.new for o in others):
+            queue.drop(d)  # lo que hay ahora en la nube con esa clave puede ser lo reubicado: decide su aviso
+            return
+        if queue.read_deletion(notice) is None:
+            return  # se ha elegido conservarlas entretanto
+        for o in others:  # quien esperaba a que se subiera esta copia
+            if o.new != d.key:
+                continue
+            # La partida actual cambia de contenido: la que había en la nube pudo no ser la que se reubicó y se borra
+            if d.new or not o.key.startswith("current/") or self._same(cloud, s, o.key, d.key):
+                queue.rewrite(replace(o, new=d.new, ready=d.ready))
+            else:
+                self._keep_old(reg, o)
+        # Antes de borrar: si la copia vuelve a aparecer entretanto, o el hub se para a medias, se vuelve a subir
+        reg.redo(d.key)
+        registry.save(self._data, reg)
+        self._mark_dirty(d.key)
+        cloud.delete(f"{s.hub_id}/{d.key}")
+        for known in (reg.copies, reg.stale, reg.rescued):
+            known.pop(d.key, None)
+        registry.save(self._data, reg)
+        queue.drop(d)
+
+    @staticmethod
+    def _same(cloud: CloudClient, s: settings.CloudSettings, *keys: str) -> bool:
+        """¿Consta que esas copias de la nube tienen el mismo contenido?"""
+        found = [cloud.stat(f"{s.hub_id}/{k}") for k in keys]
+        return len({o.digest if o else "" for o in found}) == 1 and bool(found[0] and found[0].digest)
+
+    def _keep_old(self, reg: registry.Registry, d: queue.Deletion) -> None:
+        """Descarta el aviso de una copia reubicada: la antigua puede ser la única que queda. Se olvida que la subió
+        este registro, para que otra partida con esa clave la guarde como versión en vez de reemplazarla."""
+        reg.redo(d.key)
+        registry.save(self._data, reg)
+        queue.drop(d)
+
+    def _lost(self, d: queue.Deletion, others: "list[queue.Deletion]", reg: registry.Registry) -> bool:
+        """¿Ha desaparecido sin más la copia reubicada, también de donde se haya vuelto a reubicar? Entonces la antigua
+        es la única que queda. Si se ha borrado a propósito no: su aviso arrastrará a este."""
+        seen, todo = {d.key}, [d.new]
+        while todo:
+            key = todo.pop()
+            if key in seen:
+                continue
+            seen.add(key)
+            if reg.has(key) or self._kept(key):
+                return False
+            for o in others:
+                if o.key == key:
+                    if not o.new:
+                        return False
+                    todo.append(o.new)
+        return True
+
+    def _mark_dirty(self, key: str) -> None:
+        with self._lock:
+            self._dirty.add(key.removesuffix(".zip").split("/")[1])
+
+    def _kept(self, key: str, in_trash: bool = True) -> bool:
+        """¿Sigue esa copia en local o, con `in_trash`, en la papelera sin restaurar? Con los locks: mientras
+        se mueve de un sitio a otro no está en ninguno. LockBusy si el juego está ocupado."""
+        kind, game, *rest = key.removesuffix(".zip").split("/")
+        folders = [self._data / "hub" / game, self._data / "versions" / game]
+        busy = locking.yielding(self._data / "locks" / f"{game}.lock") if any(map(os.path.lexists, folders)) else None
+        with trash.lock, busy or nullcontext():
+            if os.path.lexists(folders[kind == "versions"].joinpath(*rest)):
+                return True
+            return in_trash and any(
+                key in trash.copies_in(e, trash.read_manifest(e)) for e in trash.entries(self._data)
+            )
+
     # --- subir ---
 
     def _rebuild(self, cloud: CloudClient, s: settings.CloudSettings, target: str) -> registry.Registry:
@@ -434,6 +570,10 @@ class CloudWorker:
             with self._temporary() as tmp:
                 cloud.download(prefix + index.FILE, tmp / index.FILE)
                 reg.index = index.parse((tmp / index.FILE).read_bytes())
+        # «Subida» solo dice ya que hay algo con ese nombre. Antes de guardar, por si el hub se para entre medias
+        for d in queue.deletions(self._data):
+            if d.new:
+                queue.rewrite(replace(d, ready=False))
         registry.save(self._data, reg)
         return reg
 
@@ -496,7 +636,9 @@ class CloudWorker:
             key = f"{s.hub_id}/{item.key}"
             remote = cloud.stat(key)
             if remote is None or remote.digest != digest:
-                if remote and remote.etag not in (known.get("etag"), reg.rescued.get(item.key)):
+                # Si se ha reubicado lo que había, es otra partida, aunque lo subiera este registro
+                moved = any(d.key == item.key and d.new for d in queue.deletions(self._data))
+                if remote and remote.etag not in (None if moved else known.get("etag"), reg.rescued.get(item.key)):
                     self._rescue(cloud, s, reg, item, remote)
                 version = cloud.upload(key, packed, digest, cancelled=lambda: not self._current(s))
                 if remote and version:
@@ -524,6 +666,8 @@ class CloudWorker:
         prefix = f"{s.hub_id}/{folder}"
         taken = {o.key.removeprefix(prefix).split("/")[0] for o in cloud.list(prefix)}
         taken |= {k.split("/")[2] for k in reg.copies if k.startswith(folder)}
+        with trash.lock:
+            taken |= trash.reserved_versions(self._data, item.game)
         now = utcnow()
         stamp = min(remote.modified or now, now).astimezone().strftime("%Y-%m-%d_%H%M%S")
         name, n = stamp, 0
@@ -531,7 +675,7 @@ class CloudWorker:
             n += 1
             name = f"{stamp}-{n}"
         source = item.path.name if item.version else "hub"
-        key = registry.version_key(item.game, name, source)
+        key = queue.version_key(item.game, name, source)
         cloud.copy(f"{s.hub_id}/{item.key}", f"{s.hub_id}/{key}")
         saved = self._verified(cloud, f"{s.hub_id}/{key}", remote.size)
         reg.copies[key] = {"size": saved.size, "hash": remote.digest, "etag": saved.etag}

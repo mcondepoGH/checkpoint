@@ -16,15 +16,17 @@
     box-shadow 0.2s,
     border-color 0.2s,
     filter 0.2s;
-  &:hover:not(:disabled) {
+  // aria-disabled: se ve y reacciona como :disabled, pero conserva el foco (la guarda del onClick es cosa de quien lo usa).
+  &:hover:not(:disabled, [aria-disabled='true']) {
     border-color: var(--accent);
     box-shadow: 0 0 14px -2px var(--accent);
     transform: translateY(-1px);
   }
-  &:active:not(:disabled) {
+  &:active:not(:disabled, [aria-disabled='true']) {
     transform: translateY(1px);
   }
-  &:disabled {
+  &:disabled,
+  &[aria-disabled='true'] {
     opacity: 0.55;
     cursor: not-allowed;
   }
@@ -34,11 +36,12 @@
     border-color: transparent;
     text-transform: uppercase;
     font-size: v.$fs-body;
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
       box-shadow: 0 0 22px -2px var(--accent-2);
       filter: brightness(1.1);
     }
-    &:disabled {
+    &:disabled,
+    &[aria-disabled='true'] {
       animation: pulse-glow 1.4s infinite;
       opacity: 0.85;
     }

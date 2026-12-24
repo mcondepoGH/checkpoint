@@ -1,7 +1,8 @@
 // Tarjetas de «Copias en la nube» (estado y conexión): render a HTML sin DOM, y cliente de la API.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bundle } from '../../../../../test/helpers/bundle.mjs';
+import { bundle, readSrc } from '../../../../../test/helpers/bundle.mjs';
+import { byText, findAll } from '../../../../../test/helpers/tree.mjs';
 
 const { mod: m, skip } = await bundle(
   `import React from 'react';
@@ -25,6 +26,8 @@ const form = (saved, over = {}, props = {}, lang = 'es') =>
   render(m.ConnectionForm, { saved, form: { ...m.formOf(saved), ...over }, onForm() {}, onTest() {}, onSave() {}, ...props }, lang);
 const status = (state, props = {}, lang = 'es') => render(m.CloudStatus, { state, onToggle() {}, ...props }, lang);
 const button = (h, label) => new RegExp(`<button[^>]*>${label}</button>`).exec(h)?.[0];
+// Desactivado sin `disabled` nativo: el control conserva el foco.
+const inert = (tag) => tag.includes('aria-disabled="true"') && !/ disabled=/.test(tag);
 
 test('conexión sin configurar: textos aprobados, campos de claves vacíos y botones desactivados', { skip }, () => {
   const h = form(EMPTY);
@@ -41,8 +44,7 @@ test('conexión sin configurar: textos aprobados, campos de claves vacíos y bot
     assert.ok(has(h, s), s);
   assert.match(h, /<input(?=[^>]*type="password")(?=[^>]*autoComplete="new-password")[^>]*>/i);
   assert.ok(!has(h, 'Guardada'));
-  assert.match(button(h, 'Probar conexión'), /disabled/);
-  assert.match(button(h, 'Guardar'), /disabled/);
+  assert.ok(inert(button(h, 'Probar conexión')) && inert(button(h, 'Guardar')));
   const e = form(EMPTY, {}, {}, 'en');
   for (const s of ['Service address', 'Bucket', 'Access key', 'Secret key', 'Test connection']) assert.ok(has(e, s), s);
 });
@@ -67,18 +69,20 @@ test('«Cambiar» se puede cancelar, salvo si las claves las obliga la direcció
 
 test('mientras se guarda, los campos quedan desactivados; al probar, no', { skip }, () => {
   const inputs = (h) => h.match(/<input[^>]*>/g);
-  assert.ok(inputs(form(EMPTY, {}, { busy: 'save' })).every((i) => i.includes('disabled=""')));
-  assert.ok(inputs(form(EMPTY, {}, { busy: 'test' })).every((i) => !i.includes('disabled=""')));
-  assert.match(button(form(SAVED, {}, { busy: 'save' }), 'Cambiar'), /disabled/);
+  const locked = (i) => / readonly=""/i.test(i) && !/ disabled=/.test(i);
+  assert.ok(inputs(form(EMPTY, {}, { busy: 'save' })).every(locked), 'solo lectura: el campo conserva el foco');
+  assert.ok(inputs(form(EMPTY, {}, { busy: 'test' })).every((i) => !/ (readonly|disabled)=/i.test(i)));
+  assert.ok(inert(button(form(SAVED, {}, { busy: 'save' }), 'Cambiar')));
+  assert.ok(inert(button(form(SAVED, { change_secret_key: true }, { busy: 'save' }), 'Cancelar')));
 });
 
 test('durante la petición: botones desactivados y con texto de espera', { skip }, () => {
   const testing = form(SAVED, { region: 'x' }, { busy: 'test' });
-  assert.match(button(testing, 'Probando…'), /disabled/);
-  assert.match(button(testing, 'Guardar'), /disabled/);
+  assert.ok(inert(button(testing, 'Probando…')));
+  assert.ok(inert(button(testing, 'Guardar')));
   const saving = form(SAVED, { region: 'x' }, { busy: 'save' });
-  assert.match(button(saving, 'Guardando…'), /disabled/);
-  assert.match(button(saving, 'Probar conexión'), /disabled/);
+  assert.ok(inert(button(saving, 'Guardando…')));
+  assert.ok(inert(button(saving, 'Probar conexión')));
 });
 
 test('resultado junto al formulario: éxito y error por código', { skip }, () => {
@@ -113,7 +117,7 @@ test('estado: insignia, interruptor y aviso al desactivarla', { skip }, () => {
   assert.ok(has(stopped, '142 copias'), 'apagada: los recuentos siguen siendo los de la nube');
   const up = status(on());
   assert.ok(has(up, 'class="badge ok"') && has(up, 'Al día') && /<input[^>]*checked=""/.test(up));
-  assert.match(status(off(), { busy: true }), /<input[^>]*disabled=""/);
+  assert.ok(inert(/<input[^>]*>/.exec(status(off(), { busy: true }))[0]), 'interruptor ocupado');
   assert.ok(has(status(off(), { error: { code: 'err.cloud.not_configured' } }), 'class="alert error"'));
 });
 
@@ -140,7 +144,9 @@ test('con errores: pendientes, motivo traducido y «Reintentar ahora»', { skip 
   assert.ok(has(h, '2 copias sin subir. Siguen guardadas en el hub y se reintentará solo.'));
   assert.ok(has(h, 'Motivo: No se puede conectar con el servicio.'));
   assert.ok(!/disabled/.test(button(h, 'Reintentar ahora')));
-  assert.match(button(status(bad, { busy: true, onRetry() {} }), 'Reintentar ahora'), /disabled/);
+  const waiting = button(status(bad, { busy: true, onRetry() {} }), 'Reintentar ahora');
+  assert.match(waiting, /aria-disabled="true"/);
+  assert.doesNotMatch(waiting, / disabled=/, 'sin disabled nativo: el botón conserva el foco');
   assert.ok(!has(status(on({ state: 'error', error: { code: 'err.cloud.unreachable' } })), 'sin subir'));
   for (const [code, es, en] of [
     ['no_local_space', 'No hay espacio libre en el hub para preparar la copia.', 'The hub has no free space to prepare the copy.'],
@@ -171,4 +177,175 @@ test('cliente: estado, prueba, guardado y activación', { skip }, async () => {
     ['/api/cloud/enabled', 'PUT', JSON.stringify({ enabled: true })],
     ['/api/cloud/retry', 'POST', undefined],
   ]);
+});
+
+test('estado: región role=status siempre montada con el texto del estado, sin el progreso', { skip }, () => {
+  const region = (h) => /<div role="status"><span class="badge[^"]*">([^<]*)<\/span><\/div>/.exec(h)?.[1];
+  assert.equal(region(status(NONE)), 'Sin configurar');
+  assert.equal(region(status(off())), 'Desactivada');
+  assert.equal(region(status(on({ state: 'uploading', done: 3, total: 8 }))), 'Subiendo');
+});
+
+// Llama al componente como función dentro de un render con hooks; `steps` son pasadas sucesivas (re-render por estado).
+const drive = (steps) => {
+  const Probe = () => {
+    const [step, setStep] = m.React.useState(0);
+    const [values, setValues] = m.React.useState(() => ({ ...m.formOf(SAVED), change_secret_key: true }));
+    steps[step]({ values, setValues });
+    if (step < steps.length - 1) setStep(step + 1);
+    return null;
+  };
+  render(Probe, {});
+};
+const connectionForm = (values, onForm, over = {}) =>
+  m.ConnectionForm({ saved: SAVED, form: values, onForm, busy: '', onTest() {}, onSave() {}, ...over });
+const changeButtons = (tree) => findAll(tree, (n) => n.props?.children === 'Cambiar');
+
+test('«Cambiar» pide la clave; «Cancelar» la devuelve y el foco vuelve a su «Cambiar»', { skip }, () => {
+  const focused = [];
+  const focus = (name) => ({ focus: () => focused.push(name) });
+  let after;
+  drive([
+    ({ values, setValues }) => byText(connectionForm(values, setValues), 'Cancelar').props.onClick(),
+    ({ values, setValues }) => {
+      after = values;
+      const buttons = changeButtons(connectionForm(values, setValues));
+      for (const b of buttons) b.ref?.(focus(b.props['aria-describedby']));
+    },
+  ]);
+  assert.ok(!after.change_secret_key);
+  assert.deepEqual(focused, ['cloud-secret_key']);
+  const changed = [];
+  drive([({ setValues }) => changeButtons(connectionForm(m.formOf(SAVED), (v) => changed.push(v)))[0].props.onClick(setValues)]);
+  assert.equal(changed[0].change_access_key, true);
+});
+
+test('«Reintentar ahora» llama a onRetry', { skip }, () => {
+  let calls = 0;
+  const Probe = () => {
+    const tree = m.CloudStatus({ state: on({ state: 'error' }), onToggle() {}, onRetry: () => (calls += 1) });
+    byText(tree, 'Reintentar ahora').props.onClick();
+    return null;
+  };
+  render(Probe, {});
+  assert.equal(calls, 1);
+});
+
+test('ocupado, «Reintentar ahora» no envía nada', { skip }, () => {
+  let calls = 0;
+  const Probe = () => {
+    const tree = m.CloudStatus({ state: on({ state: 'error' }), busy: true, onToggle() {}, onRetry: () => (calls += 1) });
+    byText(tree, 'Reintentar ahora').props.onClick();
+    return null;
+  };
+  render(Probe, {});
+  assert.equal(calls, 0);
+});
+
+test('un botón con aria-disabled se ve como uno desactivado y no reacciona al puntero', () => {
+  const scss = readSrc('shared', 'ui', 'Button', '_button.scss');
+  assert.equal((scss.match(/&:disabled,\s*&\[aria-disabled='true'\] \{/g) || []).length, 2, 'base y primary');
+  assert.match(scss, /&:hover:not\(:disabled, \[aria-disabled='true'\]\)/);
+});
+
+// El foco que tenía el botón: efectos capturados y ejecutados a mano sobre un document de mentira.
+const retryGone = ({ focus, elsewhere = false, blur }) => {
+  const real = m.React.useEffect;
+  const focused = [];
+  let effects = [];
+  m.React.useEffect = (fn) => effects.push(fn);
+  const body = {};
+  globalThis.document = { body, activeElement: elsewhere ? {} : body };
+  try {
+    const Probe = () => {
+      const [step, setStep] = m.React.useState(0);
+      effects = [];
+      const tree = m.CloudStatus({ state: on({ state: step ? 'uploading' : 'error' }), onToggle() {}, onRetry() {} });
+      tree.ref.current = { focus: () => focused.push(tree.props.tabIndex) };
+      if (!step) {
+        const retry = byText(tree, 'Reintentar ahora');
+        if (focus) retry.props.onFocus();
+        if (blur) {
+          // Salir del botón lo deja fuera de activeElement; si solo lo pierde la ventana, sigue siéndolo.
+          const target = { ownerDocument: {} };
+          target.ownerDocument.activeElement = blur === 'ventana' ? target : body;
+          retry.props.onBlur({ target });
+        }
+        setStep(1);
+      }
+      return null;
+    };
+    render(Probe, {});
+    effects.forEach((f) => f());
+  } finally {
+    m.React.useEffect = real;
+    delete globalThis.document;
+  }
+  return focused;
+};
+
+test('al desaparecer «Reintentar ahora» con el foco, va a la tarjeta; sin él o movido a otro sitio, no', { skip }, () => {
+  assert.deepEqual(retryGone({ focus: true }), [-1]);
+  assert.deepEqual(retryGone({ focus: false }), []);
+  assert.deepEqual(retryGone({ focus: true, elsewhere: true }), []);
+});
+
+test('tras salir del botón no se roba el foco; si solo lo pierde la ventana, el rescate sigue', { skip }, () => {
+  assert.deepEqual(retryGone({ focus: true, blur: 'fuera' }), []);
+  assert.deepEqual(retryGone({ focus: true, blur: 'ventana' }), [-1]);
+});
+
+test('desactivados: probar, guardar, «Cambiar», «Cancelar» y el interruptor no hacen nada', { skip }, () => {
+  const seen = [];
+  const Probe = () => {
+    const note = (x) => () => seen.push(x);
+    const incomplete = m.ConnectionForm({
+      saved: EMPTY,
+      form: m.formOf(EMPTY),
+      onForm: note('form'),
+      busy: '',
+      onTest: note('test'),
+      onSave: note('save'),
+    });
+    byText(incomplete, 'Probar conexión').props.onClick();
+    byText(incomplete, 'Guardar').props.onClick();
+    const busy = connectionForm({ ...m.formOf(SAVED), change_secret_key: true }, note('form'), { busy: 'save' });
+    byText(busy, 'Cancelar').props.onClick();
+    changeButtons(busy)[0].props.onClick();
+    const card = m.CloudStatus({ state: off(), busy: true, onToggle: note('toggle'), onRetry() {} });
+    findAll(card, (n) => n.props?.checked !== undefined)[0].props.onChange({ target: { checked: true } });
+    return null;
+  };
+  render(Probe, {});
+  assert.deepEqual(seen, []);
+});
+
+test('Enter no envía: la tarjeta no es un formulario', { skip }, () => {
+  assert.ok(!has(form(EMPTY), '<form'));
+});
+
+// Guardar con el foco en una clave (o en su «Cancelar»): al volver «Cambiar», lo recibe.
+const keyReplaced = (leave) => {
+  const focused = [];
+  const rows = (tree) => findAll(tree, (n) => n.props?.className === 'row' && n.props.onFocus);
+  drive([
+    ({ values, setValues }) => {
+      const [row] = rows(connectionForm(values, setValues));
+      row.props.onFocus();
+      if (leave) {
+        const target = { ownerDocument: { activeElement: null } };
+        row.props.onBlur({ target });
+      }
+      setValues(m.formOf(SAVED));
+    },
+    ({ values, setValues }) => {
+      for (const b of changeButtons(connectionForm(values, setValues))) b.ref?.({ focus: () => focused.push(b.props['aria-describedby']) });
+    },
+  ]);
+  return focused;
+};
+
+test('al sustituirse el campo que tenía el foco, va a su «Cambiar»; si ya había salido, no', { skip }, () => {
+  assert.deepEqual(keyReplaced(false), ['cloud-secret_key']);
+  assert.deepEqual(keyReplaced(true), []);
 });

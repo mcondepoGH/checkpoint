@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Union
 
+from app.shared.cloud import queue as cloud_queue
 from app.shared.sync.fingerprint import tree_stats
 
 VERSION_RE = re.compile(
@@ -91,6 +92,21 @@ def current_state(data_dir: Path, game: str) -> Optional[dict]:
     return {"id": f"{mt}-{files}-{size}", "mtime": _fmt(mt), "files": files, "size": size}
 
 
+def has_files(path: Path) -> bool:
+    """¿Es una carpeta real con algún fichero? Sin él no hay copia que guardar en la nube."""
+    if path.is_symlink():
+        return False
+    return any(not os.path.islink(os.path.join(d, f)) for d, _, files in os.walk(path) for f in files)
+
+
+def cloud_keys(game: str, version: str, vdir: Path) -> List[str]:
+    """Claves en la nube de las copias que hay en la carpeta `vdir` de una versión."""
+    try:
+        return [cloud_queue.version_key(game, version, s.name) for s in sorted(vdir.iterdir()) if has_files(s)]
+    except OSError:
+        return []
+
+
 def prune_versions(
     data_dir: Path, game: str, keep: int, log=lambda m: None, protect: Union[str, Iterable[str], None] = None
 ) -> List[str]:
@@ -113,19 +129,23 @@ def prune_versions(
         key=lambda d: _version_key(d.name),
     )
     done: List[str] = []
+    gone: List[str] = []
     left = len(dirs)
     for d in dirs:  # de la más antigua a la más reciente; si un borrado falla se sigue con la siguiente
         if left <= keep:
             break
         if d.name in protected or d.resolve().parent != base:
             continue
+        keys = cloud_keys(game, d.name, d)
         try:
             shutil.rmtree(d)
         except OSError as e:
             log(f"no se pudo eliminar la versión {d.name}: {e}")
             continue
         done.append(d.name)
+        gone += keys
         left -= 1
+    cloud_queue.delete(data_dir, gone)
     if done:
         log(f"poda (máx. {keep}): eliminadas {len(done)} versiones antiguas: {', '.join(done)}")
     if left > keep:

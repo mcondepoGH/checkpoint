@@ -19,6 +19,10 @@
   .row {
     align-items: center;
   }
+  input[readonly] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
   .field .row {
     flex-wrap: nowrap;
     input {

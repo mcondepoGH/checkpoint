@@ -138,3 +138,93 @@ test('sondeo: solo con la pestaña abierta y a la vista, y se para al soltarlo',
   stop();
   assert.equal(run.length, 0);
 });
+
+const failing = (states) => {
+  let reads = 0;
+  return make({
+    getCloud: async () => states[Math.min(reads++, states.length - 1)],
+    retryCloud: async () => {
+      throw { code: 'err.cloud.unreachable' };
+    },
+  });
+};
+
+const at = (s, on = ON) => ({ ...on, status: status(s) });
+
+test('reintento fallido: ni la relectura ni un sondeo sin prueba de arreglo borran el error', async () => {
+  // La relectura ya llega «al día»: aun así no borra lo que acaba de fallar.
+  const store = failing([at('error'), at('idle'), at('uploading'), at('error'), at('idle')]);
+  await store.load();
+  await store.retry();
+  assert.equal(store.get().actionError.code, 'err.cloud.unreachable');
+  for (let i = 0; i < 2; i += 1) {
+    await store.load();
+    assert.ok(store.get().actionError);
+  }
+  await store.load();
+  assert.equal(store.get().actionError, null);
+});
+
+test('activación fallida: el error se va cuando el estado ya es el que se pidió', async () => {
+  let reads = 0;
+  const states = [at('idle'), at('idle'), at('uploading'), at('off', SAVED)];
+  const store = make({
+    getCloud: async () => states[reads++],
+    putEnabled: async () => {
+      throw { code: 'err.cloud.unreachable' };
+    },
+  });
+  await store.load();
+  await store.toggle(false);
+  await store.load();
+  assert.ok(store.get().actionError);
+  await store.load();
+  assert.equal(store.get().actionError, null);
+});
+
+test('la siguiente acción limpia los errores anteriores', async () => {
+  const store = failing([at('error')]);
+  await store.load();
+  await store.retry();
+  store.setPolicyError({ code: 'err.cloud.body_invalid' });
+  store.setBusy('');
+  assert.ok(store.get().actionError && store.get().policyError, 'terminar no borra nada');
+  store.setBusy('test');
+  assert.equal(store.get().actionError, null);
+  assert.equal(store.get().policyError, null);
+});
+
+test('el error de «Al borrar» se limpia al guardar la conexión y al activar o desactivar', async () => {
+  const store = make({ putEnabled: async () => ON });
+  await store.load();
+  store.setPolicyError({ code: 'err.cloud.body_invalid' });
+  store.saved(SAVED);
+  assert.equal(store.get().policyError, null);
+  store.setPolicyError({ code: 'err.cloud.body_invalid' });
+  await store.toggle(true);
+  assert.equal(store.get().policyError, null);
+});
+
+test('el error de una acción se limpia al guardar otra conexión', async () => {
+  const store = failing([{ ...ON, status: status('error') }]);
+  await store.load();
+  await store.retry();
+  assert.ok(store.get().actionError);
+  store.saved(SAVED);
+  assert.equal(store.get().actionError, null);
+});
+
+test('sondeo fallido con el estado ya cargado: se conserva el estado y se avisa', async () => {
+  let fail = false;
+  const store = make({
+    getCloud: async () => {
+      if (fail) throw new Error('sin hub');
+      return SAVED;
+    },
+  });
+  await store.load();
+  fail = true;
+  await store.load();
+  assert.deepEqual(store.get().state, SAVED);
+  assert.equal(store.get().loadError.message, 'sin hub');
+});

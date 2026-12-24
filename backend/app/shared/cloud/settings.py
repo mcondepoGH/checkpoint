@@ -3,6 +3,7 @@ de config-backups. 0600, escritura atómica. Las claves van cifradas con el secr
 
 Un fichero dañado o ilegible es un error (`SettingsError`): nunca se sobrescribe, para no perder el id del hub."""
 
+import hashlib
 import json
 import os
 import secrets
@@ -41,6 +42,11 @@ class CloudSettings:
     @property
     def configured(self) -> bool:
         return bool(self.endpoint and self.bucket and self.access_key and self.secret_key)
+
+    @property
+    def target(self) -> str:
+        """Identifica el destino (servicio, contenedor e id del hub) sin decir cuál es."""
+        return hashlib.sha256("\0".join((self.endpoint, self.bucket, self.hub_id)).encode()).hexdigest()
 
 
 def path() -> Path:
