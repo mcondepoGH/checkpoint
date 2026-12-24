@@ -865,7 +865,10 @@
       "not_configured": "Antes de activarla hay que guardar una conexión.",
       "settings_unreadable": "El hub no puede leer o escribir los ajustes de la nube.",
       "no_local_space": "No hay espacio libre en el hub para preparar la copia.",
-      "copy_failed": "No se ha podido preparar o comprobar una copia: {reason}"
+      "copy_failed": "No se ha podido preparar o comprobar una copia: {reason}",
+      "recover_no_space": "No hay espacio en el hub para recuperar las copias.",
+      "recover_damaged": "Una copia de la nube está dañada y no se ha recuperado.",
+      "recover_busy": "Ya se están recuperando copias."
     },
     "main": {
       "session_required": "sesión requerida",

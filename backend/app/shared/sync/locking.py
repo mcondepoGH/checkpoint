@@ -108,6 +108,7 @@ def yielding(path: Path, backend: Optional[str] = None):
     path.parent.mkdir(parents=True, exist_ok=True)
     with suppress(OSError):  # una petición vieja; quien siga esperando la repite
         want.unlink()
+    mine = not os.path.lexists(marker)
     for left in range(10, -1, -1):  # antes de tomarlo: nadie puede encontrarlo ocupado y sin marcador
         try:
             marker.touch()
@@ -123,13 +124,15 @@ def yielding(path: Path, backend: Optional[str] = None):
 
     try:
         handle = _try_acquire(path, backend)
+        mine = True
         try:
             yield check
         finally:
             handle.release()
     finally:
-        with suppress(OSError):  # después de soltarlo, por lo mismo
-            marker.unlink()
+        if mine:  # si no, es de otro que está copiando
+            with suppress(OSError):  # después de soltarlo, por lo mismo
+                marker.unlink()
 
 
 def _try_acquire(path: Path, backend: Optional[str]) -> _Handle:

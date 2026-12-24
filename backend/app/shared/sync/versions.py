@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Union
 
-from app.shared.cloud import queue as cloud_queue
+from app.shared.cloud import devices as cloud_devices, pause as cloud_pause, queue as cloud_queue
 from app.shared.sync.fingerprint import tree_stats
 
 VERSION_RE = re.compile(
@@ -28,9 +28,10 @@ def _version_key(name: str):
 def list_versions(data_dir: Path, game: str, names: Optional[Dict[str, str]] = None) -> List[dict]:
     """Versiones guardadas de `game` (id). `names` ({id de origen: nombre}) añade el nombre visible a cada origen y,
     si se pasa, marca `unknown: True` en los orígenes que ya no son un dispositivo de la config (borrado o con el nombre
-    antiguo; `hub` nunca lo es): se siguen pudiendo restaurar al hub."""
+    antiguo; `hub` nunca lo es): se siguen pudiendo restaurar al hub. De los recuperados de otro hub sale su nombre."""
     marks = names is not None
     names = names or {}
+    shown = {**cloud_devices.load(data_dir), **names} if marks else {}
     base = Path(data_dir) / "versions" / game
     out = []
     if base.is_dir():
@@ -42,7 +43,7 @@ def list_versions(data_dir: Path, game: str, names: Optional[Dict[str, str]] = N
                         files, mtime = tree_stats(s)
                         item = {
                             "source": s.name,
-                            "name": names.get(s.name, s.name),
+                            "name": shown.get(s.name, s.name),
                             "files": files,
                             "mtime": _fmt(mtime),
                         }
@@ -114,9 +115,13 @@ def prune_versions(
 
     Orden por el nombre de la versión (no por mtime). Nunca borra `protect` (la recién creada, o un conjunto de nombres, p. ej. las restauradas de la papelera) ni deja
     menos de 1. Solo toca directorios reales dentro de data/versions/<slug>/ (symlinks se ignoran).
-    Devuelve los nombres borrados. El llamador debe tener el lock del juego.
+    Devuelve los nombres borrados. El llamador debe tener el lock del juego. Mientras se recuperan copias de la nube no
+    borra nada: lo hará la siguiente.
     """
     if keep <= 0:
+        return []
+    if cloud_pause.active(data_dir):
+        log(f"poda (máx. {keep}): se deja para después, se están recuperando copias de la nube")
         return []
     protected = {protect} if isinstance(protect, str) else set(protect or ())
     base = Path(data_dir) / "versions" / game

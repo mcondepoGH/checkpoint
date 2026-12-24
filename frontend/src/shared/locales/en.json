@@ -865,7 +865,10 @@
       "not_configured": "Save a connection before turning it on.",
       "settings_unreadable": "The hub cannot read or write the cloud settings.",
       "no_local_space": "The hub has no free space to prepare the copy.",
-      "copy_failed": "A copy could not be prepared or checked: {reason}"
+      "copy_failed": "A copy could not be prepared or checked: {reason}",
+      "recover_no_space": "There is not enough space on the hub to recover the copies.",
+      "recover_damaged": "A cloud copy is damaged and was not recovered.",
+      "recover_busy": "Copies are already being recovered."
     },
     "main": {
       "session_required": "session required",

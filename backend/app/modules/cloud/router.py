@@ -1,6 +1,7 @@
 """API de «Copias en la nube» (solo con sesión). Las claves entran, pero nunca salen de la API ni van a logs."""
 
 import logging
+from typing import Optional
 
 from fastapi import Depends, Request
 from starlette.concurrency import run_in_threadpool
@@ -15,7 +16,7 @@ from app.shared.cloud.settings import SettingsError
 api_log = logging.getLogger("checkpoint.api")
 router = internal_router()
 
-_STATUS = {"err.cloud.body_invalid": 400, "err.cloud.not_configured": 409}
+_STATUS = {"err.cloud.body_invalid": 400, "err.cloud.not_configured": 409, "err.cloud.recover_busy": 409}
 
 
 async def _run(fn, *args):
@@ -30,9 +31,14 @@ async def _run(fn, *args):
         raise ApiError(500, "err.cloud.settings_unreadable") from None
 
 
+async def _state(ctx: AppContext, fn, *args) -> dict:
+    """Lo que devuelve `fn`, que es el estado, con el de la recuperación."""
+    return {**await _run(fn, ctx.cloud, *args), "recovery": ctx.recovery.state()}
+
+
 @router.get("/api/cloud")
 async def get_cloud(ctx: AppContext = Depends(get_ctx)):
-    return await _run(service.public_state, ctx.cloud)
+    return await _state(ctx, service.public_state)
 
 
 @router.post("/api/cloud/test")
@@ -43,19 +49,31 @@ async def test_cloud(request: Request):
 
 @router.put("/api/cloud/connection")
 async def put_connection(request: Request, ctx: AppContext = Depends(get_ctx)):
-    return await _run(service.save_connection, ctx.cloud, await body_json(request))
+    return await _state(ctx, service.save_connection, await body_json(request))
 
 
 @router.put("/api/cloud/enabled")
 async def put_enabled(request: Request, ctx: AppContext = Depends(get_ctx)):
-    return await _run(service.set_enabled, ctx.cloud, await body_json(request))
+    return await _state(ctx, service.set_enabled, await body_json(request))
 
 
 @router.put("/api/cloud/on-delete")
 async def put_on_delete(request: Request, ctx: AppContext = Depends(get_ctx)):
-    return await _run(service.set_on_delete, ctx.cloud, await body_json(request))
+    return await _state(ctx, service.set_on_delete, await body_json(request))
 
 
 @router.post("/api/cloud/retry")
 async def retry_cloud(ctx: AppContext = Depends(get_ctx)):
-    return await _run(service.retry, ctx.cloud)
+    return await _state(ctx, service.retry)
+
+
+@router.get("/api/cloud/recovery")
+async def recovery_plan(hub: Optional[str] = None, ctx: AppContext = Depends(get_ctx)):
+    return await _run(lambda: ctx.recovery.plan(ctx.cfg(), hub))
+
+
+@router.post("/api/cloud/recovery")
+async def recover(request: Request, ctx: AppContext = Depends(get_ctx)):
+    body = await body_json(request)
+    await _run(lambda: ctx.recovery.run(ctx.cfg(), body))
+    return await _state(ctx, service.public_state)

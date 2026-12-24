@@ -52,6 +52,8 @@ def conn(endpoint):
 
 NOTHING = {"count": 0, "size": 0, "last_upload": None, "done": 0, "total": 0, "pending": 0, "error": None}
 
+NO_RECOVERY = {"state": "idle", "done": 0, "total": 0, "damaged": 0, "error": None}
+
 
 def code(r):
     return r.json()["detail"]["code"]
@@ -70,6 +72,8 @@ def stored():
         ("put", "/api/cloud/enabled"),
         ("put", "/api/cloud/on-delete"),
         ("post", "/api/cloud/retry"),
+        ("get", "/api/cloud/recovery"),
+        ("post", "/api/cloud/recovery"),
     ],
 )
 def test_sin_sesion_401(anon, method, path):
@@ -86,6 +90,7 @@ def test_estado_inicial(api):
         "has_keys": False,
         "configured": False,
         "status": {"state": "unconfigured", **NOTHING},
+        "recovery": NO_RECOVERY,
     }
 
 
@@ -110,6 +115,7 @@ def test_guardar_sin_devolver_ni_registrar_las_claves(api, conn, caplog):
         "has_keys": True,
         "configured": True,
         "status": {"state": "off", **NOTHING},
+        "recovery": NO_RECOVERY,
     }
     for text in (r.text, api.get("/api/cloud").text, caplog.text, stored().decode()):
         assert ACCESS not in text and SECRET not in text

@@ -11,7 +11,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Iterator, Optional
 from urllib.parse import urlsplit
 
 import certifi
@@ -34,6 +34,8 @@ _CODES = {
     "err.cloud.forbidden": ("AccessDenied", "AllAccessDisabled"),
     "err.cloud.no_space": ("QuotaExceeded", "XMinioStorageFull", "XMinioAdminBucketQuotaExceeded", "StorageFull"),
 }
+_HUB = re.compile(r"[0-9a-f]{32}")
+_CHUNK = 1 << 20
 _DIGEST = "checkpoint-hash"  # metadato propio con la huella del contenido
 _NO_VERSIONS = ("NotImplemented", "MethodNotAllowed")  # servicios sin versionado (R2)
 
@@ -219,9 +221,42 @@ class CloudClient:
         with _errors():
             self._minio.copy_object(self.bucket, target, CopySource(self.bucket, source))
 
-    def download(self, key: str, path: Path) -> None:
+    def download(
+        self, key: str, path: Path, limit: Optional[int] = None, cancelled: Callable[[], bool] = lambda: False
+    ) -> None:
+        """Como mucho `limit` bytes. Un fallo del disco sale como OSError."""
+        with open(path, "wb") as f:
+            for chunk in self._chunks(key, limit, cancelled):
+                f.write(chunk)
+
+    def read(self, key: str, limit: int) -> bytes:
+        return b"".join(self._chunks(key, limit, lambda: False))
+
+    def _chunks(self, key: str, limit: Optional[int], cancelled: Callable[[], bool]) -> Iterator[bytes]:
         with _errors():
-            self._minio.fget_object(self.bucket, key, str(path))
+            response = self._minio.get_object(self.bucket, key)
+        try:
+            size = 0
+            while True:
+                if cancelled():
+                    raise CloudError("err.cloud.failed", reason="Cancelled")
+                with _errors():
+                    chunk = response.read1(_CHUNK)  # lo que haya llegado: `cancelled` se mira a menudo
+                if not chunk:
+                    return
+                size += len(chunk)
+                if limit is not None and size > limit:
+                    raise CloudError("err.cloud.failed", reason="TooLarge")
+                yield chunk
+        finally:
+            response.close()
+            response.release_conn()
+
+    def hubs(self) -> "list[str]":
+        """Ids de los hubs con algo en el contenedor. No mira dentro: puede haber cosas ajenas."""
+        with _errors():
+            names = [(o.object_name or "").removesuffix("/") for o in self._minio.list_objects(self.bucket) if o.is_dir]
+            return [n for n in names if _HUB.fullmatch(n)]
 
     def list(self, prefix: str) -> "list[RemoteObject]":
         with _errors():

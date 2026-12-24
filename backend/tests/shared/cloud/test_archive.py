@@ -1,5 +1,6 @@
 """Zip de una copia: ida y vuelta exacta y extracción segura de lo que llegue de la nube."""
 
+import errno
 import hashlib
 import json
 import os
@@ -232,6 +233,34 @@ def test_sin_espacio_para_lo_declarado(src, tmp_path, monkeypatch):
     usage = shutil.disk_usage(tmp_path)
     monkeypatch.setattr(archive.shutil, "disk_usage", lambda p: usage._replace(free=100))
     rejected(tmp_path / "s.zip", tmp_path)
+    monkeypatch.setattr(archive.shutil, "disk_usage", lambda p: usage._replace(free=10_000))
+    with pytest.raises(archive.NoSpaceError):  # se distingue de un zip dañado
+        archive.extract(tmp_path / "s.zip", tmp_path / "x", margin=9_000)
+    archive.extract(tmp_path / "s.zip", tmp_path / "x")
+
+
+def test_el_disco_se_llena_al_extraer(src, tmp_path, monkeypatch):
+    archive.pack(src, tmp_path / "s.zip")
+
+    def full(*_args):
+        raise OSError(errno.ENOSPC, "lleno")
+
+    monkeypatch.setattr(archive, "_write", full)
+    with pytest.raises(archive.NoSpaceError):
+        archive.extract(tmp_path / "s.zip", tmp_path / "x")
+    assert not (tmp_path / "x").exists()
+
+
+def test_huella_de_una_carpeta_sin_comprimirla(src, tmp_path):
+    assert archive.digest(src) == archive.pack(src, tmp_path / "s.zip")
+    (tmp_path / "vacia").mkdir()
+    assert archive.digest(tmp_path / "vacia") == ""
+
+    def stop():
+        raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        archive.digest(src, stop)
 
 
 def test_zip_danado(src, tmp_path):

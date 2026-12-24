@@ -445,3 +445,14 @@ def test_quien_copia_retira_el_marcador_despues_de_soltar(tmp_path):
         with locking.yielding(p):
             m.setattr(Path, "unlink", unlink)
     assert seen == [1] and not mark(p).exists()
+
+
+def test_quien_no_consigue_el_lock_no_quita_el_marcador_de_quien_copia(tmp_path):
+    """Dos dispuestos a cederlo (subir a la nube y recuperar de ella): el segundo se va sin dejar al primero ocupado y
+    sin marcador, que haría fallar a una sincronización en vez de esperar."""
+    p = tmp_path / "g.lock"
+    with locking.yielding(p):
+        with pytest.raises(locking.LockBusy), locking.yielding(p):
+            pass
+        assert mark(p).exists()
+    assert not mark(p).exists()

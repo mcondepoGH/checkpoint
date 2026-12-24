@@ -4,6 +4,7 @@ Dentro: `files/<ruta>` y `manifest.json` con la fecha exacta (ns), el tamaño y 
 no se siguen ni se guardan, igual que en la sincronización; las carpetas vacías tampoco. `extract` no se fía de nada:
 el zip viene de fuera."""
 
+import errno
 import hashlib
 import json
 import os
@@ -23,6 +24,7 @@ MANIFEST = "manifest.json"
 _PREFIX = "files/"
 _MAX_MANIFEST = 64 << 20
 _CHUNK = 1 << 20
+FULL = (errno.ENOSPC, errno.EDQUOT)  # disco lleno
 _WINDOWS = os.name == "nt"
 # Lo que Windows no admite o cambia al crear el fichero («a.» acaba siendo «a»; «nul» no es un fichero)
 _WINDOWS_BAD = re.compile(r'[<>:"|?*\x00-\x1f]|[. ]$|^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)', re.IGNORECASE)
@@ -30,6 +32,10 @@ _WINDOWS_BAD = re.compile(r'[<>:"|?*\x00-\x1f]|[. ]$|^(con|prn|aux|nul|com[0-9]|
 
 class ArchiveError(Exception):
     """No se puede comprimir, o el zip no es una copia válida."""
+
+
+class NoSpaceError(ArchiveError):
+    """No cabe en el disco."""
 
 
 def _no_check() -> None:
@@ -78,6 +84,19 @@ def copy_tree(src: Path, dst: Path, check: Callable[[], None] = _no_check) -> No
                 check()
                 out.write(chunk)
         shutil.copystat(path, target)
+
+
+def digest(root: Path, check: Callable[[], None] = _no_check) -> str:
+    """Huella del contenido, la misma que da `pack`; vacía si no hay ningún fichero."""
+    files = []
+    for rel, path, _ in _files(root, check):
+        sha = hashlib.sha256()
+        with open(path, "rb") as f:
+            while chunk := f.read(_CHUNK):
+                check()
+                sha.update(chunk)
+        files.append({"path": rel, "sha256": sha.hexdigest()})
+    return _digest(files)
 
 
 def _check_path(rel) -> str:
@@ -177,9 +196,9 @@ def _write(z: zipfile.ZipFile, rel: str, item: dict, dest: Path) -> None:
     os.utime(target, ns=(item["mtime_ns"], item["mtime_ns"]))
 
 
-def extract(source: Path, dest: Path) -> None:
-    """Extrae en `dest`, que no debe existir, una copia hecha con `pack`. Comprueba rutas, tamaños, espacio libre y
-    sha256; ante cualquier fallo borra `dest` y lanza ArchiveError."""
+def extract(source: Path, dest: Path, margin: int = 0) -> None:
+    """Extrae en `dest`, que no debe existir, una copia hecha con `pack`. Comprueba rutas, tamaños, espacio libre
+    (deben quedar `margin` bytes) y sha256; ante cualquier fallo borra `dest` y lanza ArchiveError."""
     dest = Path(dest)
     try:
         dest.mkdir(parents=True)
@@ -188,12 +207,14 @@ def extract(source: Path, dest: Path) -> None:
     try:
         with zipfile.ZipFile(source) as z:
             files = _manifest(z)
-            if sum(f["size"] for f in files.values()) > shutil.disk_usage(dest).free:
-                raise ArchiveError("no hay espacio libre")
+            if sum(f["size"] for f in files.values()) > shutil.disk_usage(dest).free - margin:
+                raise NoSpaceError("no hay espacio libre")
             for rel, item in files.items():
                 _write(z, rel, item, dest)
     except BaseException as e:
         shutil.rmtree(dest, ignore_errors=True)
+        if isinstance(e, OSError) and e.errno in FULL:
+            raise NoSpaceError("no hay espacio libre") from None
         known = (zipfile.BadZipFile, zlib.error, OSError, EOFError, ValueError, KeyError, TypeError, AttributeError)
         if isinstance(e, (*known, OverflowError, RuntimeError, NotImplementedError)):
             raise ArchiveError(f"zip no válido ({type(e).__name__})") from None

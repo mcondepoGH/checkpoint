@@ -43,6 +43,7 @@ def test_conserva_lo_borrado_de_la_configuracion_mientras_tenga_copias():
 
 def test_un_indice_ajeno_o_danado_no_mete_nada_raro():
     assert index.parse(b"\xff no es json") is None
+    assert index.parse(b"[" * 200_000) is None
     assert index.parse(b"[]") is None and index.parse(b'{"format": 9}') is None
     raw = {
         "format": 1,

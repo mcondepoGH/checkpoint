@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from app.core import settings as core
-from app.shared.cloud import archive, index, queue, registry, settings
+from app.shared.cloud import archive, devices, index, queue, registry, settings
 from app.shared.cloud.client import CloudClient, CloudError, Connection, Stored
 from app.shared.config.models import Config
 from app.shared.sync import locking, trash
@@ -592,7 +592,8 @@ class CloudWorker:
         except RuntimeError:
             return  # config.yaml no válido: el índice que hay sigue sirviendo
         keys = [k.removesuffix(".zip").split("/") for k in reg.copies]
-        data = index.build(cfg, reg.index, {k[1] for k in keys}, {k[3] for k in keys if k[0] == "versions"})
+        sources = {k[3] for k in keys if k[0] == "versions"}
+        data = index.build(cfg, reg.index, {k[1] for k in keys}, sources, devices.load(self._data))
         if data == reg.index:
             return
         with self._temporary() as tmp:

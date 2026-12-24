@@ -2,6 +2,7 @@
 
 import io
 import logging
+import secrets
 import threading
 import time
 from contextlib import contextmanager
@@ -260,7 +261,7 @@ def test_borrar_con_fallo_a_medias_propaga_el_error(endpoint, monkeypatch, tmp_p
 
 
 @contextmanager
-def http_server(status, headers):
+def http_server(status, headers, body=b"", length=None):
     hits = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -269,8 +270,9 @@ def http_server(status, headers):
             self.send_response(status)
             for name, value in headers.items():
                 self.send_header(name, value)
-            self.send_header("content-length", "0")
+            self.send_header("content-length", str(len(body) if length is None else length))
             self.end_headers()
+            self.wfile.write(body)
 
         def log_message(self, *_args):
             pass
@@ -367,3 +369,48 @@ def test_cancelar_a_mitad_no_deja_objeto_ni_partes(endpoint, pool, tmp_path):
     assert code_of(lambda: c.upload("h/g.zip", f, cancelled=cancelled)) == "err.cloud.failed"
     assert all_versions(endpoint, bucket) == []
     assert any(m == "DELETE" and "uploadId" in url for m, url in pool.calls)
+
+
+# ---- recuperar: hubs del contenedor y descargas con límite ----
+def test_hubs_solo_da_los_prefijos_con_forma_de_id(endpoint, pool, tmp_path):
+    c = cli(endpoint, make_bucket(endpoint))
+    f = tmp_path / "a"
+    f.write_bytes(b"x")
+    one, two = secrets.token_hex(16), secrets.token_hex(16)
+    for key in (
+        f"{one}/a",
+        f"{one}/b/c",
+        f"{two}/a",
+        f"{one.upper()}x/a",
+        "fotos/2020/a.jpg",
+        one[:-1] + "/a",
+        "suelto",
+    ):
+        c.upload(key, f)
+    pool.calls.clear()
+    assert set(c.hubs()) == {one, two}
+    assert [m for m, _ in pool.calls] == ["GET"]  # sin listar lo ajeno por dentro
+
+
+def test_descarga_con_limite_y_cancelable(endpoint, pool, tmp_path):
+    c = cli(endpoint, make_bucket(endpoint))
+    f = tmp_path / "a"
+    f.write_bytes(b"12345")
+    c.upload("k", f)
+    assert c.read("k", 5) == b"12345"
+    c.download("k", tmp_path / "b", 5)
+    assert (tmp_path / "b").read_bytes() == b"12345"
+    for fn in (lambda: c.read("k", 4), lambda: c.download("k", tmp_path / "c", 4)):
+        with pytest.raises(client.CloudError) as e:
+            fn()
+        assert e.value.params == {"reason": "TooLarge"}
+    with pytest.raises(client.CloudError) as e:
+        c.download("k", tmp_path / "d", cancelled=lambda: True)
+    assert e.value.params == {"reason": "Cancelled"}
+
+
+def test_descarga_cortada_a_medias(monkeypatch, tmp_path):
+    monkeypatch.setattr(client, "new_pool", MotoPool)
+    with http_server(200, {}, body=b"mitad", length=10) as (host, _):
+        c = cli(f"https://{host}", "cubo", region="us-east-1")
+        assert code_of(lambda: c.download("k", tmp_path / "a")) == "err.cloud.unreachable"

@@ -10,9 +10,16 @@ FILE = "indice.json"
 FORMAT = 1
 
 
-def build(cfg: Config, previous: Optional[dict], games: "set[str]", devices: "set[str]") -> dict:
+def build(
+    cfg: Config,
+    previous: Optional[dict],
+    games: "set[str]",
+    devices: "set[str]",
+    others: "Optional[dict[str, str]]" = None,
+) -> dict:
     """Índice de la configuración vigente, más lo que `previous` sabía de los juegos y dispositivos que ya no están en
-    ella pero siguen teniendo copias (`games` y `devices`)."""
+    ella pero siguen teniendo copias (`games` y `devices`). `others`: nombres de dispositivos de
+    otros hubs, para las copias recuperadas de ellos."""
     old = previous or {"games": {}, "devices": {}}
     return {
         "format": FORMAT,
@@ -21,6 +28,7 @@ def build(cfg: Config, previous: Optional[dict], games: "set[str]", devices: "se
             **{g: {"name": v.name, "steam_appid": v.steam_appid} for g, v in cfg.games.items()},
         },
         "devices": {
+            **{d: {"name": name} for d, name in (others or {}).items() if d in devices},
             **{d: v for d, v in old["devices"].items() if d in devices},
             **{d: {"name": v.name} for d, v in cfg.devices.items()},
         },
@@ -41,7 +49,7 @@ def parse(raw: bytes) -> Optional[dict]:
     """Índice leído de disco o de la nube, solo con los campos conocidos; None si no es un índice."""
     try:
         data = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     if not isinstance(data, dict) or data.get("format") != FORMAT:
         return None
