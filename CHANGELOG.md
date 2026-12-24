@@ -1,5 +1,16 @@
 # Cambios
 
+## 2.17.0-rc.1 (2026-12-24)
+
+Versión preliminar. El cliente sigue en 0.4.3 y el plugin de la Deck en 1.7.7.
+
+### Mejoras
+
+- Copias en la nube: en Configuración, la pestaña nueva «Copias en la nube» guarda además cada versión y la partida actual de cada juego en un servicio compatible con S3 (Backblaze B2, Cloudflare R2, MinIO…). Es opcional y está apagada por defecto; si la nube falla, las sincronizaciones siguen igual. Las copias se suben sin cifrado propio: usa un contenedor privado.
+- Copias en la nube: la pestaña muestra lo que falta por subir y los errores, y se puede reintentar al momento.
+- Copias en la nube: al borrar una copia del hub se elige si se borra también de la nube (por defecto) o se conserva.
+- Copias en la nube: «Recuperar de la nube» descarga las copias que faltan en el hub, también en un hub nuevo, sin borrar ni sustituir ninguna. Llegan a Versiones y las partidas en uso no cambian.
+
 ## 2.16.0 (2026-12-23)
 
 Consolida las versiones preliminares 2.16.0-rc.1 y 2.16.0-rc.2. El cliente sigue en 0.4.3 y el plugin de la Deck en 1.7.7.
