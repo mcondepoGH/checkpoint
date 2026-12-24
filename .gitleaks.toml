@@ -19,4 +19,5 @@ regexes = [
   '''^ckd_(secretisima123|clave-de-prueba-9876)$''',
   '''^ck_AbC123xyz$''',
   '''^(claro-123456|wrong-pass-123|SECRETO-12345)$''',
+  '''^secret_key=SECRET$''',   # nombre de variable en test_recovery.py, no un valor
 ]
