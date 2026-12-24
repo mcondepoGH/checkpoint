@@ -294,7 +294,8 @@
       "cloud": { "full": "Copias en la nube", "short": "Nube" },
       "launchers": { "full": "Lanzadores", "short": "Lanzadores" },
       "notifications": { "full": "Notificaciones", "short": "Avisos" },
-      "dirty": "Cambios sin guardar en Biblioteca"
+      "dirty": "Cambios sin guardar en Biblioteca",
+      "cloudDot": "Hay copias sin subir"
     },
     "title": "Configuración",
     "invalid": "config.yaml no es válido: {cause}. Corrígelo a mano o restaura una copia anterior.",
@@ -835,7 +836,15 @@
     "keysStored": "Se guardan cifradas y no se vuelven a mostrar.",
     "noEncryption": "Las copias se suben sin cifrado propio: quien tenga acceso al contenedor podrá leerlas.",
     "test": "Probar conexión",
-    "ok": "La conexión funciona."
+    "ok": "La conexión funciona.",
+    "retry": "Reintentar ahora",
+    "idle": "Al día",
+    "uploading": "Subiendo",
+    "error": "Con errores",
+    "summary": { "one": "{count} copia · {size} · Última subida: {date}", "other": "{count} copias · {size} · Última subida: {date}" },
+    "progress": { "one": "Subiendo {done} de {count} copia…", "other": "Subiendo {done} de {count} copias…" },
+    "pending": { "one": "{count} copia sin subir. Sigue guardada en el hub y se reintentará solo.", "other": "{count} copias sin subir. Siguen guardadas en el hub y se reintentará solo." },
+    "reason": "Motivo: {reason}"
   },
   "err": {
     "cloud": {
@@ -850,7 +859,9 @@
       "failed": "El servicio ha respondido con un error: {reason}",
       "body_invalid": "Los datos de la conexión no son válidos.",
       "not_configured": "Antes de activarla hay que guardar una conexión.",
-      "settings_unreadable": "El hub no puede leer o escribir los ajustes de la nube."
+      "settings_unreadable": "El hub no puede leer o escribir los ajustes de la nube.",
+      "no_local_space": "No hay espacio libre en el hub para preparar la copia.",
+      "copy_failed": "No se ha podido preparar o comprobar una copia: {reason}"
     },
     "main": {
       "session_required": "sesión requerida",

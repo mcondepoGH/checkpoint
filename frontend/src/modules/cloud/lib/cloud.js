@@ -36,20 +36,11 @@ export const isComplete = (form, saved) =>
 
 export const isDirty = (form, saved) => TEXT.some((k) => form[k] !== saved[k]) || KEYS.some((k) => sends(form, saved, k) && !!form[k]);
 
+// «Cancelar» de «Cambiar»: vuelve a «Guardada» sin lo escrito.
+export const cancelChange = (form, k) => ({ ...form, [k]: '', [`change_${k}`]: false });
+
 // Un valor nuevo del servidor solo sustituye los campos que siguen como estaban en `base`.
 export function rebase(form, base, next) {
-  const out = { ...form };
-  for (const k of TEXT) if (form[k] === base[k]) out[k] = next[k];
-  return out;
-}
-
-// Tras guardar: las claves enviadas se borran; lo escrito después de enviar se queda.
-export function afterSave(form, sent, next) {
-  const out = rebase(form, sent, next);
-  for (const k of KEYS) {
-    if (form[k] !== sent[k]) continue;
-    out[k] = '';
-    out[`change_${k}`] = false;
-  }
-  return out;
+  const changed = TEXT.filter((k) => form[k] === base[k] && form[k] !== next[k]);
+  return changed.length ? { ...form, ...Object.fromEntries(changed.map((k) => [k, next[k]])) } : form;
 }

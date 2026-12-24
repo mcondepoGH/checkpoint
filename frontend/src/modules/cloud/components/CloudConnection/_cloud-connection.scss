@@ -19,6 +19,13 @@
   .row {
     align-items: center;
   }
+  .field .row {
+    flex-wrap: nowrap;
+    input {
+      flex: 1;
+      min-width: 0;
+    }
+  }
   @media (max-width: v.$bp-sm) {
     .cloud-pair {
       grid-template-columns: 1fr;

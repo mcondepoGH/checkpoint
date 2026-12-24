@@ -294,7 +294,8 @@
       "cloud": { "full": "Cloud backups", "short": "Cloud" },
       "launchers": { "full": "Launchers", "short": "Launchers" },
       "notifications": { "full": "Notifications", "short": "Alerts" },
-      "dirty": "Unsaved changes in Library"
+      "dirty": "Unsaved changes in Library",
+      "cloudDot": "Some copies are not uploaded"
     },
     "title": "Settings",
     "invalid": "config.yaml is not valid: {cause}. Fix it by hand or restore an earlier copy.",
@@ -835,7 +836,15 @@
     "keysStored": "They are stored encrypted and never shown again.",
     "noEncryption": "Copies are uploaded without extra encryption: anyone with access to the bucket can read them.",
     "test": "Test connection",
-    "ok": "The connection works."
+    "ok": "The connection works.",
+    "retry": "Retry now",
+    "idle": "Up to date",
+    "uploading": "Uploading",
+    "error": "With errors",
+    "summary": { "one": "{count} copy · {size} · Last upload: {date}", "other": "{count} copies · {size} · Last upload: {date}" },
+    "progress": { "one": "Uploading {done} of {count} copy…", "other": "Uploading {done} of {count} copies…" },
+    "pending": { "one": "{count} copy not uploaded. It is still on the hub and will be retried automatically.", "other": "{count} copies not uploaded. They are still on the hub and will be retried automatically." },
+    "reason": "Reason: {reason}"
   },
   "err": {
     "cloud": {
@@ -850,7 +859,9 @@
       "failed": "The service returned an error: {reason}",
       "body_invalid": "The connection data is not valid.",
       "not_configured": "Save a connection before turning it on.",
-      "settings_unreadable": "The hub cannot read or write the cloud settings."
+      "settings_unreadable": "The hub cannot read or write the cloud settings.",
+      "no_local_space": "The hub has no free space to prepare the copy.",
+      "copy_failed": "A copy could not be prepared or checked: {reason}"
     },
     "main": {
       "session_required": "session required",

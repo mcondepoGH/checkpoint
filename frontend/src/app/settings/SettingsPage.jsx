@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { diffConfig, testDevice as testDeviceApi } from '#src/shared/api/config.js';
 import { deviceCheckpoints, markTrash as markTrashIn } from '#src/modules/library/index.js';
 import { listVersions } from '#src/modules/versions/index.js';
+import { createCloudStore, uploadFailed } from '#src/modules/cloud/index.js';
 import { deviceId, errorsFor, fromConfig, idOf, nameOf, pathsOf, removeDevice } from '#src/shared/lib/draft.js';
 import useConfigDraft from '#src/shared/hooks/useConfigDraft.js';
 import SaveDialog from '#src/app/settings/SaveDialog.jsx';
@@ -27,7 +28,7 @@ const SUBTABS = ['general', 'library', 'cloud', 'launchers', 'notifications'];
 // Configuración con cinco subpestañas (General, Biblioteca, Copias en la nube, Lanzadores, Notificaciones; estado en memoria). Biblioteca edita el borrador de config.yaml
 // (dispositivos y juegos como tarjetas, validación en vivo con el validador del backend, vista previa antes de guardar) y es la única con
 // barra de guardar. Los paneles se conservan montados (el borrador sobrevive al cambiar de subpestaña) salvo Copias en la nube, Lanzadores y Notificaciones, que solo se montan
-// al abrirlas (sus peticiones no se hacen antes). Abre General; Biblioteca en el primer uso (`firstUse`: aún sin dispositivos).
+// al abrirlas (sus peticiones no se hacen antes, salvo la lectura del estado de la nube para su punto de aviso). Abre General; Biblioteca en el primer uso (`firstUse`: aún sin dispositivos).
 export default function Settings({
   loaded,
   stale,
@@ -67,6 +68,12 @@ export default function Settings({
   if (sub === 'launchers' && !launchersSeen) setLaunchersSeen(true);
   const [cloudSeen, setCloudSeen] = useState(false); // igual que Lanzadores: conserva lo escrito al cambiar de subpestaña
   if (sub === 'cloud' && !cloudSeen) setCloudSeen(true);
+  // El punto de aviso se ve desde las demás subpestañas: una lectura al mostrar Configuración; el sondeo es de la subpestaña.
+  const [cloud] = useState(() => createCloudStore());
+  const cloudFailed = uploadFailed(useSyncExternalStore(cloud.subscribe, cloud.get, cloud.get).state);
+  useEffect(() => {
+    if (visible) cloud.load();
+  }, [visible, cloud]);
   // «registro de Ajustes generales» (Lanzadores): cambia a General y, ya visible, baja al registro y le da el foco.
   const logPending = useRef(false);
   const showLog = () => {
@@ -244,7 +251,10 @@ export default function Settings({
           id,
           label: t(`settings.subtabs.${id}.full`),
           short: t(`settings.subtabs.${id}.short`),
-          dot: id === 'library' && dirty ? t('settings.subtabs.dirty') : undefined,
+          dot:
+            (id === 'library' && dirty && t('settings.subtabs.dirty')) ||
+            (id === 'cloud' && cloudFailed && t('settings.subtabs.cloudDot')) ||
+            undefined,
         }))}
         panels={{
           general: (
@@ -295,7 +305,7 @@ export default function Settings({
               />
             </ErrorBoundary>
           ),
-          cloud: cloudSeen ? <Cloud active={visible && sub === 'cloud'} /> : null,
+          cloud: cloudSeen ? <Cloud active={visible && sub === 'cloud'} store={cloud} /> : null,
           launchers: launchersSeen ? <Launchers active={visible && sub === 'launchers'} games={launcherGames} onShowLog={showLog} /> : null,
           notifications: sub === 'notifications' ? <Notifications /> : null,
         }}

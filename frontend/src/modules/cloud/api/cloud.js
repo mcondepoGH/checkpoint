@@ -5,3 +5,4 @@ export const getCloud = () => api('/api/cloud');
 export const testCloud = (body) => api('/api/cloud/test', { method: 'POST', body });
 export const putConnection = (body) => api('/api/cloud/connection', { method: 'PUT', body });
 export const putEnabled = (enabled) => api('/api/cloud/enabled', { method: 'PUT', body: { enabled } });
+export const retryCloud = () => api('/api/cloud/retry', { method: 'POST' });

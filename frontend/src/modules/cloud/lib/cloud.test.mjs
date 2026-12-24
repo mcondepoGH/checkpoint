@@ -1,7 +1,7 @@
 // Lógica pura de «Copias en la nube»: estado, qué tarjetas se ven y el formulario de conexión.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterSave, asksKeys, bodyOf, formOf, isComplete, isDirty, rebase, showsConnection, statusOf } from './cloud.js';
+import { asksKeys, bodyOf, formOf, isComplete, isDirty, rebase, showsConnection, statusOf } from './cloud.js';
 
 const EMPTY = { enabled: false, endpoint: '', region: '', bucket: '', on_delete: 'delete', has_keys: false, configured: false };
 const SAVED = {
@@ -61,13 +61,7 @@ test('rebase: una respuesta nueva actualiza solo lo que no se ha tocado', () => 
   assert.equal(out.bucket, 'escrito');
 });
 
-test('afterSave: borra las claves enviadas y toma lo guardado; lo escrito después se queda', () => {
-  const sent = { ...formOf(EMPTY), endpoint: 'https://S3.example.com/', bucket: 'copias', access_key: ID, secret_key: HIDDEN };
-  const done = afterSave(sent, sent, SAVED);
-  assert.deepEqual(done, formOf(SAVED));
-  const late = afterSave({ ...sent, bucket: 'otro', secret_key: 'nuevo' }, sent, SAVED);
-  assert.equal(late.bucket, 'otro');
-  assert.equal(late.secret_key, 'nuevo');
-  assert.equal(late.access_key, '');
-  assert.equal(late.endpoint, SAVED.endpoint);
+test('rebase sin cambios devuelve el mismo formulario (un sondeo no borra el aviso de la prueba)', () => {
+  const form = formOf(SAVED);
+  assert.equal(rebase(form, SAVED, { ...SAVED }), form);
 });

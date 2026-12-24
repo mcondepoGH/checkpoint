@@ -8,17 +8,30 @@ const { mod: m, skip } = await bundle(
   import { renderToStaticMarkup } from 'react-dom/server';
   import { i18n } from '#src/shared/hooks/useI18n.js';
   import CloudTab from '#src/app/settings/CloudTab.jsx';
+  import { createCloudStore } from '#src/modules/cloud/index.js';
   import { cachedAction, clearViewCache } from '#src/shared/lib/viewCache.js';
-  export { React, renderToStaticMarkup, i18n, CloudTab, cachedAction, clearViewCache };`,
+  export { React, renderToStaticMarkup, i18n, CloudTab, createCloudStore, cachedAction, clearViewCache };`,
   { navigator: true, tag: 'ckpt-cloud-tab' },
 );
-const EMPTY = { enabled: false, endpoint: '', region: '', bucket: '', on_delete: 'delete', has_keys: false, configured: false };
+const EMPTY = {
+  enabled: false,
+  endpoint: '',
+  region: '',
+  bucket: '',
+  on_delete: 'delete',
+  has_keys: false,
+  configured: false,
+  status: { state: 'unconfigured', count: 0, size: 0, last_upload: null, done: 0, total: 0, pending: 0, error: null },
+};
 const SAVED = { ...EMPTY, endpoint: 'https://s3.example.com', bucket: 'copias', has_keys: true, configured: true };
+const show = (store) => {
+  m.i18n.setLocale('es');
+  return m.renderToStaticMarkup(m.React.createElement(m.CloudTab, { active: true, store }));
+};
 const render = async (state) => {
   m.clearViewCache();
   if (state) await m.cachedAction('cloud', async () => state);
-  m.i18n.setLocale('es');
-  return m.renderToStaticMarkup(m.React.createElement(m.CloudTab, { active: true }));
+  return show(m.createCloudStore());
 };
 
 test('sin respuesta aún: cargando, sin estado ni formulario', { skip }, async () => {
@@ -34,4 +47,13 @@ test('sin configurar o activada: estado y conexión; apagada con conexión guard
   }
   const off = await render(SAVED);
   assert.ok(off.includes('cloud-status-title') && !off.includes('cloud-connection-title'));
+});
+
+test('error de la primera carga: aviso y botón para reintentar', { skip }, async () => {
+  m.clearViewCache();
+  const store = m.createCloudStore({ getCloud: () => Promise.reject({ code: 'err.cloud.settings_unreadable' }) });
+  await store.load();
+  const h = show(store);
+  assert.ok(h.includes('class="alert error"') && /<button[^>]*>Reintentar ahora<\/button>/.test(h));
+  assert.ok(!h.includes('<input'));
 });

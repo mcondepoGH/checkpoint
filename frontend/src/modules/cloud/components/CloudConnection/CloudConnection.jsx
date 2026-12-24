@@ -1,14 +1,12 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import './_cloud-connection.scss';
 import { errText, useI18n } from '#src/shared/hooks/useI18n.js';
-import { ui } from '#src/shared/lib/errors.js';
-import { cachedAction } from '#src/shared/lib/viewCache.js';
-import { putConnection, testCloud } from '#src/shared/api/cloud.js';
 import Alert from '#src/shared/ui/Alert/Alert.jsx';
 import Button from '#src/shared/ui/Button/Button.jsx';
 import Field from '#src/shared/ui/Field/Field.jsx';
 import Input from '#src/shared/ui/Input/Input.jsx';
-import { afterSave, asksKeys, bodyOf, formOf, isComplete, isDirty, rebase } from '#src/modules/cloud/lib/cloud.js';
+import { asksKeys, cancelChange, formOf, isComplete, isDirty, rebase } from '#src/modules/cloud/lib/cloud.js';
+import { focusPending, saveConnection, testConnection } from '#src/modules/cloud/lib/connection.js';
 
 // Formulario (presentacional). `busy`: '' | 'test' | 'save' | 'toggle'. `msg`: {kind:'ok'|'error', body}.
 export function ConnectionForm({ saved, form, onForm, busy, msg, onTest, onSave }) {
@@ -16,25 +14,56 @@ export function ConnectionForm({ saved, form, onForm, busy, msg, onTest, onSave 
   const asks = asksKeys(form, saved);
   const ready = !busy && isComplete(form, saved);
   const set = (k, v) => onForm({ ...form, [k]: v });
+  const saving = busy === 'save';
+  const pending = useRef(null); // clave que se acaba de pedir con «Cambiar»
   const text = (k, label) => (
-    <Field label={t(label)}>{(p) => <Input {...p} value={form[k]} onChange={(e) => set(k, e.target.value)} />}</Field>
+    <Field label={t(label)}>{(p) => <Input {...p} disabled={saving} value={form[k]} onChange={(e) => set(k, e.target.value)} />}</Field>
   );
-  const key = (k, label, props) =>
-    asks || form[`change_${k}`] ? (
-      <Field label={t(label)}>{(p) => <Input {...p} {...props} value={form[k]} onChange={(e) => set(k, e.target.value)} />}</Field>
-    ) : (
+  const key = (k, label, props) => {
+    const chosen = !asks && form[`change_${k}`]; // escribe porque pulsó «Cambiar», no porque la dirección lo obligue
+    if (asks || chosen)
+      return (
+        <Field label={t(label)}>
+          {(p) => (
+            <div className="row">
+              <Input
+                {...p}
+                {...props}
+                ref={focusPending(pending, k)}
+                disabled={saving}
+                value={form[k]}
+                onChange={(e) => set(k, e.target.value)}
+              />
+              {chosen && (
+                <Button disabled={saving} aria-describedby={p.id} onClick={() => onForm(cancelChange(form, k))}>
+                  {t('common.cancel')}
+                </Button>
+              )}
+            </div>
+          )}
+        </Field>
+      );
+    return (
       <div className="field">
         <span id={`cloud-${k}`} className="cloud-label">
           {t(label)}
         </span>
         <div className="row">
           {t('cloud.saved')}
-          <Button aria-describedby={`cloud-${k}`} onClick={() => set(`change_${k}`, true)}>
+          <Button
+            disabled={saving}
+            aria-describedby={`cloud-${k}`}
+            onClick={() => {
+              pending.current = k;
+              set(`change_${k}`, true);
+            }}
+          >
             {t('cloud.change')}
           </Button>
         </div>
       </div>
     );
+  };
   return (
     <section className="card cloud-connection" aria-labelledby="cloud-connection-title">
       <h3 id="cloud-connection-title">{t('cloud.connection')}</h3>
@@ -76,34 +105,16 @@ export default function CloudConnection({ saved, onSaved, busy, onBusy }) {
     setForm(rebase(form, seen, saved));
   }
 
-  const run = async (kind, fn) => {
-    onBusy(kind);
-    setMsg(null);
-    try {
-      await fn();
-    } catch (e) {
-      setMsg({ kind: 'error', body: e });
-    } finally {
-      onBusy('');
-    }
-  };
-  const worked = (sent) => setMsg({ kind: 'ok', body: ui('cloud.ok'), sent });
-
-  const test = () =>
-    run('test', async () => {
-      const sent = form;
-      await testCloud(bodyOf(sent, saved));
-      worked(sent);
-    });
-
+  const deps = { form, saved, onBusy, setMsg };
+  const test = () => testConnection(deps);
   const save = () =>
-    run('save', async () => {
-      const sent = form;
-      const next = await cachedAction('cloud', () => putConnection(bodyOf(sent, saved)));
-      setForm((cur) => afterSave(cur, sent, next));
-      setSeen(next);
-      onSaved(next);
-      worked(); // guardado: el aviso vale aunque se siga escribiendo
+    saveConnection({
+      ...deps,
+      setForm,
+      onSaved: (next) => {
+        setSeen(next);
+        onSaved(next);
+      },
     });
 
   return (

@@ -12,7 +12,8 @@ const { mod: m, skip } = await bundle(
   import Launchers from '#src/app/settings/LaunchersTab.jsx';
   import Notifications from '#src/app/settings/NotificationsTab.jsx';
   import Tabs from '#src/shared/ui/Tabs/Tabs.jsx';
-  export { React, renderToStaticMarkup, i18n, Settings, Launchers, Notifications, Tabs };`,
+  import { cachedAction, clearViewCache } from '#src/shared/lib/viewCache.js';
+  export { React, renderToStaticMarkup, i18n, Settings, Launchers, Notifications, Tabs, cachedAction, clearViewCache };`,
   { navigator: true, tag: 'ckpt-subtabs' },
 );
 
@@ -116,6 +117,17 @@ test('Punto de aviso accesible en Biblioteca solo con cambios sin guardar', { sk
   assert.ok(has(d, 'class="uitab-dot" aria-hidden="true"') && has(d, '<span class="sr-only">Cambios sin guardar en Biblioteca</span>'));
   assert.equal((d.match(/uitab-dot/g) || []).length, 1);
   assert.ok(has(S({ loaded: DIRTY }, 'en'), 'Unsaved changes in Library'));
+});
+
+test('Punto de aviso en Copias en la nube: activada y con error', { skip }, async () => {
+  const state = (s) => ({ enabled: true, configured: true, status: { state: s } });
+  m.clearViewCache();
+  await m.cachedAction('cloud', async () => state('idle'));
+  assert.ok(!has(S(), 'uitab-dot'));
+  await m.cachedAction('cloud', async () => state('error'));
+  assert.ok(has(S(), '<span class="sr-only">Hay copias sin subir</span>'));
+  assert.ok(has(S({}, 'en'), '<span class="sr-only">Some copies are not uploaded</span>'));
+  m.clearViewCache();
 });
 
 test('Lanzadores: solo el contenido (sin plegado Mostrar/Ocultar) y el botón de GameCard ya no existe', { skip }, () => {
