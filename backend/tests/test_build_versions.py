@@ -169,3 +169,35 @@ def test_pyright_con_la_misma_version_y_alcance_en_backend_y_core():
     assert conf["typeCheckingMode"] == "basic"
     assert conf["include"] == ["src"]
     assert conf["pythonVersion"] == "3.8"
+
+
+def test_imagen_final_sin_pip_ni_setuptools():
+    # Trivy marca el setuptools que pip lleva dentro (CVE-2025-47273) y la app no necesita pip una vez construida
+    stage = re.split(r"^(?=FROM )", _read("Dockerfile"), flags=re.M)[-1]
+    code = re.sub(r"^\s*#.*\n", "", stage, flags=re.M).replace("\\\n", " ")
+    installs = [run for run in re.findall(r"^RUN (.*)$", code, re.M) if re.search(r"\bpip install\b", run)]
+    assert installs and "-r requirements.txt" in installs[-1], installs
+    tail = installs[-1][installs[-1].rindex("pip install") :]
+    m = re.search(r"&&\s*(?:python -m )?pip uninstall\b([^&;|]*)", tail)
+    assert m and {"pip", "setuptools"} <= set(m.group(1).split()), tail
+
+
+def test_ci_comprueba_que_la_imagen_no_lleva_pip_ni_setuptools():
+    steps = yaml.safe_load(_read(".github/workflows/ci.yml"))["jobs"]["docker"]["steps"]
+    checks = [s["run"] for s in steps if "pkg_resources" in s.get("run", "")]
+    assert len(checks) == 1, "falta el paso que comprueba la ausencia de pip y setuptools"
+    # sin -i, `python -` no recibe el script y el paso pasaría siempre
+    assert "docker exec -i checkpoint-ci python -" in checks[0]
+    # una dependencia nueva en requirements.txt tiene que añadirse también al paso
+    modules = {"PyYAML": "yaml", "opentelemetry-api": "opentelemetry"}
+    for req in re.findall(r"^([\w.-]+)==", _read("backend/requirements.txt"), re.M):
+        assert f'"{modules.get(req, req)}"' in checks[0], f"el paso no importa {req}"
+    for text in (
+        '"pip"',
+        '"setuptools"',
+        "sysconfig",
+        "::error::",
+        "import_module(dep)",
+        "sys.exit(1 if errors else 0)",
+    ):
+        assert text in checks[0], text

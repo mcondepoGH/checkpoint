@@ -158,6 +158,35 @@ jobs:
             echo "$found"
             exit 1
           fi
+      - name: La imagen no lleva pip ni setuptools y las dependencias se importan
+        run: |
+          docker exec -i checkpoint-ci python - <<'PY'
+          import importlib
+          import importlib.util
+          import site
+          import sys
+          import sysconfig
+          from pathlib import Path
+
+          errors = [f"se puede importar {m}" for m in ("pip", "setuptools", "pkg_resources") if importlib.util.find_spec(m)]
+          dirs = {sysconfig.get_path("purelib"), sysconfig.get_path("platlib"), *site.getsitepackages()}
+          for d in filter(Path.is_dir, map(Path, dirs)):
+              for entry in d.iterdir():
+                  name = entry.name.lower()
+                  if name in ("pip", "setuptools") or (
+                      name.startswith(("pip-", "setuptools-")) and name.endswith((".dist-info", ".egg-info"))
+                  ):
+                      errors.append(f"queda {entry}")
+          deps = ("fastapi", "uvicorn", "bcrypt", "yaml", "ruamel.yaml", "cryptography", "opentelemetry", "pywebpush")
+          for dep in deps:
+              try:
+                  importlib.import_module(dep)
+              except Exception as exc:
+                  errors.append(f"no se importa {dep}: {exc!r}")
+          for error in errors:
+              print(f"::error::{error}")
+          sys.exit(1 if errors else 0)
+          PY
       - name: Logs del contenedor si algo falla
         if: failure()
         run: docker logs checkpoint-ci || true

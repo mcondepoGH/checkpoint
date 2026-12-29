@@ -51,10 +51,9 @@ RUN if [ "$SKIP_SAVE_MANIFEST" = "1" ]; then export SAVE_MANIFEST=none; else exp
 # --- 4) runtime ---
 FROM python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732 AS runtime
 # `apk upgrade` trae los paquetes de la base con sus correcciones de seguridad (p. ej. krb5-libs, que entra
-# por openssh-client); `setuptools` viene preinstalado en la imagen base y se sube a una versión corregida.
+# por openssh-client).
 RUN apk add --no-cache openssh-client rsync tar tzdata su-exec \
- && apk upgrade --no-cache \
- && pip install --no-cache-dir --upgrade pip setuptools
+ && apk upgrade --no-cache
 ARG PUID=1000
 ARG PGID=1000
 RUN addgroup -g ${PGID} checkpoint && adduser -D -u ${PUID} -G checkpoint -h /home/checkpoint checkpoint \
@@ -62,7 +61,9 @@ RUN addgroup -g ${PGID} checkpoint && adduser -D -u ${PUID} -G checkpoint -h /ho
 WORKDIR /app
 COPY backend/requirements.txt ./
 # bcrypt, pyyaml, cryptography y pydantic-core publican wheels musllinux (x86_64 y arm64)
-RUN pip install --no-cache-dir -r requirements.txt
+# La app no usa pip en ejecución y pip lleva dentro un setuptools que Trivy marca (CVE-2025-47273): fuera los dos.
+RUN pip install --no-cache-dir -r requirements.txt \
+ && python -m pip uninstall -y pip setuptools
 COPY backend/app ./app
 # checkpoint_core (solo stdlib) junto a app/, como en el tar de Linux y en PyInstaller: el cwd (/app) lo pone en sys.path.
 COPY checkpoint-core/src/checkpoint_core ./checkpoint_core
