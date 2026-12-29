@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.17.0 (2026-12-29)
+
+Consolida las versiones preliminares 2.17.0-rc.1, 2.17.0-rc.2 y 2.17.0-rc.3. El cliente sigue en 0.4.3 y el plugin de la Deck en 1.7.7.
+
+### Seguridad
+
+- Docker: la imagen ya no incluye `pip` ni `setuptools`, que Checkpoint no usa una vez instalado (CVE-2025-47273).
+- Desarrollo: `cross-spawn` sube a 7.1.2 (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh y GHSA-w3gc-668g-rf8f). Solo se usa al desarrollar; no llega a la aplicación ni al plugin.
+
 ## 2.17.0-rc.3 (2026-12-29)
 
 Versión preliminar. El cliente sigue en 0.4.3 y el plugin de la Deck en 1.7.7.
