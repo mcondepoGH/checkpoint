@@ -1,5 +1,5 @@
 # --- 1) build del frontend (React + SCSS con sass) ---
-FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS web
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -11,7 +11,7 @@ RUN npm run build
 # Para actualizarlo, cambia LUDUSAVI_MANIFEST_COMMIT (o `--build-arg LUDUSAVI_MANIFEST_COMMIT=<hash>`).
 # Si falla la descarga o el generador, el build FALLA (no se empaqueta sin manifiesto en silencio). Para saltarlo a
 # propósito (sin red de build): `--build-arg SKIP_SAVE_MANIFEST=1`; el zip sale sin manifiesto y «Sugerir carpeta» lo avisa.
-FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS savemanifest
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS savemanifest
 ARG LUDUSAVI_MANIFEST_COMMIT=0b39b9129e1d7024b3d45b8c1b577ec494ee470d
 ARG SKIP_SAVE_MANIFEST=0
 WORKDIR /gen
@@ -33,7 +33,7 @@ RUN mkdir -p /out \
     fi
 
 # --- 3) zip del plugin de Steam Deck (Decky Loader): el hub lo sirve en /api/deck/plugin ---
-FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS deck
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS deck
 ARG SKIP_SAVE_MANIFEST=0
 # package.sh necesita bash y python3 (zipfile); el build usa pnpm 9 (el de la plantilla de Decky y su pnpm-lock.yaml).
 RUN apk add --no-cache bash python3 && npm install -g pnpm@9 --no-audit --no-fund
@@ -49,7 +49,7 @@ RUN if [ "$SKIP_SAVE_MANIFEST" = "1" ]; then export SAVE_MANIFEST=none; else exp
  && pnpm run zip
 
 # --- 4) runtime ---
-FROM python:3.15-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732 AS runtime
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS runtime
 # `apk upgrade` trae los paquetes de la base con sus correcciones de seguridad (p. ej. krb5-libs, que entra
 # por openssh-client).
 RUN apk add --no-cache openssh-client rsync tar tzdata su-exec \
